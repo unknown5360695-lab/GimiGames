@@ -1,0 +1,1875 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>גלישת קוביות קוסמית 3D | COSMIC CUBE SURFER 3D</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #050214;
+      font-family: 'Rubik', sans-serif;
+    }
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 1;
+    }
+    .ui-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .interactive {
+      pointer-events: auto;
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-8px) rotate(2deg); }
+    }
+    .logo-float {
+      animation: floatSlow 3.5s ease-in-out infinite;
+    }
+    .btn-arcade {
+      background: linear-gradient(135deg, #ec4899 0%, #8b5cf6 50%, #06b6d4 100%);
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      box-shadow: 0 8px 25px rgba(139, 92, 246, 0.55), inset 0 2px 4px rgba(255,255,255,0.4);
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+    .btn-arcade:hover {
+      transform: scale(1.04);
+      filter: brightness(1.12);
+    }
+    .btn-arcade:active {
+      transform: scale(0.96);
+    }
+    .glass-panel {
+      background: rgba(13, 10, 38, 0.8);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+    .touch-btn {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(8px);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      transition: transform 0.1s ease, background 0.1s ease;
+    }
+    .touch-btn:active {
+      transform: scale(0.9);
+      background: rgba(139, 92, 246, 0.75);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- קנבס תלת-מימדי -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- שכבת ממשק משתמש -->
+  <div class="ui-layer flex flex-col justify-between p-3 sm:p-5">
+
+    <!-- תצוגת HUD בזמן משחק -->
+    <div id="hud-top" class="hidden w-full flex flex-col gap-2">
+      <div class="flex items-start justify-between gap-2 w-full">
+        <!-- צד ימין: ניקוד, מטבעות, שיא וקומבו -->
+        <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+          <div class="glass-panel rounded-2xl px-3 py-1.5 flex flex-col">
+            <span class="text-[10px] sm:text-[11px] text-cyan-300 font-semibold tracking-wide">ניקוד</span>
+            <span id="hud-score" class="text-lg sm:text-2xl font-black text-white leading-tight">0</span>
+          </div>
+
+          <div class="glass-panel rounded-2xl px-3 py-1.5 flex flex-col border-amber-400/30">
+            <span class="text-[10px] sm:text-[11px] text-amber-300 font-semibold tracking-wide">🪙 מטבעות</span>
+            <span id="hud-coins" class="text-lg sm:text-xl font-black text-amber-300 leading-tight">0</span>
+          </div>
+
+          <div class="hidden sm:flex glass-panel rounded-2xl px-3 py-1.5 flex-col">
+            <span class="text-[11px] text-slate-300 font-semibold tracking-wide">שיא</span>
+            <span id="hud-best" class="text-xl font-extrabold text-slate-100 leading-tight">0</span>
+          </div>
+
+          <div id="combo-badge" class="glass-panel rounded-2xl px-3 py-1.5 flex flex-col items-center border-pink-500/50 transition-transform duration-150">
+            <span class="text-[10px] sm:text-[11px] text-pink-300 font-semibold">קומבו</span>
+            <span id="hud-combo" class="text-lg sm:text-xl font-black text-pink-400 leading-tight">x1</span>
+          </div>
+        </div>
+
+        <!-- אמצע: הודעת מימד -->
+        <div id="dimension-banner" class="hidden lg:flex glass-panel rounded-full px-4 py-1.5 items-center gap-2 border-purple-400/30">
+          <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping"></span>
+          <span id="dimension-name" class="text-xs font-bold text-purple-200">מימד: סייבר-סגול</span>
+        </div>
+
+        <!-- צד שמאל: כפתורי בית והשתקה -->
+        <div class="flex items-center gap-2 interactive">
+          <button id="btn-mute" title="השתק / הפעל צליל ומוזיקה" class="glass-panel hover:bg-white/10 active:scale-95 text-white rounded-2xl p-2.5 sm:p-3 transition">
+            <span id="mute-icon" class="text-lg sm:text-xl">🔊</span>
+          </button>
+          <button id="btn-home-hud" title="חזרה לתפריט הראשי" class="glass-panel hover:bg-white/10 active:scale-95 text-white rounded-2xl px-3.5 py-2.5 sm:py-3 font-bold text-sm flex items-center gap-1.5 transition">
+            <span>🏠</span>
+            <span class="hidden sm:inline">בית</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- שורה שנייה: מד דאש + תגיות כוחות-על -->
+      <div class="flex flex-wrap items-center justify-between gap-2 mt-0.5">
+        <div class="glass-panel rounded-2xl px-3.5 py-2 w-48 sm:w-64">
+          <div class="flex justify-between items-center text-[11px] font-bold mb-1">
+            <span class="text-amber-300 flex items-center gap-1">⚡ דאש פיצוץ</span>
+            <span id="dash-status-text" class="text-emerald-300">מוכן!</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-900/90 rounded-full overflow-hidden p-0.5 border border-white/10">
+            <div id="dash-bar" class="h-full rounded-full bg-gradient-to-l from-amber-400 via-orange-500 to-pink-500 transition-all duration-100" style="width: 100%;"></div>
+          </div>
+        </div>
+
+        <div id="active-powerups" class="flex flex-wrap items-center gap-2"></div>
+      </div>
+    </div>
+
+    <!-- הודעה צפה במרכז המסך -->
+    <div id="floating-toast" class="self-center pointer-events-none opacity-0 transition-all duration-300 transform scale-90">
+      <div id="floating-toast-text" class="px-5 py-2 rounded-full font-black text-base sm:text-xl text-white bg-gradient-to-r from-fuchsia-600/95 to-cyan-600/95 border border-white/40 shadow-xl">
+        קומבו x2!
+      </div>
+    </div>
+
+    <!-- כפתורי שליטה למגע בתחתית המסך בזמן משחק -->
+    <div id="hud-controls" class="hidden w-full flex items-end justify-between pb-1 sm:pb-3 px-1 sm:px-6">
+      <div class="flex items-center gap-3 interactive">
+        <button id="ctrl-right" aria-label="ימינה" class="touch-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center text-white text-2xl font-black">
+          ▶
+        </button>
+        <button id="ctrl-left" aria-label="שמאלה" class="touch-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center text-white text-2xl font-black">
+          ◀
+        </button>
+      </div>
+
+      <div class="flex items-center gap-3 interactive">
+        <button id="ctrl-dash" aria-label="דאש פיצוץ" class="touch-btn px-4 h-14 sm:h-16 rounded-2xl flex items-center justify-center gap-1.5 text-amber-300 border-amber-400/50 font-black text-base sm:text-lg">
+          <span>⚡</span>
+          <span>דאש</span>
+        </button>
+        <button id="ctrl-jump" aria-label="קפיצה" class="touch-btn px-5 h-14 sm:h-16 rounded-2xl flex items-center justify-center gap-1.5 text-cyan-300 border-cyan-400/50 font-black text-base sm:text-lg">
+          <span>▲</span>
+          <span>קפוץ</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- מסך פתיחה (Start Screen) -->
+    <div id="start-screen" class="fixed inset-0 z-20 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm interactive">
+      <div class="glass-panel rounded-3xl max-w-lg w-full p-5 sm:p-7 text-center flex flex-col items-center relative overflow-hidden">
+        <div class="absolute -top-24 -right-24 w-52 h-52 bg-fuchsia-600/25 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="absolute -bottom-24 -left-24 w-52 h-52 bg-cyan-500/25 rounded-full blur-3xl pointer-events-none"></div>
+
+        <!-- לוגו SVG מונפש -->
+        <div class="logo-float mb-2">
+          <svg width="96" height="96" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="cubeTop" x1="0" y1="0" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#38bdf8"/>
+                <stop offset="100%" stop-color="#a855f7"/>
+              </linearGradient>
+              <linearGradient id="cubeLeft" x1="0" y1="40" x2="60" y2="110" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#ec4899"/>
+                <stop offset="100%" stop-color="#7e22ce"/>
+              </linearGradient>
+              <linearGradient id="cubeRight" x1="60" y1="40" x2="120" y2="110" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#06b6d4"/>
+                <stop offset="100%" stop-color="#3b82f6"/>
+              </linearGradient>
+            </defs>
+            <ellipse cx="60" cy="68" rx="52" ry="18" transform="rotate(-14 60 68)" stroke="#f472b6" stroke-width="3" stroke-dasharray="10 6" opacity="0.85"/>
+            <polygon points="60,22 94,42 60,62 26,42" fill="url(#cubeTop)" stroke="#ffffff" stroke-width="2"/>
+            <polygon points="26,42 60,62 60,100 26,80" fill="url(#cubeLeft)" stroke="#ffffff" stroke-width="2"/>
+            <polygon points="94,42 60,62 60,100 94,80" fill="url(#cubeRight)" stroke="#ffffff" stroke-width="2"/>
+            <circle cx="20" cy="28" r="3" fill="#fde047"/>
+            <circle cx="102" cy="30" r="2.5" fill="#38bdf8"/>
+            <circle cx="96" cy="95" r="3" fill="#f472b6"/>
+          </svg>
+        </div>
+
+        <h1 class="text-2xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-l from-cyan-300 via-fuchsia-300 to-amber-200 tracking-tight mb-1">
+          גלישת קוביות קוסמית 3D
+        </h1>
+        <p class="text-[11px] sm:text-xs font-bold tracking-widest text-cyan-300/80 uppercase mb-3">
+          גרסת הפיצוצים, הקומבו וטבעות השיגור!
+        </p>
+
+        <!-- שיא ומטבעות -->
+        <div class="flex items-center gap-3 mb-4">
+          <div class="bg-white/10 border border-white/15 rounded-2xl px-4 py-1.5 flex items-center gap-2">
+            <span class="text-lg">🏆</span>
+            <span class="text-xs text-slate-200 font-semibold">שיא:</span>
+            <span id="start-best-score" class="text-base font-black text-amber-300">0</span>
+          </div>
+          <div class="bg-white/10 border border-white/15 rounded-2xl px-4 py-1.5 flex items-center gap-2">
+            <span class="text-lg">🪙</span>
+            <span class="text-xs text-slate-200 font-semibold">מטבעות:</span>
+            <span id="start-coins" class="text-base font-black text-amber-300">0</span>
+          </div>
+        </div>
+
+        <!-- בחירת רמת קושי -->
+        <div class="w-full mb-4">
+          <p class="text-xs text-slate-300 font-bold mb-1.5">בחר רמת קושי:</p>
+          <div class="grid grid-cols-2 gap-3">
+            <button id="diff-calm" class="diff-btn rounded-2xl py-2 px-3 font-extrabold text-sm border-2 border-cyan-400 bg-cyan-500/25 text-white shadow-md transition">
+              🌊 רגוע
+              <span class="block text-[11px] font-normal text-cyan-200">קצב זורם ומרווח</span>
+            </button>
+            <button id="diff-insane" class="diff-btn rounded-2xl py-2 px-3 font-extrabold text-sm border-2 border-white/15 bg-white/5 text-slate-300 hover:bg-white/10 transition">
+              🔥 מטורף
+              <span class="block text-[11px] font-normal text-pink-300">מהירות שיא וניקוד x1.5</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- מדריך אלמנטים חדשים -->
+        <div class="grid grid-cols-2 gap-2 w-full text-[11px] text-slate-200 bg-slate-900/70 rounded-2xl p-3 mb-5 border border-white/10 text-right">
+          <div class="flex items-center gap-2">
+            <span class="text-base">🛢️</span>
+            <span><b>חביות נפץ:</b> דאש מפוצץ בשרשרת!</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-base">💣</span>
+            <span><b>פצצות שחורות:</b> להתחמק!</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-base">🟣</span>
+            <span><b>מקפצות קפיציות:</b> זינוק לשמיים</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-base">💫</span>
+            <span><b>טבעות שיגור:</b> טורבו + קומבו</span>
+          </div>
+        </div>
+
+        <button id="btn-start" class="btn-arcade w-full py-3.5 rounded-2xl text-white font-black text-xl tracking-wide cursor-pointer">
+          🚀 התחל משחק
+        </button>
+      </div>
+    </div>
+
+    <!-- מסך סיום משחק (Game Over) -->
+    <div id="gameover-screen" class="hidden fixed inset-0 z-20 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md interactive">
+      <div class="glass-panel rounded-3xl max-w-md w-full p-6 sm:p-8 text-center flex flex-col items-center border-pink-500/30">
+        <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-rose-500 to-purple-700 flex items-center justify-center text-3xl shadow-lg mb-3">
+          💥
+        </div>
+        <h2 id="gameover-title" class="text-3xl font-black text-white mb-1">פיצוץ קוסמי!</h2>
+        <p id="new-record-badge" class="hidden text-xs font-black bg-amber-400 text-slate-950 px-3 py-1 rounded-full mb-3 animate-bounce">
+          🎉 שיא אישי חדש! 🎉
+        </p>
+
+        <div class="grid grid-cols-3 gap-2.5 w-full my-4">
+          <div class="bg-white/10 rounded-2xl p-3 border border-white/10">
+            <span class="block text-[11px] text-cyan-300 font-bold">ניקוד סופי</span>
+            <span id="over-score" class="text-xl font-black text-white">0</span>
+          </div>
+          <div class="bg-white/10 rounded-2xl p-3 border border-white/10">
+            <span class="block text-[11px] text-amber-300 font-bold">🪙 מטבעות</span>
+            <span id="over-coins" class="text-xl font-black text-amber-300">0</span>
+          </div>
+          <div class="bg-white/10 rounded-2xl p-3 border border-white/10">
+            <span class="block text-[11px] text-purple-300 font-bold">שיא אישי</span>
+            <span id="over-best" class="text-xl font-black text-purple-200">0</span>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-3 w-full mt-2">
+          <button id="btn-restart" class="btn-arcade flex-1 py-3.5 rounded-2xl text-white font-black text-lg cursor-pointer">
+            🔄 שחק שוב
+          </button>
+          <button id="btn-home-over" class="bg-white/10 hover:bg-white/20 active:scale-95 border border-white/20 py-3.5 px-5 rounded-2xl text-white font-bold text-base transition cursor-pointer">
+            🏠 בית
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. מערכת סאונד + מוזיקת סינת'-ווייב אלקטרונית חיה
+    // ==========================================
+    class CosmicAudio {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.musicTimer = null;
+        this.beatStep = 0;
+        this.isMusicRunning = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        if (this.muted) {
+          this.stopMusic();
+        } else if (state && state.isPlaying) {
+          this.startMusic();
+        }
+        return this.muted;
+      }
+
+      startMusic() {
+        if (this.muted || this.isMusicRunning) return;
+        this.init();
+        if (!this.ctx) return;
+        this.isMusicRunning = true;
+        this.beatStep = 0;
+
+        // באס ליין סינת'-ווייב קצבי (132 BPM -> ~113ms לצעד שש-עשרית)
+        const bassNotes = [65.41, 65.41, 130.81, 65.41, 77.78, 77.78, 155.56, 77.78, 87.31, 87.31, 174.61, 87.31, 98.00, 98.00, 196.00, 98.00];
+        const leadNotes = [523.25, 0, 622.25, 0, 698.46, 0, 783.99, 622.25, 523.25, 0, 466.16, 0, 523.25, 622.25, 783.99, 0];
+
+        this.musicTimer = setInterval(() => {
+          if (this.muted || !this.isMusicRunning || !this.ctx) return;
+          const step = this.beatStep % 16;
+
+          // באס סינת'
+          const bFreq = bassNotes[step];
+          if (bFreq > 0) {
+            this.playTone(bFreq, bFreq * 0.98, 0.11, 'sawtooth', 0.045);
+          }
+
+          // קיק תוף בכל רבע (0, 4, 8, 12)
+          if (step % 4 === 0) {
+            this.playTone(135, 38, 0.12, 'sine', 0.13);
+          }
+
+          // היי-האט קצבי
+          if (step % 2 === 1) {
+            this.playTone(4200, 3200, 0.03, 'triangle', 0.018);
+          }
+
+          // מנגינת ארפג'יו עדינה
+          const lFreq = leadNotes[step];
+          if (lFreq > 0) {
+            this.playTone(lFreq, lFreq, 0.09, 'triangle', 0.03);
+          }
+
+          this.beatStep++;
+        }, 125);
+      }
+
+      stopMusic() {
+        this.isMusicRunning = false;
+        if (this.musicTimer) {
+          clearInterval(this.musicTimer);
+          this.musicTimer = null;
+        }
+      }
+
+      playTone(freqStart, freqEnd, duration, type = 'sine', volume = 0.15) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        try {
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+
+          osc.type = type;
+          osc.frequency.setValueAtTime(freqStart, now);
+          if (freqEnd !== freqStart) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+          }
+
+          gain.gain.setValueAtTime(volume, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          osc.start(now);
+          osc.stop(now + duration);
+        } catch (e) {}
+      }
+
+      playLaneSwitch() {
+        this.playTone(300, 460, 0.07, 'triangle', 0.11);
+      }
+
+      playJump(isDouble = false) {
+        if (isDouble) {
+          this.playTone(460, 920, 0.18, 'sine', 0.16);
+        } else {
+          this.playTone(250, 560, 0.16, 'sine', 0.15);
+        }
+      }
+
+      playDash() {
+        this.playTone(640, 140, 0.25, 'sawtooth', 0.18);
+        setTimeout(() => this.playTone(200, 760, 0.2, 'triangle', 0.14), 40);
+      }
+
+      playCrystal(combo) {
+        // עלייה מוזיקלית לפי רמת הקומבו (1 עד 10)
+        const baseFreq = 523.25; // C5
+        const scale = [1, 1.125, 1.25, 1.333, 1.5, 1.667, 1.875, 2, 2.25, 2.5];
+        const mult = scale[Math.min(combo - 1, scale.length - 1)] || 1;
+        this.playTone(baseFreq * mult, baseFreq * mult * 1.3, 0.14, 'sine', 0.15);
+      }
+
+      playBarrelChainExplosion() {
+        // פיצוץ שרשרת עמוק ומספק
+        this.playTone(140, 28, 0.48, 'sawtooth', 0.28);
+        this.playTone(220, 42, 0.38, 'square', 0.22);
+        setTimeout(() => this.playTone(880, 1320, 0.18, 'sine', 0.14), 90);
+      }
+
+      playBombBlast() {
+        this.playTone(110, 22, 0.55, 'sawtooth', 0.32);
+        this.playTone(180, 30, 0.45, 'square', 0.26);
+      }
+
+      playSpringBounce() {
+        this.playTone(220, 880, 0.25, 'sine', 0.2);
+        setTimeout(() => this.playTone(440, 1180, 0.22, 'triangle', 0.16), 70);
+      }
+
+      playWarpRing() {
+        this.playTone(440, 880, 0.12, 'sine', 0.16);
+        setTimeout(() => this.playTone(660, 1320, 0.14, 'sine', 0.16), 70);
+        setTimeout(() => this.playTone(880, 1760, 0.2, 'triangle', 0.18), 140);
+      }
+
+      playPowerUp() {
+        this.playTone(330, 440, 0.1, 'triangle', 0.16);
+        setTimeout(() => this.playTone(440, 660, 0.12, 'triangle', 0.16), 80);
+        setTimeout(() => this.playTone(660, 990, 0.18, 'sine', 0.18), 160);
+      }
+
+      playDimensionShift() {
+        this.playTone(300, 600, 0.25, 'sine', 0.1);
+      }
+
+      playGameOver() {
+        this.stopMusic();
+        this.playTone(300, 110, 0.35, 'sawtooth', 0.22);
+        setTimeout(() => this.playTone(200, 55, 0.45, 'square', 0.2), 180);
+      }
+    }
+
+    const audio = new CosmicAudio();
+
+    // ==========================================
+    // 2. הגדרות עולם, מימדים וצבעים
+    // ==========================================
+    const DIMENSIONS = [
+      {
+        name: 'סייבר-סגול',
+        bg: 0x09041e,
+        fog: 0x09041e,
+        trackBase: 0x170d3b,
+        trackLine: 0xa855f7,
+        trackEdge: 0xec4899
+      },
+      {
+        name: 'לבה-כתומה',
+        bg: 0x1a0604,
+        fog: 0x1a0604,
+        trackBase: 0x33100a,
+        trackLine: 0xf97316,
+        trackEdge: 0xef4444
+      },
+      {
+        name: 'קרח-טורקיז',
+        bg: 0x031624,
+        fog: 0x031624,
+        trackBase: 0x092c42,
+        trackLine: 0x06b6d4,
+        trackEdge: 0x38bdf8
+      },
+      {
+        name: 'יער-ניאון',
+        bg: 0x03170e,
+        fog: 0x03170e,
+        trackBase: 0x083320,
+        trackLine: 0x10b981,
+        trackEdge: 0x84cc16
+      }
+    ];
+
+    const LANE_WIDTH = 2.3;
+    const LANES = [-2, -1, 0, 1, 2];
+    const TRACK_WIDTH = LANE_WIDTH * 5 + 1.0;
+
+    // ==========================================
+    // 3. משתני מצב המשחק
+    // ==========================================
+    const state = {
+      isPlaying: false,
+      difficulty: 'calm',
+      score: 0,
+      coins: parseInt(localStorage.getItem('cosmic_cube_coins') || '0', 10),
+      bestScore: parseInt(localStorage.getItem('cosmic_cube_best') || '0', 10),
+      combo: 1,
+      comboTimer: 0,
+      speed: 28,
+      baseSpeed: 28,
+      maxSpeed: 68,
+      spawnTimer: 0,
+      dimensionTimer: 0,
+      currentDimIndex: 0,
+
+      // שחקן
+      currentLane: 0,
+      targetX: 0,
+      playerY: 0.75,
+      velocityY: 0,
+      gravity: -42,
+      jumpCount: 0,
+      maxJumps: 2,
+      flipRotationX: 0,
+      isFlipping: false,
+
+      // דאש וטורבו טבעות
+      dashEnergy: 100,
+      isDashing: false,
+      dashTimer: 0,
+      ringBoostTimer: 0,
+
+      // כוחות-על
+      hasShield: false,
+      magnetTimer: 0,
+      giantTimer: 0,
+
+      // רעידת מצלמה
+      shakeTimer: 0,
+      shakeIntensity: 0
+    };
+
+    // ==========================================
+    // 4. הפניות לרכיבי DOM
+    // ==========================================
+    const dom = {
+      canvas: document.getElementById('game-canvas'),
+      startScreen: document.getElementById('start-screen'),
+      gameoverScreen: document.getElementById('gameover-screen'),
+      gameoverTitle: document.getElementById('gameover-title'),
+      hudTop: document.getElementById('hud-top'),
+      hudControls: document.getElementById('hud-controls'),
+      hudScore: document.getElementById('hud-score'),
+      hudCoins: document.getElementById('hud-coins'),
+      hudBest: document.getElementById('hud-best'),
+      hudCombo: document.getElementById('hud-combo'),
+      comboBadge: document.getElementById('combo-badge'),
+      dimensionName: document.getElementById('dimension-name'),
+      dashBar: document.getElementById('dash-bar'),
+      dashStatusText: document.getElementById('dash-status-text'),
+      activePowerups: document.getElementById('active-powerups'),
+      floatingToast: document.getElementById('floating-toast'),
+      floatingToastText: document.getElementById('floating-toast-text'),
+      startBestScore: document.getElementById('start-best-score'),
+      startCoins: document.getElementById('start-coins'),
+      overScore: document.getElementById('over-score'),
+      overCoins: document.getElementById('over-coins'),
+      overBest: document.getElementById('over-best'),
+      newRecordBadge: document.getElementById('new-record-badge'),
+      muteIcon: document.getElementById('mute-icon'),
+      btnStart: document.getElementById('btn-start'),
+      btnRestart: document.getElementById('btn-restart'),
+      btnHomeHud: document.getElementById('btn-home-hud'),
+      btnHomeOver: document.getElementById('btn-home-over'),
+      btnMute: document.getElementById('btn-mute'),
+      diffCalm: document.getElementById('diff-calm'),
+      diffInsane: document.getElementById('diff-insane'),
+      ctrlLeft: document.getElementById('ctrl-left'),
+      ctrlRight: document.getElementById('ctrl-right'),
+      ctrlJump: document.getElementById('ctrl-jump'),
+      ctrlDash: document.getElementById('ctrl-dash')
+    };
+
+    dom.startBestScore.textContent = state.bestScore.toLocaleString();
+    dom.startCoins.textContent = state.coins.toLocaleString();
+    dom.hudBest.textContent = state.bestScore.toLocaleString();
+    dom.hudCoins.textContent = state.coins.toLocaleString();
+
+    let toastTimeout = null;
+    function showToast(text) {
+      dom.floatingToastText.textContent = text;
+      dom.floatingToast.classList.remove('opacity-0', 'scale-90');
+      dom.floatingToast.classList.add('opacity-100', 'scale-105');
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        dom.floatingToast.classList.remove('opacity-100', 'scale-105');
+        dom.floatingToast.classList.add('opacity-0', 'scale-90');
+      }, 1450);
+    }
+
+    function addCombo(amount = 1) {
+      state.combo = Math.min(10, state.combo + amount);
+      state.comboTimer = 3.6;
+      dom.comboBadge.classList.add('scale-115');
+      setTimeout(() => dom.comboBadge.classList.remove('scale-115'), 130);
+    }
+
+    // ==========================================
+    // 5. אתחול סצנת Three.js
+    // ==========================================
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(DIMENSIONS[0].bg);
+    scene.fog = new THREE.FogExp2(DIMENSIONS[0].fog, 0.013);
+
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 180);
+    camera.position.set(0, 6.2, 11.5);
+    camera.lookAt(0, 1.5, -14);
+
+    const renderer = new THREE.WebGLRenderer({
+      canvas: dom.canvas,
+      antialias: true,
+      powerPreference: 'high-performance'
+    });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.95);
+    dirLight.position.set(12, 24, 15);
+    scene.add(dirLight);
+
+    const playerGlowLight = new THREE.PointLight(0x38bdf8, 1.6, 14);
+    scene.add(playerGlowLight);
+
+    // ==========================================
+    // 6. בניית המסלול, הכוכבים וקוביית השחקן
+    // ==========================================
+    const trackGroup = new THREE.Group();
+    scene.add(trackGroup);
+
+    const trackGeo = new THREE.BoxGeometry(TRACK_WIDTH, 1, 180);
+    const trackMat = new THREE.MeshStandardMaterial({
+      color: DIMENSIONS[0].trackBase,
+      roughness: 0.35,
+      metalness: 0.6
+    });
+    const trackMesh = new THREE.Mesh(trackGeo, trackMat);
+    trackMesh.position.set(0, -0.5, -75);
+    trackGroup.add(trackMesh);
+
+    const dividerMat = new THREE.MeshBasicMaterial({ color: DIMENSIONS[0].trackLine });
+    for (let i = -2; i <= 2; i++) {
+      const divGeo = new THREE.BoxGeometry(0.08, 0.05, 180);
+      const divMesh = new THREE.Mesh(divGeo, dividerMat);
+      divMesh.position.set(i * LANE_WIDTH - LANE_WIDTH / 2, 0.02, -75);
+      trackGroup.add(divMesh);
+    }
+    const rightMostDiv = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 180), dividerMat);
+    rightMostDiv.position.set(2 * LANE_WIDTH + LANE_WIDTH / 2, 0.02, -75);
+    trackGroup.add(rightMostDiv);
+
+    const edgeMat = new THREE.MeshBasicMaterial({ color: DIMENSIONS[0].trackEdge });
+    const leftEdge = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, 180), edgeMat);
+    leftEdge.position.set(-TRACK_WIDTH / 2, 0.15, -75);
+    trackGroup.add(leftEdge);
+
+    const rightEdge = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, 180), edgeMat);
+    rightEdge.position.set(TRACK_WIDTH / 2, 0.15, -75);
+    trackGroup.add(rightEdge);
+
+    const floorStripes = [];
+    const stripeMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.14
+    });
+    for (let i = 0; i < 18; i++) {
+      const stripe = new THREE.Mesh(new THREE.PlaneGeometry(TRACK_WIDTH - 0.6, 0.45), stripeMat);
+      stripe.rotation.x = -Math.PI / 2;
+      stripe.position.set(0, 0.03, 10 - i * 10);
+      scene.add(stripe);
+      floorStripes.push(stripe);
+    }
+
+    // שדה כוכבים
+    const starCount = 450;
+    const starGeo = new THREE.BufferGeometry();
+    const starPositions = new Float32Array(starCount * 3);
+    const starColors = new Float32Array(starCount * 3);
+    const palette = [
+      new THREE.Color(0x38bdf8),
+      new THREE.Color(0xf472b6),
+      new THREE.Color(0xfde047),
+      new THREE.Color(0xa855f7),
+      new THREE.Color(0xffffff)
+    ];
+
+    for (let i = 0; i < starCount; i++) {
+      starPositions[i * 3] = (Math.random() - 0.5) * 120;
+      starPositions[i * 3 + 1] = Math.random() * 55 - 8;
+      starPositions[i * 3 + 2] = -Math.random() * 160 + 15;
+      const c = palette[Math.floor(Math.random() * palette.length)];
+      starColors[i * 3] = c.r;
+      starColors[i * 3 + 1] = c.g;
+      starColors[i * 3 + 2] = c.b;
+    }
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    starGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
+    const starMat = new THREE.PointsMaterial({ size: 0.45, vertexColors: true });
+    const starField = new THREE.Points(starGeo, starMat);
+    scene.add(starField);
+
+    // ==========================================
+    // 7. קוביית השחקן האנרגטית
+    // ==========================================
+    const playerGroup = new THREE.Group();
+    scene.add(playerGroup);
+
+    const cubeGeo = new THREE.BoxGeometry(1.35, 1.35, 1.35);
+    const cubeMat = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.55,
+      roughness: 0.2,
+      metalness: 0.3
+    });
+    const playerCube = new THREE.Mesh(cubeGeo, cubeMat);
+    playerGroup.add(playerCube);
+
+    const wireGeo = new THREE.EdgesGeometry(cubeGeo);
+    const wireMat = new THREE.LineBasicMaterial({ color: 0xffffff, linewidth: 2 });
+    const playerWire = new THREE.LineSegments(wireGeo, wireMat);
+    playerCube.add(playerWire);
+
+    const shieldGeo = new THREE.SphereGeometry(1.25, 20, 20);
+    const shieldMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.32,
+      wireframe: true
+    });
+    const shieldMesh = new THREE.Mesh(shieldGeo, shieldMat);
+    shieldMesh.visible = false;
+    playerGroup.add(shieldMesh);
+
+    const dashAuraGeo = new THREE.ConeGeometry(1.3, 3.2, 16, 1, true);
+    const dashAuraMat = new THREE.MeshBasicMaterial({
+      color: 0xf59e0b,
+      transparent: true,
+      opacity: 0.55,
+      side: THREE.DoubleSide
+    });
+    const dashAuraMesh = new THREE.Mesh(dashAuraGeo, dashAuraMat);
+    dashAuraMesh.rotation.x = Math.PI / 2;
+    dashAuraMesh.position.z = 1.2;
+    dashAuraMesh.visible = false;
+    playerGroup.add(dashAuraMesh);
+
+    // ==========================================
+    // 8. ישויות, חביות נפץ, פצצות שחורות, מקפצות וטבעות שיגור
+    // ==========================================
+    let obstacles = [];
+    let collectibles = [];
+    let particles = [];
+    let shockwaves = [];
+
+    const crystalGeo = new THREE.OctahedronGeometry(0.55, 0);
+    const coinGeo = new THREE.CylinderGeometry(0.45, 0.45, 0.16, 16);
+    const powerupGeo = new THREE.TorusGeometry(0.58, 0.16, 12, 24);
+    const warpRingGeo = new THREE.TorusGeometry(1.45, 0.18, 14, 32);
+    const particleGeo = new THREE.BoxGeometry(0.28, 0.28, 0.28);
+
+    function clearEntities() {
+      obstacles.forEach(o => scene.remove(o.mesh));
+      collectibles.forEach(c => scene.remove(c.mesh));
+      particles.forEach(p => scene.remove(p.mesh));
+      shockwaves.forEach(s => scene.remove(s.mesh));
+      obstacles = [];
+      collectibles = [];
+      particles = [];
+      shockwaves = [];
+    }
+
+    function spawnExplosion(pos, colorHex, count = 20) {
+      for (let i = 0; i < count; i++) {
+        const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+        const mesh = new THREE.Mesh(particleGeo, mat);
+        mesh.position.copy(pos);
+        scene.add(mesh);
+
+        particles.push({
+          mesh,
+          vel: new THREE.Vector3(
+            (Math.random() - 0.5) * 18,
+            Math.random() * 14 + 3,
+            (Math.random() - 0.5) * 18
+          ),
+          rotSpeed: new THREE.Vector3(
+            Math.random() * 10,
+            Math.random() * 10,
+            Math.random() * 10
+          ),
+          life: 0.55 + Math.random() * 0.4
+        });
+      }
+    }
+
+    // גל הדף ויזואלי ענק בעת פיצוץ חבית נפץ
+    function spawnShockwaveRing(pos, colorHex = 0xff4500) {
+      const geo = new THREE.RingGeometry(0.5, 1.3, 32);
+      const mat = new THREE.MeshBasicMaterial({
+        color: colorHex,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.9
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.set(pos.x, 0.25, pos.z);
+      scene.add(mesh);
+      shockwaves.push({ mesh, scale: 1, life: 0.55 });
+    }
+
+    // פיצוץ שרשרת של חבית נפץ אדומה!
+    function triggerBarrelChainExplosion(originPos) {
+      audio.playBarrelChainExplosion();
+      spawnExplosion(originPos, 0xef4444, 34);
+      spawnExplosion(originPos, 0xfacc15, 22);
+      spawnShockwaveRing(originPos, 0xf97316);
+
+      state.shakeTimer = 0.4;
+      state.shakeIntensity = 0.48;
+
+      let destroyedCount = 0;
+      const blastRadius = 26; // מנקה את כל המכשולים בסביבה!
+
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const other = obstacles[i];
+        const dist = other.mesh.position.distanceTo(originPos);
+        if (dist <= blastRadius) {
+          spawnExplosion(other.mesh.position, other.type === 'barrel' ? 0xef4444 : 0xfbbf24, 18);
+          // הפיכת מכשולים מפוצצים למטבעות זהב!
+          for (let c = 0; c < 2; c++) {
+            spawnCoinAt(
+              other.mesh.position.x + (Math.random() - 0.5) * 1.2,
+              1.0 + Math.random() * 0.8,
+              other.mesh.position.z + (Math.random() - 0.5) * 2
+            );
+          }
+          scene.remove(other.mesh);
+          obstacles.splice(i, 1);
+          destroyedCount++;
+        }
+      }
+
+      const bonusCoins = 5 + destroyedCount * 3;
+      state.coins += bonusCoins;
+      localStorage.setItem('cosmic_cube_coins', String(state.coins));
+      addCombo(2);
+      state.score += (350 + destroyedCount * 150) * state.combo;
+      showToast(`💥 פיצוץ שרשרת! +${bonusCoins} 🪙 (קומבו x${state.combo})`);
+    }
+
+    function shiftRandomDimension() {
+      let nextIdx = Math.floor(Math.random() * DIMENSIONS.length);
+      if (nextIdx === state.currentDimIndex) {
+        nextIdx = (nextIdx + 1) % DIMENSIONS.length;
+      }
+      state.currentDimIndex = nextIdx;
+      const dim = DIMENSIONS[nextIdx];
+
+      scene.background.setHex(dim.bg);
+      scene.fog.color.setHex(dim.fog);
+      trackMat.color.setHex(dim.trackBase);
+      dividerMat.color.setHex(dim.trackLine);
+      edgeMat.color.setHex(dim.trackEdge);
+
+      dom.dimensionName.textContent = `מימד: ${dim.name}`;
+      showToast(`🌌 מימד ${dim.name}!`);
+      audio.playDimensionShift();
+    }
+
+    // יצירת חבית נפץ אדומה עם פסי אזהרה צהובים
+    function createExplosiveBarrel(x, z, lane) {
+      const group = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.68, 0.68, 1.75, 16),
+        new THREE.MeshStandardMaterial({
+          color: 0xdc2626,
+          emissive: 0x991b1b,
+          emissiveIntensity: 0.7,
+          roughness: 0.3
+        })
+      );
+      group.add(body);
+
+      const stripe1 = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.71, 0.71, 0.22, 16),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+      );
+      stripe1.position.y = 0.42;
+      group.add(stripe1);
+
+      const stripe2 = stripe1.clone();
+      stripe2.position.y = -0.42;
+      group.add(stripe2);
+
+      group.position.set(x, 0.9, z);
+      scene.add(group);
+
+      obstacles.push({
+        mesh: group,
+        type: 'barrel',
+        lane,
+        breakable: true
+      });
+    }
+
+    // יצירת פצצה שחורה מהבהבת!
+    function createBlinkingBomb(x, z, lane) {
+      const group = new THREE.Group();
+      const sphere = new THREE.Mesh(
+        new THREE.SphereGeometry(0.78, 18, 18),
+        new THREE.MeshStandardMaterial({
+          color: 0x0f172a,
+          emissive: 0x1e293b,
+          emissiveIntensity: 0.4,
+          roughness: 0.2,
+          metalness: 0.8
+        })
+      );
+      group.add(sphere);
+
+      // נורת אזהרה אדומה מהבהבת בראש הפצצה
+      const beaconMat = new THREE.MeshBasicMaterial({ color: 0xff0033 });
+      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), beaconMat);
+      beacon.position.y = 0.82;
+      group.add(beacon);
+
+      // טבעת אזהרה סביב הפצצה
+      const warnRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.95, 0.06, 8, 24),
+        new THREE.MeshBasicMaterial({ color: 0xef4444 })
+      );
+      warnRing.rotation.x = Math.PI / 2;
+      group.add(warnRing);
+
+      group.position.set(x, 0.95, z);
+      scene.add(group);
+
+      obstacles.push({
+        mesh: group,
+        beaconMat,
+        type: 'bomb',
+        lane,
+        breakable: true
+      });
+    }
+
+    function spawnWave() {
+      const spawnZ = -135;
+      const availableLanes = [...LANES];
+      for (let i = availableLanes.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [availableLanes[i], availableLanes[j]] = [availableLanes[j], availableLanes[i]];
+      }
+
+      const maxObs = state.difficulty === 'insane' ? 3 : 2;
+      const numObs = Math.floor(Math.random() * maxObs) + 1;
+
+      for (let i = 0; i < numObs; i++) {
+        const lane = availableLanes.pop();
+        const x = lane * LANE_WIDTH;
+        const roll = Math.random();
+
+        if (roll < 0.24) {
+          // חבית נפץ אדומה!
+          createExplosiveBarrel(x, spawnZ, lane);
+        } else if (roll < 0.46) {
+          // פצצה שחורה מהבהבת!
+          createBlinkingBomb(x, spawnZ, lane);
+        } else if (roll < 0.68) {
+          // קיר זכוכית מתפוצץ
+          const h = 2.5;
+          const mesh = new THREE.Mesh(
+            new THREE.BoxGeometry(1.9, h, 0.45),
+            new THREE.MeshStandardMaterial({
+              color: 0x38bdf8,
+              emissive: 0x0ea5e9,
+              emissiveIntensity: 0.45,
+              transparent: true,
+              opacity: 0.65
+            })
+          );
+          const frame = new THREE.LineSegments(
+            new THREE.EdgesGeometry(new THREE.BoxGeometry(1.9, h, 0.45)),
+            new THREE.LineBasicMaterial({ color: 0xffffff })
+          );
+          mesh.add(frame);
+          mesh.position.set(x, h / 2, spawnZ);
+          scene.add(mesh);
+          obstacles.push({ mesh, type: 'glass', lane, breakable: true });
+        } else if (roll < 0.85) {
+          // עמוד לייזר אדום
+          const h = 4.0;
+          const mesh = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.55, 0.55, h, 12),
+            new THREE.MeshStandardMaterial({
+              color: 0xff1e56,
+              emissive: 0xe11d48,
+              emissiveIntensity: 0.7
+            })
+          );
+          mesh.position.set(x, h / 2, spawnZ);
+          scene.add(mesh);
+          obstacles.push({ mesh, type: 'pillar', lane, breakable: true });
+        } else {
+          // מחסום נמוך לקפיצה
+          const h = 0.95;
+          const mesh = new THREE.Mesh(
+            new THREE.BoxGeometry(1.95, h, 0.85),
+            new THREE.MeshStandardMaterial({
+              color: 0xfacc15,
+              emissive: 0xca8a04,
+              emissiveIntensity: 0.5
+            })
+          );
+          mesh.position.set(x, h / 2, spawnZ);
+          scene.add(mesh);
+          obstacles.push({ mesh, type: 'low', lane, breakable: true });
+        }
+      }
+
+      // 2. בנתיבים הפנויים: מקפצות קפיציות, טבעות שיגור, כוחות-על וקריסטלים
+      if (availableLanes.length > 0) {
+        const bonusLane = availableLanes.pop();
+        const bx = bonusLane * LANE_WIDTH;
+        const featureRoll = Math.random();
+
+        if (featureRoll < 0.18) {
+          // מקפצה קפיצית ורודה-סגולה!
+          const springGroup = new THREE.Group();
+          const base = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.95, 1.05, 0.25, 20),
+            new THREE.MeshStandardMaterial({ color: 0x4c1d95 })
+          );
+          const pad = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.88, 0.88, 0.22, 20),
+            new THREE.MeshStandardMaterial({
+              color: 0xec4899,
+              emissive: 0xdb2777,
+              emissiveIntensity: 0.9
+            })
+          );
+          pad.position.y = 0.24;
+          springGroup.add(base, pad);
+          springGroup.position.set(bx, 0.12, spawnZ);
+          scene.add(springGroup);
+
+          collectibles.push({
+            mesh: springGroup,
+            padMesh: pad,
+            type: 'spring',
+            lane: bonusLane,
+            radius: 1.25
+          });
+
+          // קשת קריסטלים גבוהה בשמיים אחרי המקפצה!
+          for (let k = 1; k <= 5; k++) {
+            spawnCrystalAt(bx, 3.6 + Math.sin((k / 5) * Math.PI) * 4.2, spawnZ - k * 4.5, bonusLane);
+          }
+        } else if (featureRoll < 0.34) {
+          // טבעת שיגור קוסמית מוזהבת!
+          const ringGroup = new THREE.Group();
+          const outerRing = new THREE.Mesh(
+            warpRingGeo,
+            new THREE.MeshStandardMaterial({
+              color: 0xfbbf24,
+              emissive: 0xf59e0b,
+              emissiveIntensity: 0.95
+            })
+          );
+          const innerPortal = new THREE.Mesh(
+            new THREE.CircleGeometry(1.32, 24),
+            new THREE.MeshBasicMaterial({
+              color: 0x38bdf8,
+              transparent: true,
+              opacity: 0.35,
+              side: THREE.DoubleSide
+            })
+          );
+          ringGroup.add(outerRing, innerPortal);
+          ringGroup.position.set(bx, 1.55, spawnZ);
+          scene.add(ringGroup);
+
+          collectibles.push({
+            mesh: ringGroup,
+            type: 'warp_ring',
+            lane: bonusLane,
+            radius: 1.55
+          });
+        } else if (featureRoll < 0.47) {
+          // כוח-על אקראי (מגן / מגנט / מצב ענק)
+          const types = ['shield', 'magnet', 'giant'];
+          const pType = types[Math.floor(Math.random() * types.length)];
+          const colorMap = {
+            shield: 0x38bdf8,
+            magnet: 0xc084fc,
+            giant: 0xf97316
+          };
+          const pMat = new THREE.MeshStandardMaterial({
+            color: colorMap[pType],
+            emissive: colorMap[pType],
+            emissiveIntensity: 0.85
+          });
+          const pMesh = new THREE.Mesh(powerupGeo, pMat);
+          pMesh.position.set(bx, 1.15, spawnZ);
+          scene.add(pMesh);
+
+          collectibles.push({
+            mesh: pMesh,
+            type: pType,
+            lane: bonusLane,
+            radius: 1.15
+          });
+        } else {
+          // שורת קריסטלים (3 עד 5)
+          const count = Math.floor(Math.random() * 3) + 3;
+          for (let c = 0; c < count; c++) {
+            spawnCrystalAt(bx, 1.0, spawnZ - c * 3.2, bonusLane);
+          }
+        }
+      }
+    }
+
+    function spawnCrystalAt(x, y, z, lane) {
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0x22d3ee,
+        emissive: 0x06b6d4,
+        emissiveIntensity: 0.8,
+        roughness: 0.15
+      });
+      const mesh = new THREE.Mesh(crystalGeo, mat);
+      mesh.position.set(x, y, z);
+      scene.add(mesh);
+
+      collectibles.push({
+        mesh,
+        type: 'crystal',
+        lane,
+        radius: 1.05
+      });
+    }
+
+    function spawnCoinAt(x, y, z) {
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0xfbbf24,
+        emissive: 0xd97706,
+        emissiveIntensity: 0.75,
+        metalness: 0.6,
+        roughness: 0.2
+      });
+      const mesh = new THREE.Mesh(coinGeo, mat);
+      mesh.rotation.x = Math.PI / 2;
+      mesh.position.set(x, y, z);
+      scene.add(mesh);
+
+      collectibles.push({
+        mesh,
+        type: 'coin',
+        lane: 0,
+        radius: 1.15
+      });
+    }
+
+    // ==========================================
+    // 9. פעולות השחקן (תזוזה, קפיצה, דאש)
+    // ==========================================
+    function moveLane(delta) {
+      if (!state.isPlaying) return;
+      const nextLane = Math.max(-2, Math.min(2, state.currentLane + delta));
+      if (nextLane !== state.currentLane) {
+        state.currentLane = nextLane;
+        state.targetX = state.currentLane * LANE_WIDTH;
+        audio.playLaneSwitch();
+      }
+    }
+
+    function triggerJump() {
+      if (!state.isPlaying) return;
+      if (state.jumpCount < state.maxJumps) {
+        const isDouble = state.jumpCount === 1;
+        state.velocityY = isDouble ? 17.8 : 16.5;
+        state.jumpCount++;
+        state.isFlipping = true;
+        state.flipRotationX = 0;
+        audio.playJump(isDouble);
+        spawnExplosion(playerGroup.position, isDouble ? 0xf472b6 : 0x38bdf8, 8);
+      }
+    }
+
+    function triggerDash() {
+      if (!state.isPlaying) return;
+      if (state.dashEnergy >= 100 && !state.isDashing) {
+        state.isDashing = true;
+        state.dashTimer = 0.9;
+        state.dashEnergy = 0;
+        state.shakeTimer = 0.25;
+        state.shakeIntensity = 0.28;
+        dashAuraMesh.visible = true;
+        audio.playDash();
+        showToast('⚡ דאש פיצוץ!');
+      }
+    }
+
+    // ==========================================
+    // 10. עדכון ממשק HUD
+    // ==========================================
+    function updateHUD() {
+      dom.hudScore.textContent = Math.floor(state.score).toLocaleString();
+      dom.hudCoins.textContent = state.coins.toLocaleString();
+      dom.hudBest.textContent = Math.floor(state.bestScore).toLocaleString();
+      dom.hudCombo.textContent = `x${state.combo}`;
+
+      dom.dashBar.style.width = `${Math.floor(state.dashEnergy)}%`;
+      if (state.isDashing) {
+        dom.dashStatusText.textContent = 'פעיל!';
+        dom.dashStatusText.className = 'text-amber-300 animate-pulse';
+      } else if (state.dashEnergy >= 100) {
+        dom.dashStatusText.textContent = 'מוכן!';
+        dom.dashStatusText.className = 'text-emerald-300';
+      } else {
+        dom.dashStatusText.textContent = `${Math.floor(state.dashEnergy)}%`;
+        dom.dashStatusText.className = 'text-slate-400';
+      }
+
+      let badgesHTML = '';
+      if (state.ringBoostTimer > 0) {
+        badgesHTML += `<span class="glass-panel border-amber-400/70 text-amber-200 text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1">💫 שיגור טבעת (${state.ringBoostTimer.toFixed(1)}ש)</span>`;
+      }
+      if (state.hasShield) {
+        badgesHTML += `<span class="glass-panel border-cyan-400/60 text-cyan-200 text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1">🛡️ מגן פלזמה</span>`;
+      }
+      if (state.magnetTimer > 0) {
+        badgesHTML += `<span class="glass-panel border-purple-400/60 text-purple-200 text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1">🧲 מגנט (${state.magnetTimer.toFixed(1)}ש)</span>`;
+      }
+      if (state.giantTimer > 0) {
+        badgesHTML += `<span class="glass-panel border-orange-400/60 text-orange-200 text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1">🔥 מצב ענק (${state.giantTimer.toFixed(1)}ש)</span>`;
+      }
+      dom.activePowerups.innerHTML = badgesHTML;
+    }
+
+    // ==========================================
+    // 11. ניהול זרימת המשחק
+    // ==========================================
+    function startGame() {
+      audio.init();
+      clearEntities();
+
+      state.isPlaying = true;
+      state.score = 0;
+      state.combo = 1;
+      state.comboTimer = 0;
+      state.spawnTimer = 0.35;
+      state.dimensionTimer = 0;
+
+      if (state.difficulty === 'insane') {
+        state.baseSpeed = 38;
+        state.maxSpeed = 82;
+      } else {
+        state.baseSpeed = 27;
+        state.maxSpeed = 65;
+      }
+      state.speed = state.baseSpeed;
+
+      state.currentLane = 0;
+      state.targetX = 0;
+      state.playerY = 0.75;
+      state.velocityY = 0;
+      state.jumpCount = 0;
+      state.isFlipping = false;
+      state.flipRotationX = 0;
+
+      state.dashEnergy = 100;
+      state.isDashing = false;
+      state.dashTimer = 0;
+      state.ringBoostTimer = 0;
+
+      state.hasShield = false;
+      state.magnetTimer = 0;
+      state.giantTimer = 0;
+
+      playerGroup.position.set(0, 0.75, 0);
+      playerGroup.scale.set(1, 1, 1);
+      playerCube.rotation.set(0, 0, 0);
+      shieldMesh.visible = false;
+      dashAuraMesh.visible = false;
+
+      state.currentDimIndex = 0;
+      const dim = DIMENSIONS[0];
+      scene.background.setHex(dim.bg);
+      scene.fog.color.setHex(dim.fog);
+      trackMat.color.setHex(dim.trackBase);
+      dividerMat.color.setHex(dim.trackLine);
+      edgeMat.color.setHex(dim.trackEdge);
+      dom.dimensionName.textContent = `מימד: ${dim.name}`;
+
+      dom.startScreen.classList.add('hidden');
+      dom.gameoverScreen.classList.add('hidden');
+      dom.hudTop.classList.remove('hidden');
+      dom.hudControls.classList.remove('hidden');
+
+      audio.startMusic();
+      updateHUD();
+    }
+
+    function endGame(reasonTitle = 'התנגשות קוסמית!') {
+      state.isPlaying = false;
+      audio.playGameOver();
+      spawnExplosion(playerGroup.position, 0xff1e56, 38);
+
+      const finalScore = Math.floor(state.score);
+      let isNewRecord = false;
+      if (finalScore > state.bestScore) {
+        state.bestScore = finalScore;
+        localStorage.setItem('cosmic_cube_best', String(state.bestScore));
+        isNewRecord = true;
+      }
+      localStorage.setItem('cosmic_cube_coins', String(state.coins));
+
+      dom.gameoverTitle.textContent = reasonTitle;
+      dom.overScore.textContent = finalScore.toLocaleString();
+      dom.overCoins.textContent = state.coins.toLocaleString();
+      dom.overBest.textContent = state.bestScore.toLocaleString();
+      dom.startBestScore.textContent = state.bestScore.toLocaleString();
+      dom.startCoins.textContent = state.coins.toLocaleString();
+
+      if (isNewRecord && finalScore > 0) {
+        dom.newRecordBadge.classList.remove('hidden');
+      } else {
+        dom.newRecordBadge.classList.add('hidden');
+      }
+
+      dom.hudTop.classList.add('hidden');
+      dom.hudControls.classList.add('hidden');
+      dom.gameoverScreen.classList.remove('hidden');
+    }
+
+    function goHome() {
+      state.isPlaying = false;
+      audio.stopMusic();
+      clearEntities();
+      dom.hudTop.classList.add('hidden');
+      dom.hudControls.classList.add('hidden');
+      dom.gameoverScreen.classList.add('hidden');
+      dom.startScreen.classList.remove('hidden');
+      dom.startBestScore.textContent = state.bestScore.toLocaleString();
+      dom.startCoins.textContent = state.coins.toLocaleString();
+    }
+
+    // ==========================================
+    // 12. לולאת המשחק המרכזית (deltaTime)
+    // ==========================================
+    let lastTime = performance.now();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+
+      const rawDt = (now - lastTime) / 1000;
+      lastTime = now;
+      const dt = Math.min(rawDt, 0.05);
+
+      starField.rotation.z += dt * 0.03;
+
+      if (!state.isPlaying) {
+        playerCube.rotation.y += dt * 1.2;
+        playerCube.rotation.x = Math.sin(now * 0.002) * 0.25;
+        playerGroup.position.y = 1.2 + Math.sin(now * 0.003) * 0.25;
+        renderer.render(scene, camera);
+        return;
+      }
+
+      // 1. מהירות וניקוד
+      const speedMult = (state.isDashing || state.ringBoostTimer > 0) ? 1.8 : 1.0;
+      const currentSpeed = state.speed * speedMult;
+      state.speed = Math.min(state.maxSpeed, state.speed + dt * 0.65);
+
+      const scoreMult = (state.difficulty === 'insane' ? 1.5 : 1.0) * state.combo;
+      state.score += currentSpeed * dt * 0.65 * scoreMult;
+
+      // טעינת דאש
+      if (!state.isDashing && state.dashEnergy < 100) {
+        state.dashEnergy = Math.min(100, state.dashEnergy + dt * 15);
+      }
+
+      if (state.isDashing) {
+        state.dashTimer -= dt;
+        dashAuraMesh.rotation.z += dt * 18;
+        if (state.dashTimer <= 0) {
+          state.isDashing = false;
+          dashAuraMesh.visible = false;
+        }
+      }
+
+      if (state.ringBoostTimer > 0) {
+        state.ringBoostTimer = Math.max(0, state.ringBoostTimer - dt);
+      }
+
+      // טיימר קומבו
+      if (state.combo > 1) {
+        state.comboTimer -= dt;
+        if (state.comboTimer <= 0) {
+          state.combo = 1;
+        }
+      }
+
+      // כוחות-על
+      if (state.magnetTimer > 0) {
+        state.magnetTimer = Math.max(0, state.magnetTimer - dt);
+      }
+
+      if (state.giantTimer > 0) {
+        state.giantTimer = Math.max(0, state.giantTimer - dt);
+        const targetScale = state.giantTimer > 0 ? 2.4 : 1.0;
+        playerGroup.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), dt * 10);
+      } else {
+        playerGroup.scale.lerp(new THREE.Vector3(1, 1, 1), dt * 10);
+      }
+
+      shieldMesh.visible = state.hasShield;
+      if (state.hasShield) {
+        shieldMesh.rotation.y += dt * 2.5;
+        shieldMesh.rotation.x += dt * 1.5;
+      }
+
+      state.dimensionTimer += dt;
+      if (state.dimensionTimer >= 13) {
+        state.dimensionTimer = 0;
+        shiftRandomDimension();
+      }
+
+      // 2. תנועת מסלול
+      floorStripes.forEach(stripe => {
+        stripe.position.z += currentSpeed * dt;
+        if (stripe.position.z > 15) {
+          stripe.position.z -= 180;
+        }
+      });
+
+      // 3. פיזיקה ותנועת השחקן
+      const scaleFactor = playerGroup.scale.y;
+      const groundY = 0.68 * scaleFactor;
+
+      playerGroup.position.x = THREE.MathUtils.lerp(playerGroup.position.x, state.targetX, dt * 16);
+      playerCube.rotation.z = (playerGroup.position.x - state.targetX) * 0.25;
+
+      if (state.playerY > groundY || state.velocityY > 0) {
+        state.playerY += state.velocityY * dt;
+        state.velocityY += state.gravity * dt;
+
+        if (state.playerY <= groundY) {
+          state.playerY = groundY;
+          state.velocityY = 0;
+          state.jumpCount = 0;
+          state.isFlipping = false;
+          playerCube.rotation.x = 0;
+        }
+      } else {
+        state.playerY = groundY;
+      }
+      playerGroup.position.y = state.playerY;
+
+      if (state.isFlipping) {
+        state.flipRotationX -= dt * 11;
+        playerCube.rotation.x = state.flipRotationX;
+      }
+
+      if (state.isDashing || state.ringBoostTimer > 0) {
+        cubeMat.color.setHex(0xfbbf24);
+        cubeMat.emissive.setHex(0xf97316);
+      } else if (state.giantTimer > 0) {
+        cubeMat.color.setHex(0xf97316);
+        cubeMat.emissive.setHex(0xea580c);
+      } else {
+        cubeMat.color.setHex(0x38bdf8);
+        cubeMat.emissive.setHex(0x0284c7);
+      }
+
+      playerGlowLight.position.copy(playerGroup.position);
+      playerGlowLight.position.y += 1.5;
+
+      // 4. יצירת גלים
+      state.spawnTimer -= dt;
+      if (state.spawnTimer <= 0) {
+        spawnWave();
+        state.spawnTimer = Math.max(0.46, 26 / currentSpeed);
+      }
+
+      // 5. עדכון מכשולים, חביות נפץ ופצצות שחורות
+      const playerBox = new THREE.Box3().setFromObject(playerCube);
+      playerBox.expandByScalar(-0.18 * scaleFactor);
+      const isInvulnerable = state.isDashing || state.giantTimer > 0 || state.ringBoostTimer > 0;
+
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const obs = obstacles[i];
+        obs.mesh.position.z += currentSpeed * dt;
+
+        // הבהוב פצצה שחורה
+        if (obs.type === 'bomb' && obs.beaconMat) {
+          const blink = Math.sin(now * 0.025) > 0;
+          obs.beaconMat.color.setHex(blink ? 0xff0033 : 0xfacc15);
+          obs.mesh.rotation.y += dt * 3;
+        }
+
+        const obsBox = new THREE.Box3().setFromObject(obs.mesh);
+        obsBox.expandByScalar(-0.14);
+
+        if (playerBox.intersectsBox(obsBox)) {
+          // טיפול מיוחד בחבית נפץ אדומה!
+          if (obs.type === 'barrel') {
+            if (isInvulnerable) {
+              const barrelPos = obs.mesh.position.clone();
+              scene.remove(obs.mesh);
+              obstacles.splice(i, 1);
+              triggerBarrelChainExplosion(barrelPos);
+              continue;
+            } else if (state.hasShield) {
+              state.hasShield = false;
+              const barrelPos = obs.mesh.position.clone();
+              scene.remove(obs.mesh);
+              obstacles.splice(i, 1);
+              triggerBarrelChainExplosion(barrelPos);
+              showToast('🛡️ המגן פוצץ את החבית!');
+              continue;
+            } else {
+              endGame('💥 התפוצצת על חבית נפץ!');
+              return;
+            }
+          }
+
+          // טיפול מיוחד בפצצה שחורה מהבהבת!
+          if (obs.type === 'bomb') {
+            if (isInvulnerable) {
+              audio.playBombBlast();
+              spawnExplosion(obs.mesh.position, 0xef4444, 28);
+              addCombo(1);
+              state.score += 200 * state.combo;
+              scene.remove(obs.mesh);
+              obstacles.splice(i, 1);
+              showToast('💣 ניפצת פצצה!');
+              continue;
+            } else if (state.hasShield) {
+              state.hasShield = false;
+              audio.playBombBlast();
+              spawnExplosion(obs.mesh.position, 0x38bdf8, 28);
+              scene.remove(obs.mesh);
+              obstacles.splice(i, 1);
+              showToast('🛡️ המגן בלם את הפצצה!');
+              continue;
+            } else {
+              audio.playBombBlast();
+              endGame('💣 פצצה שחורה התפוצצה!');
+              return;
+            }
+          }
+
+          // שאר המכשולים המתפוצצים
+          if (isInvulnerable) {
+            spawnExplosion(obs.mesh.position, 0xfbbf24, 22);
+            audio.playBarrelChainExplosion();
+            addCombo(1);
+            state.score += 150 * state.combo;
+            state.coins += 2;
+            state.shakeTimer = 0.2;
+            state.shakeIntensity = 0.25;
+            scene.remove(obs.mesh);
+            obstacles.splice(i, 1);
+            continue;
+          } else if (state.hasShield) {
+            state.hasShield = false;
+            spawnExplosion(obs.mesh.position, 0x38bdf8, 24);
+            audio.playBarrelChainExplosion();
+            showToast('🛡️ המגן ניפץ את המכשול!');
+            scene.remove(obs.mesh);
+            obstacles.splice(i, 1);
+            continue;
+          } else {
+            endGame('💥 התנגשות קוסמית!');
+            return;
+          }
+        }
+
+        if (obs.mesh.position.z > 16) {
+          scene.remove(obs.mesh);
+          obstacles.splice(i, 1);
+        }
+      }
+
+      // 6. עדכון קריסטלים, מטבעות, מקפצות קפיציות וטבעות שיגור
+      for (let i = collectibles.length - 1; i >= 0; i--) {
+        const item = collectibles[i];
+        item.mesh.position.z += currentSpeed * dt;
+
+        if (item.type === 'crystal' || item.type === 'coin' || item.type === 'shield' || item.type === 'magnet' || item.type === 'giant') {
+          item.mesh.rotation.y += dt * 3.5;
+        } else if (item.type === 'warp_ring') {
+          item.mesh.rotation.z += dt * 2.5;
+        } else if (item.type === 'spring' && item.padMesh) {
+          item.padMesh.position.y = 0.24 + Math.sin(now * 0.015) * 0.08;
+        }
+
+        // מגנט שואב קריסטלים ומטבעות
+        if ((item.type === 'crystal' || item.type === 'coin') && state.magnetTimer > 0 && item.mesh.position.z > -48) {
+          item.mesh.position.lerp(playerGroup.position, dt * 12);
+        }
+
+        const dist = item.mesh.position.distanceTo(playerGroup.position);
+        const pickupRange = (item.radius + 0.9) * Math.max(1, scaleFactor * 0.7);
+
+        if (dist <= pickupRange) {
+          if (item.type === 'crystal') {
+            addCombo(1);
+            state.score += 60 * state.combo;
+            state.dashEnergy = Math.min(100, state.dashEnergy + 14);
+            audio.playCrystal(state.combo);
+            spawnExplosion(item.mesh.position, 0x22d3ee, 8);
+          } else if (item.type === 'coin') {
+            state.coins += 1;
+            localStorage.setItem('cosmic_cube_coins', String(state.coins));
+            state.score += 40 * state.combo;
+            audio.playCrystal(Math.min(10, state.combo + 2));
+            spawnExplosion(item.mesh.position, 0xfbbf24, 6);
+          } else if (item.type === 'spring') {
+            // מקפצה קפיצית!
+            state.velocityY = 27.5;
+            state.jumpCount = 1;
+            state.isFlipping = true;
+            state.flipRotationX = 0;
+            addCombo(1);
+            state.score += 220 * state.combo;
+            audio.playSpringBounce();
+            showToast(`🟣 קפיצת-על! קומבו x${state.combo}`);
+            spawnExplosion(item.mesh.position, 0xec4899, 20);
+          } else if (item.type === 'warp_ring') {
+            // טבעת שיגור קוסמית!
+            state.ringBoostTimer = 2.4;
+            state.dashEnergy = 100;
+            addCombo(2);
+            state.score += 400 * state.combo;
+            state.coins += 5;
+            localStorage.setItem('cosmic_cube_coins', String(state.coins));
+            audio.playWarpRing();
+            showToast(`💫 טבעת שיגור! קומבו x${state.combo}`);
+            spawnExplosion(item.mesh.position, 0xfbbf24, 24);
+          } else if (item.type === 'shield') {
+            state.hasShield = true;
+            audio.playPowerUp();
+            showToast('🛡️ מגן פלזמה פעיל!');
+            spawnExplosion(item.mesh.position, 0x38bdf8, 16);
+          } else if (item.type === 'magnet') {
+            state.magnetTimer = 9.5;
+            audio.playPowerUp();
+            showToast('🧲 מגנט קריסטלים ומטבעות!');
+            spawnExplosion(item.mesh.position, 0xc084fc, 16);
+          } else if (item.type === 'giant') {
+            state.giantTimer = 8.0;
+            audio.playPowerUp();
+            showToast('🔥 מצב ענק בלתי מנוצח!');
+            spawnExplosion(item.mesh.position, 0xf97316, 20);
+          }
+
+          scene.remove(item.mesh);
+          collectibles.splice(i, 1);
+          continue;
+        }
+
+        if (item.mesh.position.z > 16) {
+          scene.remove(item.mesh);
+          collectibles.splice(i, 1);
+        }
+      }
+
+      // 7. עדכון חלקיקים וגלי הדף
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= dt;
+        p.mesh.position.addScaledVector(p.vel, dt);
+        p.vel.y -= 25 * dt;
+        p.mesh.rotation.x += p.rotSpeed.x * dt;
+        p.mesh.rotation.y += p.rotSpeed.y * dt;
+        p.mesh.scale.setScalar(Math.max(0.01, p.life * 1.4));
+
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          particles.splice(i, 1);
+        }
+      }
+
+      for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const sw = shockwaves[i];
+        sw.life -= dt;
+        sw.scale += dt * 36;
+        sw.mesh.scale.set(sw.scale, sw.scale, 1);
+        sw.mesh.material.opacity = Math.max(0, sw.life * 1.6);
+        if (sw.life <= 0) {
+          scene.remove(sw.mesh);
+          shockwaves.splice(i, 1);
+        }
+      }
+
+      // 8. מעקב מצלמה דינמי
+      const targetCamX = playerGroup.position.x * 0.45;
+      const targetCamY = 6.0 + (playerGroup.position.y - groundY) * 0.35;
+      const targetCamZ = (state.isDashing || state.ringBoostTimer > 0) ? 13.2 : 11.2;
+
+      camera.position.x = THREE.MathUtils.lerp(camera.position.x, targetCamX, dt * 8);
+      camera.position.y = THREE.MathUtils.lerp(camera.position.y, targetCamY, dt * 8);
+      camera.position.z = THREE.MathUtils.lerp(camera.position.z, targetCamZ, dt * 8);
+
+      if (state.shakeTimer > 0) {
+        state.shakeTimer -= dt;
+        camera.position.x += (Math.random() - 0.5) * state.shakeIntensity;
+        camera.position.y += (Math.random() - 0.5) * state.shakeIntensity;
+      }
+
+      camera.lookAt(playerGroup.position.x * 0.3, 1.5, -14);
+
+      updateHUD();
+      renderer.render(scene, camera);
+    }
+
+    // ==========================================
+    // 13. מאזיני אירועים
+    // ==========================================
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (!state.isPlaying) {
+        if (e.code === 'Enter' || e.code === 'Space') {
+          if (!dom.startScreen.classList.contains('hidden') || !dom.gameoverScreen.classList.contains('hidden')) {
+            startGame();
+          }
+        }
+        return;
+      }
+
+      switch (e.code) {
+        case 'ArrowLeft':
+        case 'KeyA':
+          e.preventDefault();
+          moveLane(-1);
+          break;
+        case 'ArrowRight':
+        case 'KeyD':
+          e.preventDefault();
+          moveLane(1);
+          break;
+        case 'Space':
+        case 'ArrowUp':
+        case 'KeyW':
+          e.preventDefault();
+          triggerJump();
+          break;
+        case 'ShiftLeft':
+        case 'ShiftRight':
+        case 'ArrowDown':
+        case 'KeyS':
+          e.preventDefault();
+          triggerDash();
+          break;
+      }
+    });
+
+    let touchStartX = 0;
+    let touchStartY = 0;
+
+    dom.canvas.addEventListener('touchstart', (e) => {
+      if (e.touches.length > 0) {
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+      }
+    }, { passive: true });
+
+    dom.canvas.addEventListener('touchend', (e) => {
+      if (!state.isPlaying || e.changedTouches.length === 0) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+
+      if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 28) {
+        if (dx > 0) moveLane(1);
+        else moveLane(-1);
+      } else if (Math.abs(dy) > 28) {
+        if (dy < 0) triggerJump();
+        else triggerDash();
+      }
+    }, { passive: true });
+
+    dom.btnStart.addEventListener('click', startGame);
+    dom.btnRestart.addEventListener('click', startGame);
+    dom.btnHomeHud.addEventListener('click', goHome);
+    dom.btnHomeOver.addEventListener('click', goHome);
+
+    dom.btnMute.addEventListener('click', () => {
+      const muted = audio.toggleMute();
+      dom.muteIcon.textContent = muted ? '🔇' : '🔊';
+    });
+
+    dom.diffCalm.addEventListener('click', () => {
+      state.difficulty = 'calm';
+      dom.diffCalm.className = 'diff-btn rounded-2xl py-2 px-3 font-extrabold text-sm border-2 border-cyan-400 bg-cyan-500/25 text-white shadow-md transition';
+      dom.diffInsane.className = 'diff-btn rounded-2xl py-2 px-3 font-extrabold text-sm border-2 border-white/15 bg-white/5 text-slate-300 hover:bg-white/10 transition';
+    });
+
+    dom.diffInsane.addEventListener('click', () => {
+      state.difficulty = 'insane';
+      dom.diffInsane.className = 'diff-btn rounded-2xl py-2 px-3 font-extrabold text-sm border-2 border-pink-500 bg-pink-500/25 text-white shadow-md transition';
+      dom.diffCalm.className = 'diff-btn rounded-2xl py-2 px-3 font-extrabold text-sm border-2 border-white/15 bg-white/5 text-slate-300 hover:bg-white/10 transition';
+    });
+
+    dom.ctrlLeft.addEventListener('pointerdown', (e) => { e.preventDefault(); moveLane(-1); });
+    dom.ctrlRight.addEventListener('pointerdown', (e) => { e.preventDefault(); moveLane(1); });
+    dom.ctrlJump.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerJump(); });
+    dom.ctrlDash.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerDash(); });
+
+    window.onload = function () {
+      lastTime = performance.now();
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>

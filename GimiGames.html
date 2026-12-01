@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GimiGames – משחקים בחינם</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#eef3ff; --panel:#ffffff; --ink:#1b1f3b; --muted:#6b7194;
+    --brand:#5b3df5; --brand2:#ff4fa3; --accent:#ffd23f;
+    --radius:18px; --shadow:0 6px 18px rgba(40,30,120,.12);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Rubik",system-ui,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink);
+    background-image:radial-gradient(circle at 10% 0%,#dcd3ff 0,transparent 40%),radial-gradient(circle at 100% 30%,#ffd9ec 0,transparent 35%);
+    background-attachment:fixed;min-height:100vh}
+
+  /* ---------- Header ---------- */
+  header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+    padding:12px 20px;background:rgba(255,255,255,.85);backdrop-filter:blur(10px);box-shadow:0 2px 12px rgba(40,30,120,.08)}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:900;font-size:28px;letter-spacing:-.5px;text-decoration:none;color:var(--ink);cursor:pointer;direction:ltr}
+  .logo-badge{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-size:24px;
+    background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;transform:rotate(-8deg);box-shadow:0 4px 0 #3a25b0}
+  .logo span.g{background:linear-gradient(90deg,var(--brand),var(--brand2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .search{flex:1;min-width:200px;max-width:460px;position:relative}
+  .search input{width:100%;padding:12px 44px 12px 16px;border-radius:999px;border:2px solid #e2e4f3;font:inherit;font-size:16px;background:#f6f7fd;outline:none;transition:.2s}
+  .search input:focus{border-color:var(--brand);background:#fff}
+  .search::before{content:"🔍";position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:16px}
+
+  /* ---------- Categories ---------- */
+  .cats{display:flex;gap:10px;padding:16px 20px 4px;overflow-x:auto;scrollbar-width:none}
+  .cats::-webkit-scrollbar{display:none}
+  .chip{flex:none;border:none;font:inherit;font-weight:600;font-size:15px;padding:10px 18px;border-radius:999px;background:var(--panel);
+    color:var(--ink);box-shadow:var(--shadow);cursor:pointer;transition:transform .15s,background .15s}
+  .chip:hover{transform:translateY(-2px)}
+  .chip.active{background:var(--ink);color:#fff}
+
+  main{padding:12px 20px 40px;max-width:1400px;margin:0 auto}
+  h2{font-size:22px;font-weight:800;margin:22px 4px 12px;display:flex;align-items:center;gap:8px}
+
+  /* ---------- Grid ---------- */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-rows:150px;gap:14px;grid-auto-flow:dense}
+  .tile{position:relative;border-radius:var(--radius);overflow:hidden;cursor:pointer;box-shadow:var(--shadow);
+    transition:transform .2s cubic-bezier(.3,1.6,.5,1),box-shadow .2s;isolation:isolate;border:none;padding:0;font:inherit;color:#fff;text-align:right}
+  .tile.big{grid-column:span 2;grid-row:span 2}
+  .tile:hover,.tile:focus-visible{transform:scale(1.05) rotate(-1deg);box-shadow:0 14px 30px rgba(40,30,120,.25);z-index:2;outline:none}
+  .tile .art{position:absolute;inset:0;display:grid;place-items:center;font-size:64px;transition:transform .4s}
+  .tile.big .art{font-size:130px}
+  .tile:hover .art{transform:scale(1.15) rotate(6deg)}
+  .tile .art::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 30% 20%,rgba(255,255,255,.35),transparent 55%)}
+  .tile .info{position:absolute;inset:auto 0 0 0;padding:28px 12px 10px;background:linear-gradient(transparent,rgba(0,0,0,.65));
+    transform:translateY(100%);transition:transform .2s}
+  .tile:hover .info,.tile:focus-visible .info,.tile.big .info{transform:none}
+  .tile .name{font-weight:800;font-size:15px;line-height:1.2}
+  .tile.big .name{font-size:22px}
+  .tile .desc{font-size:12.5px;opacity:.9;margin-top:4px;display:none}
+  .tile.big .desc{display:block}
+  .badge{position:absolute;top:10px;left:10px;font-size:11px;font-weight:800;padding:4px 8px;border-radius:8px;background:var(--accent);color:#1b1f3b;z-index:1}
+  .badge.d3{background:#00e0c6}
+  .empty{color:var(--muted);text-align:center;padding:40px;font-size:18px;grid-column:1/-1}
+
+  /* ---------- Player ---------- */
+  #player{position:fixed;inset:0;z-index:50;background:#14122b;display:flex;flex-direction:column}
+  #player[hidden]{display:none}
+  .pbar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#1f1b45;color:#fff}
+  .pbar .title{font-weight:800;font-size:18px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pbtn{border:none;font:inherit;font-weight:600;font-size:14px;padding:9px 14px;border-radius:12px;cursor:pointer;background:#2f2a66;color:#fff;transition:background .15s;text-decoration:none;white-space:nowrap}
+  .pbtn:hover{background:var(--brand)}
+  .pbtn.home{background:linear-gradient(135deg,var(--brand),var(--brand2))}
+  #frameWrap{flex:1;position:relative;background:#000}
+  #frame{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .loading{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:22px;font-weight:800;pointer-events:none}
+  .loading span{animation:bounce 1s infinite alternate}
+  @keyframes bounce{to{transform:translateY(-14px)}}
+
+  footer{text-align:center;color:var(--muted);padding:20px;font-size:14px}
+
+  @media (max-width:600px){
+    .logo{font-size:22px}
+    .grid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr));grid-auto-rows:110px;gap:10px}
+    .tile .art{font-size:46px}.tile.big .art{font-size:90px}
+    .pbtn .lbl{display:none}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <a class="logo" id="homeLogo" title="GimiGames"><div class="logo-badge">🎮</div><span><span class="g">Gimi</span>Games</span></a>
+  <div class="search"><input id="search" type="search" placeholder="חפש משחק..." autocomplete="off"></div>
+</header>
+
+<nav class="cats" id="cats"></nav>
+
+<main>
+  <section id="recentSec" hidden>
+    <h2>🕒 שיחקת לאחרונה</h2>
+    <div class="grid" id="recent"></div>
+  </section>
+  <h2 id="gridTitle">🔥 כל המשחקים</h2>
+  <div class="grid" id="grid"></div>
+</main>
+
+<footer>GimiGames © כל המשחקים בחינם • בלי הורדות • ישר בדפדפן</footer>
+
+<div id="player" hidden>
+  <div class="pbar">
+    <button class="pbtn home" id="backBtn">🏠 <span class="lbl">חזרה ל-GimiGames</span></button>
+    <div class="title" id="pTitle"></div>
+    <button class="pbtn" id="reloadBtn" title="התחל מחדש">🔄 <span class="lbl">מחדש</span></button>
+    <a class="pbtn" id="newTabBtn" target="_blank" title="פתח בלשונית חדשה">↗️ <span class="lbl">לשונית חדשה</span></a>
+    <button class="pbtn" id="fsBtn" title="מסך מלא">⛶ <span class="lbl">מסך מלא</span></button>
+  </div>
+  <div id="frameWrap">
+    <div class="loading" id="loading"><span>🎮 טוען...</span></div>
+    <iframe id="frame" allow="fullscreen; autoplay; gamepad" allowfullscreen></iframe>
+  </div>
+</div>
+
+<script>
+const GAMES = [
+  {file:"restaurant.html", name:"מסעדת גימי", emoji:"👨‍🍳", cats:["casual","build"], big:true,
+   desc:"נהל מסעדה: בשל, הגש, נקה ושדרג לאימפריה!", colors:["#f7971e","#ffd200"]},
+  {file:"code_artifact (4).html", name:"המולטיוורס המשוגע", emoji:"🌌", cats:["action","3d"], big:true,
+   desc:"כל המשחקים ביחד! רחפת במנהרת 360°, לייזרים, בוסים ופורטלים", colors:["#6a11cb","#ff4fa3"]},
+  {file:"3d (1).html", name:"חתול-על 3D: כאוס בעיר", emoji:"🐱", cats:["3d","action"], big:true,
+   desc:"חתול ענק מחריב עיר – קפיצות מחץ, טורנדו ושאיבה", colors:["#ff9a3c","#ff3d71"]},
+  {file:"code_artifact (5).html", name:"שורד הפיקסלים", emoji:"👾", cats:["action"],
+   desc:"שרוד גלים של נבלים, עלה רמות ובחר שדרוגים", colors:["#2b1055","#d53369"]},
+  {file:"code_artifact (1).html", name:"מגן החלל הניאוני", emoji:"🚀", cats:["action"],
+   desc:"הגן על הגלקסיה ביריות ניאון", colors:["#0f0c29","#00c6ff"]},
+  {file:"code_artifact (2).html", name:"מרוץ הסייבר 3D", emoji:"🏎️", cats:["racing","3d"],
+   desc:"דהור במסלול סייבר והתחמק ממכשולים", colors:["#00b4db","#7a00ff"]},
+  {file:"cyber_surfer_3d.html", name:"Cyber Surfer 3D", emoji:"🏄", cats:["racing","3d"],
+   desc:"גלישה תלת-ממדית בעולם ניאון", colors:["#11998e","#38ef7d"]},
+  {file:"3d (2).html", name:"גלישת קוביות קוסמית", emoji:"🧊", cats:["racing","3d"],
+   desc:"גלוש בחלל ונפץ קוביות", colors:["#4568dc","#b06ab3"]},
+  {file:"3d.html", name:"סולאר סמאש 3D", emoji:"💥", cats:["3d","action"], big:true,
+   desc:"פוצץ כוכבי לכת לרסיסים – כאוס אולטימטיבי", colors:["#f12711","#f5af19"]},
+  {file:"2d.html", name:"שאיבת היקום", emoji:"🪐", cats:["casual"],
+   desc:"בלע הכל וגדל – מדונאטס ועד כוכבי לכת", colors:["#8e2de2","#4a00e0"]},
+  {file:"2d (1).html", name:"עולם הבלוקים 2D", emoji:"⛏️", cats:["casual","build"],
+   desc:"כרה, בנה וצור בעולם של בלוקים", colors:["#56ab2f","#a8e063"]},
+  {file:"code_artifact (6).html", name:"מטרופולין פיצה", emoji:"🍕", cats:["casual","build"],
+   desc:"נהל פיצרייה, אפה והגש ללקוחות", colors:["#ff5f6d","#ffc371"]},
+  {file:"code_artifact (7).html", name:"אנימאש: מעבדת המיזוגים", emoji:"🧬", cats:["casual"],
+   desc:"מזג יצורים, אסוף 300 שילובים והילחם בזירה", colors:["#00c9ff","#92fe9d"]},
+];
+
+const CATS = [
+  {id:"all", label:"🏠 הכל"},
+  {id:"action", label:"⚔️ אקשן"},
+  {id:"3d", label:"🧊 תלת-ממד"},
+  {id:"racing", label:"🏁 מרוצים"},
+  {id:"casual", label:"😄 כיף וקליל"},
+  {id:"build", label:"🔨 בנייה וניהול"},
+];
+
+const $ = s => document.querySelector(s);
+let currentCat = "all", currentGame = null;
+
+const store = {
+  get(){ try{ return JSON.parse(localStorage.getItem("gimi_recent")||"[]"); }catch{ return []; } },
+  add(file){ try{ const r=[file,...this.get().filter(f=>f!==file)].slice(0,6); localStorage.setItem("gimi_recent",JSON.stringify(r)); }catch{} }
+};
+
+function tile(g, forceSmall){
+  const b = document.createElement("button");
+  b.className = "tile" + (g.big && !forceSmall ? " big" : "");
+  b.style.background = `linear-gradient(135deg,${g.colors[0]},${g.colors[1]})`;
+  b.innerHTML = `
+    ${g.cats.includes("3d") ? '<span class="badge d3">3D</span>' : ''}
+    <div class="art">${g.emoji}</div>
+    <div class="info"><div class="name"></div><div class="desc"></div></div>`;
+  b.querySelector(".name").textContent = g.name;
+  b.querySelector(".desc").textContent = g.desc;
+  b.onclick = () => openGame(g);
+  return b;
+}
+
+function renderCats(){
+  const nav = $("#cats"); nav.innerHTML = "";
+  CATS.forEach(c=>{
+    const b=document.createElement("button");
+    b.className="chip"+(c.id===currentCat?" active":"");
+    b.textContent=c.label;
+    b.onclick=()=>{ currentCat=c.id; renderCats(); renderGrid(); };
+    nav.appendChild(b);
+  });
+}
+
+function renderGrid(){
+  const q = $("#search").value.trim().toLowerCase();
+  const list = GAMES.filter(g =>
+    (currentCat==="all" || g.cats.includes(currentCat)) &&
+    (!q || (g.name+" "+g.desc).toLowerCase().includes(q)));
+  const grid = $("#grid"); grid.innerHTML = "";
+  const cat = CATS.find(c=>c.id===currentCat);
+  $("#gridTitle").textContent = q ? `🔍 תוצאות עבור "${$("#search").value.trim()}"` : (currentCat==="all" ? "🔥 כל המשחקים" : cat.label);
+  if(!list.length){ grid.innerHTML = '<div class="empty">😕 לא מצאנו משחק כזה... נסה חיפוש אחר</div>'; return; }
+  list.forEach(g=>grid.appendChild(tile(g)));
+}
+
+function renderRecent(){
+  const recent = store.get().map(f=>GAMES.find(g=>g.file===f)).filter(Boolean);
+  $("#recentSec").hidden = !recent.length;
+  const r = $("#recent"); r.innerHTML = "";
+  recent.forEach(g=>r.appendChild(tile(g,true)));
+}
+
+function openGame(g){
+  currentGame = g;
+  const url = encodeURI(g.file);
+  $("#pTitle").textContent = g.emoji + " " + g.name;
+  $("#newTabBtn").href = url;
+  $("#loading").hidden = false;
+  $("#frame").src = url;
+  $("#player").hidden = false;
+  document.body.style.overflow = "hidden";
+  store.add(g.file);
+  history.pushState({game:g.file}, "", "#" + encodeURIComponent(g.file));
+}
+
+function closeGame(fromHistory){
+  if($("#player").hidden) return;
+  if(document.fullscreenElement) document.exitFullscreen();
+  $("#frame").src = "about:blank";
+  $("#player").hidden = true;
+  document.body.style.overflow = "";
+  currentGame = null;
+  renderRecent();
+  if(!fromHistory) history.pushState({}, "", location.pathname);
+}
+
+$("#frame").addEventListener("load", ()=>{ $("#loading").hidden = true; $("#frame").focus(); });
+$("#backBtn").onclick = ()=>closeGame();
+$("#homeLogo").onclick = ()=>{ closeGame(); currentCat="all"; $("#search").value=""; renderCats(); renderGrid(); window.scrollTo({top:0,behavior:"smooth"}); };
+$("#reloadBtn").onclick = ()=>{ if(currentGame){ $("#loading").hidden=false; $("#frame").src = encodeURI(currentGame.file); } };
+$("#fsBtn").onclick = ()=>{ const w=$("#frameWrap"); (w.requestFullscreen||w.webkitRequestFullscreen).call(w); };
+$("#search").addEventListener("input", renderGrid);
+window.addEventListener("popstate", ()=>{
+  const f = decodeURIComponent(location.hash.slice(1));
+  const g = GAMES.find(x=>x.file===f);
+  if(g){ if(!currentGame || currentGame.file!==f) openGame(g); } else closeGame(true);
+});
+document.addEventListener("keydown", e=>{ if(e.key==="Escape" && !document.fullscreenElement) closeGame(); });
+
+renderCats(); renderGrid(); renderRecent();
+// open game directly from link (e.g. GimiGames.html#2d.html)
+(()=>{ const f=decodeURIComponent(location.hash.slice(1)); const g=GAMES.find(x=>x.file===f); if(g) openGame(g); })();
+</script>
+</body>
+</html>

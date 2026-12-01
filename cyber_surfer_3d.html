@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CYBER SURFER 3D - משחק גלישה תלת-ממדי</title>
+    <!-- טעינת Three.js לגרפיקה תלת-ממדית ו-Tone.js למוזיקה ואפקטים -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: 'Rubik', sans-serif;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #090418;
+            color: #fff;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* ממשק משתמש בזמן משחק (HUD) */
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 5;
+            display: none;
+            padding: 25px;
+        }
+
+        .hud-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .stat-card {
+            background: rgba(20, 10, 45, 0.75);
+            border: 2px solid #00f0ff;
+            border-radius: 16px;
+            padding: 12px 24px;
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.35);
+            backdrop-filter: blur(8px);
+            text-align: center;
+        }
+
+        .stat-card.combo {
+            border-color: #ff00aa;
+            box-shadow: 0 0 20px rgba(255, 0, 170, 0.35);
+        }
+
+        .stat-card.mission {
+            border-color: #00ff88;
+            box-shadow: 0 0 20px rgba(0, 255, 136, 0.35);
+            min-width: 210px;
+        }
+
+        .stat-label {
+            font-size: 0.85rem;
+            color: #b8c0ff;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+
+        .stat-value {
+            font-size: 2.2rem;
+            font-weight: 900;
+            color: #fff;
+            text-shadow: 0 0 12px rgba(255, 255, 255, 0.6);
+        }
+
+        /* אינדיקטור כוחות-על פעילים */
+        #powerup-badges {
+            position: absolute;
+            top: 115px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 12px;
+        }
+
+        .powerup-pill {
+            background: rgba(15, 25, 45, 0.9);
+            border: 2px solid #00ff88;
+            color: #00ff88;
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-weight: 900;
+            font-size: 0.95rem;
+            box-shadow: 0 0 15px rgba(0, 255, 136, 0.5);
+            display: none;
+            animation: pulseBadge 0.8s infinite alternate;
+        }
+
+        @keyframes pulseBadge {
+            from { transform: scale(1); }
+            to { transform: scale(1.07); }
+        }
+
+        /* מד טורבו בתחתית */
+        #boost-container {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 320px;
+            max-width: 85%;
+            background: rgba(20, 10, 45, 0.85);
+            border: 2px solid #ffbe0b;
+            border-radius: 20px;
+            padding: 10px 16px;
+            box-shadow: 0 0 20px rgba(255, 190, 11, 0.4);
+            text-align: center;
+        }
+
+        #boost-bar-bg {
+            width: 100%;
+            height: 14px;
+            background: #24143a;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 6px;
+        }
+
+        #boost-bar-fill {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #ffbe0b, #fb5607, #ff006e);
+            transition: width 0.15s ease-out;
+            box-shadow: 0 0 12px #ffbe0b;
+        }
+
+        /* הודעות בונוס קופצות */
+        #floating-msg {
+            position: absolute;
+            top: 25%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 2.5rem;
+            font-weight: 900;
+            color: #ffbe0b;
+            text-shadow: 0 0 20px rgba(255, 190, 11, 0.9);
+            pointer-events: none;
+            opacity: 0;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 12;
+        }
+
+        /* מסכי תפריט וסיום */
+        .overlay-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at center, rgba(35, 12, 75, 0.82) 0%, rgba(9, 4, 24, 0.96) 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            text-align: center;
+            padding: 20px;
+            backdrop-filter: blur(10px);
+        }
+
+        h1 {
+            font-size: 4.2rem;
+            font-weight: 900;
+            background: linear-gradient(45deg, #00f0ff, #ff00aa, #ffbe0b);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 25px rgba(255, 0, 170, 0.5));
+            margin-bottom: 12px;
+            letter-spacing: 2px;
+        }
+
+        p.subtitle {
+            font-size: 1.25rem;
+            color: #d8e2ff;
+            max-width: 580px;
+            margin-bottom: 30px;
+            line-height: 1.6;
+        }
+
+        .controls-box {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 20px;
+            padding: 20px 30px;
+            margin-bottom: 35px;
+        }
+
+        .control-pill {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 1rem;
+        }
+
+        .key-badge {
+            background: #1f1147;
+            border: 2px solid #00f0ff;
+            color: #00f0ff;
+            padding: 6px 12px;
+            border-radius: 10px;
+            font-weight: 900;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+        }
+
+        .btn-play {
+            background: linear-gradient(45deg, #ff00aa, #ffbe0b);
+            color: #090418;
+            border: none;
+            padding: 18px 55px;
+            font-size: 1.5rem;
+            font-weight: 900;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 0 30px rgba(255, 0, 170, 0.7);
+            transition: all 0.25s ease;
+        }
+
+        .btn-play:hover {
+            transform: scale(1.08) translateY(-3px);
+            box-shadow: 0 0 45px rgba(255, 190, 11, 0.9);
+        }
+
+        .btn-play:active {
+            transform: scale(0.96);
+        }
+
+        @media (max-width: 768px) {
+            h1 { font-size: 2.8rem; }
+            p.subtitle { font-size: 1.05rem; }
+            .stat-value { font-size: 1.6rem; }
+            .stat-card { padding: 8px 16px; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="floating-msg">מצב טורבו! 🔥</div>
+
+    <!-- ממשק בזמן משחק -->
+    <div id="hud">
+        <div class="hud-top">
+            <div class="stat-card">
+                <div class="stat-label">ניקוד</div>
+                <div class="stat-value" id="score-display">0</div>
+            </div>
+            <div class="stat-card mission">
+                <div class="stat-label" id="mission-title">משימה: אסוף 15 קריסטלים</div>
+                <div class="stat-value" id="mission-progress" style="font-size: 1.4rem; color: #00ff88; margin-top: 4px;">0 / 15</div>
+            </div>
+            <div class="stat-card combo">
+                <div class="stat-label">קריסטלים</div>
+                <div class="stat-value" id="gems-display">0 💎</div>
+            </div>
+        </div>
+
+        <div id="powerup-badges">
+            <div class="powerup-pill" id="magnet-badge">🧲 מגנט קריסטלים פעיל!</div>
+            <div class="powerup-pill" id="doublejump-badge" style="border-color: #00f0ff; color: #00f0ff; display: block;">⚡ קפיצה כפולה זמינה</div>
+        </div>
+
+        <div id="boost-container">
+            <div style="display: flex; justify-content: space-between; font-size: 0.9rem; font-weight: bold; color: #ffbe0b;">
+                <span>מד טורבו (אסוף קריסטלים!)</span>
+                <span id="boost-text">0%</span>
+            </div>
+            <div id="boost-bar-bg">
+                <div id="boost-bar-fill"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- מסך פתיחה -->
+    <div id="start-screen" class="overlay-screen">
+        <h1>CYBER SURFER 3D</h1>
+        <p class="subtitle">גלשו על רחפת האנרגיה במסלול ניאון אינסופי! בצעו קפיצות כפולות באוויר, עלו על רמפות שיגור, אספו מגנטים וקריסטלים והשלימו משימות לבונוסי ענק.</p>
+        
+        <div class="controls-box">
+            <div class="control-pill"><span class="key-badge">◀ ▶ / A D</span><span>מעבר נתיב</span></div>
+            <div class="control-pill"><span class="key-badge">▲ / רווח (x2)</span><span>קפיצה + קפיצה כפולה!</span></div>
+            <div class="control-pill"><span class="key-badge">▼ / S</span><span>נחיתה מהירה</span></div>
+            <div class="control-pill"><span class="key-badge">החלקה (Swipe)</span><span>במסך מגע</span></div>
+        </div>
+
+        <button class="btn-play" id="start-btn">צא לגלישה!</button>
+    </div>
+
+    <!-- מסך סיום משחק -->
+    <div id="game-over-screen" class="overlay-screen" style="display: none;">
+        <h1 style="background: linear-gradient(45deg, #ff0055, #ffbe0b); -webkit-background-clip: text;">התנגשות!</h1>
+        <p class="subtitle">ריצה מדהימה! מוכן לשבור את השיא של עצמך?</p>
+        <div class="stat-card" style="margin-bottom: 30px; min-width: 280px;">
+            <div class="stat-label">ניקוד סופי</div>
+            <div class="stat-value" id="final-score" style="font-size: 3.2rem; color: #00f0ff;">0</div>
+            <div class="stat-label" style="margin-top: 12px;">שיא אישי: <span id="best-score" style="color: #ffbe0b; font-size: 1.2rem;">0</span></div>
+        </div>
+        <button class="btn-play" id="restart-btn">גלוש שוב</button>
+    </div>
+</div>
+
+<script>
+    /**
+     * מערכת סאונד ומוזיקה דינמית (Tone.js)
+     */
+    class ArcadeAudio {
+        constructor() {
+            this.ready = false;
+        }
+
+        async init() {
+            if (this.ready) return;
+            await Tone.start();
+
+            this.synth = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: "triangle" },
+                envelope: { attack: 0.01, decay: 0.15, sustain: 0.05, release: 0.2 }
+            }).toDestination();
+            this.synth.volume.value = -10;
+
+            this.bassSynth = new Tone.MembraneSynth().toDestination();
+            this.bassSynth.volume.value = -8;
+
+            // לופ מוזיקת סינת'-ווייב קצבית ברקע
+            const bassNotes = ["C2", "C2", "G1", "G1", "A1", "A1", "F1", "G1"];
+            let step = 0;
+            this.bgLoop = new Tone.Loop((time) => {
+                if (gameActive) {
+                    const note = bassNotes[step % bassNotes.length];
+                    this.bassSynth.triggerAttackRelease(note, "16n", time);
+                    step++;
+                }
+            }, "8n").start(0);
+            Tone.Transport.bpm.value = 128;
+            Tone.Transport.start();
+
+            this.ready = true;
+        }
+
+        playJump(isDouble = false) {
+            if (!this.ready) return;
+            const now = Tone.now();
+            if (isDouble) {
+                this.synth.triggerAttackRelease("G4", "16n", now);
+                this.synth.triggerAttackRelease("D5", "16n", now + 0.05);
+            } else {
+                this.synth.triggerAttackRelease("C4", "16n", now);
+                this.synth.triggerAttackRelease("G4", "16n", now + 0.06);
+            }
+        }
+
+        playRamp() {
+            if (!this.ready) return;
+            const now = Tone.now();
+            ["C4", "E4", "G4", "B4", "D5"].forEach((n, i) => {
+                this.synth.triggerAttackRelease(n, "32n", now + i * 0.04);
+            });
+        }
+
+        playPowerup() {
+            if (!this.ready) return;
+            const now = Tone.now();
+            this.synth.triggerAttackRelease(["E5", "G5", "B5"], "8n", now);
+        }
+
+        playLaneSwitch() {
+            if (!this.ready) return;
+            this.synth.triggerAttackRelease("E5", "32n");
+        }
+
+        playGem(combo) {
+            if (!this.ready) return;
+            const notes = ["C5", "D5", "E5", "G5", "A5", "C6"];
+            const note = notes[combo % notes.length];
+            this.synth.triggerAttackRelease(note, "16n");
+        }
+
+        playTurbo() {
+            if (!this.ready) return;
+            const now = Tone.now();
+            this.synth.triggerAttackRelease(["C4", "E4", "G4", "C5"], "4n", now);
+        }
+
+        playCrash() {
+            if (!this.ready) return;
+            this.bassSynth.triggerAttackRelease("C1", "4n");
+        }
+    }
+
+    const audio = new ArcadeAudio();
+
+    /**
+     * משתני מנוע התלת-ממד והמשחק
+     */
+    let scene, camera, renderer;
+    let gameActive = false;
+    let score = 0;
+    let bestScore = localStorage.getItem('cyberSurferBest') || 0;
+    let gems = 0;
+    let boostMeter = 0;
+    let isTurbo = false;
+    let turboTimer = 0;
+    let gemCombo = 0;
+
+    // הגדרות מסלול ונתיבים (3 נתיבים: -4, 0, +4)
+    const LANES = [-4, 0, 4];
+    let currentLane = 1; // מתחילים באמצע (אינדקס 1)
+    let targetX = 0;
+
+    // הגדרות השחקן והרחפת
+    let playerGroup, hoverboard, glowTrail;
+    let playerY = 0;
+    let velocityY = 0;
+    let jumpCount = 0; // תומך בקפיצה כפולה (עד 2)
+    const GRAVITY = -0.028;
+    const JUMP_FORCE = 0.56;
+
+    // כוחות-על, רמפות ומשימות
+    let magnetTimer = 0;
+    let cameraShake = 0;
+    let ramps = [];
+    let powerups = [];
+    let missionIndex = 0;
+    let missionProgress = 0;
+    const MISSIONS = [
+        { type: 'gems', target: 15, label: 'אסוף 15 קריסטלים', reward: 1500 },
+        { type: 'jumps', target: 10, label: 'בצע 10 קפיצות', reward: 2000 },
+        { type: 'ramps', target: 3, label: 'קפוץ על 3 רמפות שיגור', reward: 3000 },
+        { type: 'gems', target: 30, label: 'אסוף 30 קריסטלים', reward: 4000 }
+    ];
+
+    // מהירות ומכשולים
+    let baseSpeed = 0.65;
+    let currentSpeed = 0.65;
+    let obstacles = [];
+    let collectibles = [];
+    let particles = [];
+    let gridLines = [];
+    let stars;
+    let frameCount = 0;
+
+    // אלמנטים של ממשק המשתמש
+    const startScreen = document.getElementById('start-screen');
+    const gameOverScreen = document.getElementById('game-over-screen');
+    const hud = document.getElementById('hud');
+    const scoreDisplay = document.getElementById('score-display');
+    const gemsDisplay = document.getElementById('gems-display');
+    const boostBarFill = document.getElementById('boost-bar-fill');
+    const boostText = document.getElementById('boost-text');
+    const floatingMsg = document.getElementById('floating-msg');
+    const magnetBadge = document.getElementById('magnet-badge');
+    const doubleJumpBadge = document.getElementById('doublejump-badge');
+    const missionTitle = document.getElementById('mission-title');
+    const missionProgressEl = document.getElementById('mission-progress');
+
+    /**
+     * אתחול סצנת התלת-ממד, המצלמה והתאורה
+     */
+    function init3D() {
+        scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x090418, 0.0085);
+
+        camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 300);
+        camera.position.set(0, 5.5, 11);
+        camera.lookAt(0, 1.5, -15);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        document.getElementById('game-container').appendChild(renderer.domElement);
+
+        // תאורה צבעונית
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0x00f0ff, 1.2);
+        dirLight.position.set(10, 25, 15);
+        scene.add(dirLight);
+
+        const pinkLight = new THREE.PointLight(0xff00aa, 2, 50);
+        pinkLight.position.set(-8, 8, -15);
+        scene.add(pinkLight);
+
+        createEnvironment();
+        createPlayer();
+        setupControls();
+    }
+
+    /**
+     * בניית המסלול העתידני, הכוכבים והשמש ברקע
+     */
+    function createEnvironment() {
+        // גשר המסלול המרכזי
+        const trackGeo = new THREE.BoxGeometry(14, 1, 260);
+        const trackMat = new THREE.MeshStandardMaterial({
+            color: 0x13092b,
+            roughness: 0.3,
+            metalness: 0.7
+        });
+        const track = new THREE.Mesh(trackGeo, trackMat);
+        track.position.set(0, -0.5, -100);
+        scene.add(track);
+
+        // פסי ניאון בצדדי המסלול ובין הנתיבים
+        const railPositions = [-6.8, -2, 2, 6.8];
+        railPositions.forEach((xPos, idx) => {
+            const isEdge = idx === 0 || idx === 3;
+            const railGeo = new THREE.BoxGeometry(isEdge ? 0.3 : 0.1, 0.15, 260);
+            const railMat = new THREE.MeshBasicMaterial({
+                color: isEdge ? 0xff00aa : 0x00f0ff,
+                transparent: true,
+                opacity: isEdge ? 0.9 : 0.35
+            });
+            const rail = new THREE.Mesh(railGeo, railMat);
+            rail.position.set(xPos, 0.05, -100);
+            scene.add(rail);
+        });
+
+        // פסים רוחביים נעים לתחושת מהירות
+        const lineGeo = new THREE.BoxGeometry(13.6, 0.05, 0.25);
+        const lineMat = new THREE.MeshBasicMaterial({ color: 0x3a1c71 });
+        for (let z = 10; z > -200; z -= 10) {
+            const line = new THREE.Mesh(lineGeo, lineMat);
+            line.position.set(0, 0.02, z);
+            scene.add(line);
+            gridLines.push(line);
+        }
+
+        // שמש רטרו-ווייב ענקית באופק
+        const sunGeo = new THREE.CircleGeometry(35, 32);
+        const sunMat = new THREE.MeshBasicMaterial({ color: 0xffbe0b });
+        const sun = new THREE.Mesh(sunGeo, sunMat);
+        sun.position.set(0, 22, -160);
+        scene.add(sun);
+
+        // שדה כוכבים מסביב
+        const starGeo = new THREE.BufferGeometry();
+        const starVertices = [];
+        for (let i = 0; i < 1200; i++) {
+            starVertices.push(
+                (Math.random() - 0.5) * 250,
+                Math.random() * 100 - 10,
+                -Math.random() * 220
+            );
+        }
+        starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starVertices, 3));
+        const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.6 });
+        stars = new THREE.Points(starGeo, starMat);
+        scene.add(stars);
+    }
+
+    /**
+     * בניית דמות הגולש והרחפת הזוהרת
+     */
+    function createPlayer() {
+        playerGroup = new THREE.Group();
+
+        // רחפת עתידנית (Hoverboard)
+        const boardGeo = new THREE.BoxGeometry(1.6, 0.2, 3.2);
+        const boardMat = new THREE.MeshStandardMaterial({
+            color: 0x00f0ff,
+            emissive: 0x0088aa,
+            emissiveIntensity: 0.6,
+            metalness: 0.8,
+            roughness: 0.2
+        });
+        hoverboard = new THREE.Mesh(boardGeo, boardMat);
+        hoverboard.position.y = 0.3;
+        playerGroup.add(hoverboard);
+
+        // שובל אנרגיה מתחת לרחפת
+        const glowGeo = new THREE.BoxGeometry(1.2, 0.1, 2.8);
+        const glowMat = new THREE.MeshBasicMaterial({ color: 0xff00aa });
+        glowTrail = new THREE.Mesh(glowGeo, glowMat);
+        glowTrail.position.y = 0.15;
+        playerGroup.add(glowTrail);
+
+        // גוף הגולש (עיצוב גיאומטרי מסוגנן)
+        const bodyGeo = new THREE.ConeGeometry(0.65, 1.8, 6);
+        const bodyMat = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            emissive: 0x221144,
+            roughness: 0.3
+        });
+        const body = new THREE.Mesh(bodyGeo, bodyMat);
+        body.position.y = 1.3;
+        playerGroup.add(body);
+
+        // ראש / קסדה זוהרת
+        const headGeo = new THREE.SphereGeometry(0.42, 16, 16);
+        const headMat = new THREE.MeshStandardMaterial({
+            color: 0xffbe0b,
+            emissive: 0xff8800,
+            emissiveIntensity: 0.5
+        });
+        const head = new THREE.Mesh(headGeo, headMat);
+        head.position.y = 2.45;
+        playerGroup.add(head);
+
+        scene.add(playerGroup);
+    }
+
+    /**
+     * הגדרת שליטה במקלדת ובמסכי מגע (Swipe)
+     */
+    function setupControls() {
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (!gameActive) return;
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') moveLane(-1);
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') moveLane(1);
+            if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') jump();
+            if (e.code === 'ArrowDown' || e.code === 'KeyS') slamDown();
+        });
+
+        // תמיכה בהחלקת אצבע במובייל וטאבלט
+        let touchStartX = 0;
+        let touchStartY = 0;
+
+        document.addEventListener('touchstart', (e) => {
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+        }, { passive: true });
+
+        document.addEventListener('touchend', (e) => {
+            if (!gameActive) return;
+            const dx = e.changedTouches[0].clientX - touchStartX;
+            const dy = e.changedTouches[0].clientY - touchStartY;
+
+            if (Math.abs(dx) > Math.abs(dy)) {
+                if (dx > 30) moveLane(1);
+                else if (dx < -30) moveLane(-1);
+            } else {
+                if (dy < -30) jump();
+                else if (dy > 30) slamDown();
+            }
+        });
+
+        document.getElementById('start-btn').addEventListener('click', startGame);
+        document.getElementById('restart-btn').addEventListener('click', startGame);
+    }
+
+    function moveLane(dir) {
+        const newLane = currentLane + dir;
+        if (newLane >= 0 && newLane <= 2) {
+            currentLane = newLane;
+            targetX = LANES[currentLane];
+            audio.playLaneSwitch();
+        }
+    }
+
+    function jump() {
+        if (jumpCount < 2) {
+            const isDouble = jumpCount === 1;
+            velocityY = isDouble ? JUMP_FORCE * 0.92 : JUMP_FORCE;
+            jumpCount++;
+            audio.playJump(isDouble);
+            spawnSparkles(playerGroup.position, isDouble ? 0xff00aa : 0x00f0ff, 12);
+            updateMission('jumps', 1);
+            if (isDouble) {
+                doubleJumpBadge.style.opacity = '0.35';
+            }
+        }
+    }
+
+    function slamDown() {
+        if (jumpCount > 0) {
+            velocityY = -0.82; // נחיתה מהירה לרצפה
+        }
+    }
+
+    function updateMission(type, amount) {
+        const current = MISSIONS[missionIndex % MISSIONS.length];
+        if (current.type === type) {
+            missionProgress += amount;
+            if (missionProgress >= current.target) {
+                score += current.reward;
+                boostMeter = Math.min(100, boostMeter + 35);
+                audio.playPowerup();
+                showFloatingMessage(`משימה הושלמה! +${current.reward.toLocaleString()} נק' 🎉`);
+                missionIndex++;
+                missionProgress = 0;
+                cameraShake = 0.35;
+            }
+        }
+    }
+
+    /**
+     * התחלת ריצה חדשה
+     */
+    async function startGame() {
+        await audio.init();
+
+        score = 0;
+        gems = 0;
+        boostMeter = 0;
+        isTurbo = false;
+        turboTimer = 0;
+        magnetTimer = 0;
+        cameraShake = 0;
+        gemCombo = 0;
+        missionIndex = 0;
+        missionProgress = 0;
+        baseSpeed = 0.65;
+        currentSpeed = baseSpeed;
+
+        currentLane = 1;
+        targetX = 0;
+        playerY = 0;
+        velocityY = 0;
+        jumpCount = 0;
+        doubleJumpBadge.style.opacity = '1';
+        magnetBadge.style.display = 'none';
+        playerGroup.position.set(0, 0, 0);
+        playerGroup.rotation.set(0, 0, 0);
+
+        // ניקוי אובייקטים קודמים
+        obstacles.forEach(o => scene.remove(o.mesh));
+        collectibles.forEach(c => scene.remove(c.mesh));
+        ramps.forEach(r => scene.remove(r.mesh));
+        powerups.forEach(p => scene.remove(p.mesh));
+        particles.forEach(p => scene.remove(p.mesh));
+        obstacles = [];
+        collectibles = [];
+        ramps = [];
+        powerups = [];
+        particles = [];
+
+        updateHUD();
+        startScreen.style.display = 'none';
+        gameOverScreen.style.display = 'none';
+        hud.style.display = 'block';
+
+        gameActive = true;
+    }
+
+    /**
+     * יצירת מכשולים, רמפות, מגנטים וקריסטלים על המסלול
+     */
+    function spawnRow() {
+        const zPos = -170;
+        // בחירת נתיב בטוח שתמיד יהיה פנוי או עביר
+        const safeLane = Math.floor(Math.random() * 3);
+
+        for (let lane = 0; lane < 3; lane++) {
+            if (lane === safeLane) {
+                const rand = Math.random();
+                if (rand < 0.16) {
+                    // רמפת שיגור ירוקה שמעיפה לשמיים + קשת קריסטלים באוויר!
+                    createRamp(LANES[lane], zPos);
+                    for (let k = 1; k <= 5; k++) {
+                        spawnGem(LANES[lane], 2.5 + k * 0.9, zPos - k * 4.5);
+                    }
+                } else if (rand < 0.25) {
+                    // כוח-על: מגנט קריסטלים
+                    spawnMagnetPowerup(LANES[lane], zPos);
+                } else if (rand < 0.85) {
+                    // שורת קריסטלים כיפית!
+                    spawnGem(LANES[lane], 1.2, zPos);
+                    spawnGem(LANES[lane], 1.2, zPos - 5);
+                }
+            } else {
+                // בנתיבים האחרים נשים מכשולים מגוונים
+                if (Math.random() < 0.7) {
+                    const isJumpable = Math.random() < 0.48;
+                    createObstacle(LANES[lane], zPos, isJumpable);
+                    // קריסטל בונוס מעל מכשול נמוך כדי לעודד קפיצה!
+                    if (isJumpable && Math.random() < 0.65) {
+                        spawnGem(LANES[lane], 3.4, zPos);
+                    }
+                }
+            }
+        }
+    }
+
+    function createRamp(x, z) {
+        const geo = new THREE.BoxGeometry(3.0, 0.6, 3.6);
+        const mat = new THREE.MeshStandardMaterial({
+            color: 0x00ff88,
+            emissive: 0x00aa44,
+            emissiveIntensity: 0.85
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(x, 0.3, z);
+        mesh.rotation.x = 0.25; // זווית עלייה
+        scene.add(mesh);
+        ramps.push({ mesh });
+    }
+
+    function spawnMagnetPowerup(x, z) {
+        const geo = new THREE.TorusGeometry(0.75, 0.24, 12, 24);
+        const mat = new THREE.MeshStandardMaterial({
+            color: 0xff00aa,
+            emissive: 0xff00aa,
+            emissiveIntensity: 0.9
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(x, 1.4, z);
+        scene.add(mesh);
+        powerups.push({ mesh, type: 'magnet' });
+    }
+
+    function createObstacle(x, z, isLow) {
+        let geo, mat, height, yPos;
+
+        if (isLow) {
+            // מחסום נמוך שאפשר לקפוץ מעליו
+            geo = new THREE.BoxGeometry(3.2, 1.3, 1.4);
+            mat = new THREE.MeshStandardMaterial({
+                color: 0xffbe0b,
+                emissive: 0xaa5500,
+                emissiveIntensity: 0.6
+            });
+            height = 1.3;
+            yPos = 0.65;
+        } else {
+            // עמוד לייזר גבוה שחייבים לעקוף
+            geo = new THREE.BoxGeometry(3.0, 4.5, 1.8);
+            mat = new THREE.MeshStandardMaterial({
+                color: 0xff0055,
+                emissive: 0x990022,
+                emissiveIntensity: 0.7
+            });
+            height = 4.5;
+            yPos = 2.25;
+        }
+
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(x, yPos, z);
+        scene.add(mesh);
+
+        obstacles.push({ mesh, height, isLow });
+    }
+
+    function spawnGem(x, y, z) {
+        const geo = new THREE.OctahedronGeometry(0.75);
+        const mat = new THREE.MeshStandardMaterial({
+            color: 0x00f0ff,
+            emissive: 0x00aaff,
+            emissiveIntensity: 0.8,
+            metalness: 0.9,
+            roughness: 0.1
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(x, y, z);
+        scene.add(mesh);
+
+        collectibles.push({ mesh });
+    }
+
+    function spawnSparkles(pos, color, count = 12) {
+        const geo = new THREE.BoxGeometry(0.25, 0.25, 0.25);
+        const mat = new THREE.MeshBasicMaterial({ color });
+
+        for (let i = 0; i < count; i++) {
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.copy(pos);
+            mesh.position.y += 0.8;
+
+            const vel = new THREE.Vector3(
+                (Math.random() - 0.5) * 0.4,
+                Math.random() * 0.4,
+                (Math.random() - 0.5) * 0.4
+            );
+            scene.add(mesh);
+            particles.push({ mesh, vel, life: 25 });
+        }
+    }
+
+    function showFloatingMessage(text) {
+        floatingMsg.textContent = text;
+        floatingMsg.style.opacity = '1';
+        floatingMsg.style.transform = 'translate(-50%, -60%) scale(1.1)';
+        setTimeout(() => {
+            floatingMsg.style.opacity = '0';
+            floatingMsg.style.transform = 'translate(-50%, -40%) scale(0.9)';
+        }, 1100);
+    }
+
+    /**
+     * לולאת האנימציה והמשחק המרכזית
+     */
+    function animate() {
+        requestAnimationFrame(animate);
+
+        if (!gameActive) {
+            // אנימציית ריחוף נעימה במסך הפתיחה
+            if (playerGroup) {
+                playerGroup.position.y = Math.sin(Date.now() * 0.004) * 0.25;
+                playerGroup.rotation.y += 0.015;
+            }
+            renderer.render(scene, camera);
+            return;
+        }
+
+        frameCount++;
+
+        // האצת המשחק בהדרגה
+        baseSpeed = Math.min(1.45, 0.65 + score * 0.00012);
+        currentSpeed = isTurbo ? baseSpeed * 1.65 : baseSpeed;
+
+        // ניהול מצב טורבו
+        if (isTurbo) {
+            turboTimer--;
+            camera.fov += (82 - camera.fov) * 0.1; // אפקט מהירות במצלמה
+            camera.updateProjectionMatrix();
+            hoverboard.material.color.setHex(0xffbe0b);
+            if (turboTimer <= 0) {
+                isTurbo = false;
+                boostMeter = 0;
+                hoverboard.material.color.setHex(0x00f0ff);
+            }
+        } else {
+            camera.fov += (65 - camera.fov) * 0.1;
+            camera.updateProjectionMatrix();
+        }
+
+        // תנועה חלקה בין נתיבים + הטיית הגולש בסיבוב
+        const diffX = targetX - playerGroup.position.x;
+        playerGroup.position.x += diffX * 0.18;
+        playerGroup.rotation.z = -diffX * 0.12;
+        playerGroup.rotation.y = -diffX * 0.06;
+
+        // פיזיקת קפיצה (כולל קפיצה כפולה וסלטה באוויר)
+        if (jumpCount > 0) {
+            playerY += velocityY;
+            velocityY += GRAVITY;
+            playerGroup.rotation.x -= jumpCount === 2 ? 0.22 : 0.14;
+
+            if (playerY <= 0) {
+                playerY = 0;
+                velocityY = 0;
+                jumpCount = 0;
+                doubleJumpBadge.style.opacity = '1';
+                playerGroup.rotation.x = 0;
+                spawnSparkles(playerGroup.position, 0xff00aa, 8);
+            }
+        } else {
+            // ריחוף עדין מעל המסלול
+            playerY = Math.sin(Date.now() * 0.01) * 0.08;
+        }
+        playerGroup.position.y = playerY;
+
+        // אפקט רעידת מצלמה ברגעי שיא
+        if (cameraShake > 0) {
+            camera.position.x = (Math.random() - 0.5) * cameraShake;
+            camera.position.y = 5.5 + (Math.random() - 0.5) * cameraShake;
+            cameraShake *= 0.88;
+            if (cameraShake < 0.02) {
+                cameraShake = 0;
+                camera.position.set(0, 5.5, 11);
+            }
+        }
+
+        // עדכון טיימר מגנט
+        if (magnetTimer > 0) {
+            magnetTimer--;
+            magnetBadge.style.display = 'block';
+            if (magnetTimer <= 0) {
+                magnetBadge.style.display = 'none';
+            }
+        }
+
+        // הזזת פסי המסלול והכוכבים
+        gridLines.forEach(line => {
+            line.position.z += currentSpeed;
+            if (line.position.z > 15) line.position.z -= 210;
+        });
+
+        // יצירת מכשולים וקריסטלים בקצב דינמי
+        const spawnInterval = Math.max(22, Math.floor(42 / (currentSpeed / 0.65)));
+        if (frameCount % spawnInterval === 0) {
+            spawnRow();
+        }
+
+        // עדכון רמפות שיגור
+        for (let i = ramps.length - 1; i >= 0; i--) {
+            const r = ramps[i];
+            r.mesh.position.z += currentSpeed;
+
+            const dx = Math.abs(r.mesh.position.x - playerGroup.position.x);
+            const dz = Math.abs(r.mesh.position.z - playerGroup.position.z);
+
+            if (dx < 1.5 && dz < 1.8 && playerGroup.position.y < 1.2) {
+                velocityY = 0.92; // שיגור גבוה לשמיים!
+                jumpCount = 1; // מאפשר אפילו קפיצה כפולה בשיא הגובה!
+                doubleJumpBadge.style.opacity = '1';
+                score += 250;
+                cameraShake = 0.3;
+                audio.playRamp();
+                updateMission('ramps', 1);
+                showFloatingMessage("שיגור על-קולי! 🚀 +250");
+                spawnSparkles(playerGroup.position, 0x00ff88, 22);
+            }
+
+            if (r.mesh.position.z > 15) {
+                scene.remove(r.mesh);
+                ramps.splice(i, 1);
+            }
+        }
+
+        // עדכון כוחות-על (מגנט)
+        for (let i = powerups.length - 1; i >= 0; i--) {
+            const p = powerups[i];
+            p.mesh.position.z += currentSpeed;
+            p.mesh.rotation.y += 0.08;
+            p.mesh.rotation.x += 0.05;
+
+            const dx = Math.abs(p.mesh.position.x - playerGroup.position.x);
+            const dy = Math.abs(p.mesh.position.y - (playerGroup.position.y + 1.2));
+            const dz = Math.abs(p.mesh.position.z - playerGroup.position.z);
+
+            if (dx < 1.6 && dy < 1.9 && dz < 1.8) {
+                magnetTimer = 420; // 7 שניות של מגנט קריסטלים!
+                audio.playPowerup();
+                showFloatingMessage("מגנט קריסטלים הופעל! 🧲");
+                spawnSparkles(p.mesh.position, 0xff00aa, 18);
+                scene.remove(p.mesh);
+                powerups.splice(i, 1);
+                continue;
+            }
+
+            if (p.mesh.position.z > 15) {
+                scene.remove(p.mesh);
+                powerups.splice(i, 1);
+            }
+        }
+
+        // עדכון קריסטלים ובדיקת איסוף (כולל משיכת מגנט)
+        for (let i = collectibles.length - 1; i >= 0; i--) {
+            const c = collectibles[i];
+            c.mesh.position.z += currentSpeed;
+            c.mesh.rotation.y += 0.06;
+
+            // אם המגנט פעיל - הקריסטלים נשאבים לעבר השחקן!
+            if (magnetTimer > 0 && c.mesh.position.z > -45 && c.mesh.position.z < 5) {
+                c.mesh.position.x += (playerGroup.position.x - c.mesh.position.x) * 0.16;
+                c.mesh.position.y += ((playerGroup.position.y + 1.2) - c.mesh.position.y) * 0.16;
+            }
+
+            // בדיקת איסוף
+            const dx = Math.abs(c.mesh.position.x - playerGroup.position.x);
+            const dy = Math.abs(c.mesh.position.y - (playerGroup.position.y + 1.2));
+            const dz = Math.abs(c.mesh.position.z - playerGroup.position.z);
+
+            if (dx < 1.5 && dy < 1.8 && dz < 1.8) {
+                gems++;
+                gemCombo++;
+                score += 50 * (isTurbo ? 2 : 1);
+                audio.playGem(gemCombo);
+                updateMission('gems', 1);
+                spawnSparkles(c.mesh.position, 0x00f0ff, 10);
+
+                if (!isTurbo) {
+                    boostMeter = Math.min(100, boostMeter + 12.5);
+                    if (boostMeter >= 100) {
+                        isTurbo = true;
+                        turboTimer = 260;
+                        cameraShake = 0.45;
+                        audio.playTurbo();
+                        showFloatingMessage("מצב טורבו! בלתי מנוצח! 🔥");
+                    }
+                }
+
+                scene.remove(c.mesh);
+                collectibles.splice(i, 1);
+                continue;
+            }
+
+            if (c.mesh.position.z > 15) {
+                gemCombo = 0;
+                scene.remove(c.mesh);
+                collectibles.splice(i, 1);
+            }
+        }
+
+        // עדכון מכשולים ובדיקת התנגשות
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+            const o = obstacles[i];
+            o.mesh.position.z += currentSpeed;
+
+            const dx = Math.abs(o.mesh.position.x - playerGroup.position.x);
+            const dz = Math.abs(o.mesh.position.z - playerGroup.position.z);
+
+            if (dx < 1.45 && dz < 1.3) {
+                // אם השחקן קפץ מעל המכשול הנמוך - הוא עובר בשלום!
+                if (playerGroup.position.y >= o.height - 0.15) {
+                    // מעבר מוצלח מעל מכשול
+                } else if (isTurbo) {
+                    // במצב טורבו הגולש מנפץ מכשולים!
+                    spawnSparkles(o.mesh.position, 0xffbe0b, 20);
+                    score += 100;
+                    cameraShake = 0.25;
+                    scene.remove(o.mesh);
+                    obstacles.splice(i, 1);
+                    continue;
+                } else {
+                    // התנגשות!
+                    audio.playCrash();
+                    spawnSparkles(playerGroup.position, 0xff0055, 30);
+                    endGame();
+                    return;
+                }
+            }
+
+            if (o.mesh.position.z > 15) {
+                scene.remove(o.mesh);
+                obstacles.splice(i, 1);
+            }
+        }
+
+        // עדכון חלקיקים
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.mesh.position.add(p.vel);
+            p.mesh.scale.multiplyScalar(0.9);
+            p.life--;
+            if (p.life <= 0) {
+                scene.remove(p.mesh);
+                particles.splice(i, 1);
+            }
+        }
+
+        // הוספת ניקוד על מרחק
+        score += Math.floor(currentSpeed * 2);
+        updateHUD();
+
+        renderer.render(scene, camera);
+    }
+
+    function updateHUD() {
+        scoreDisplay.textContent = score.toLocaleString();
+        gemsDisplay.textContent = `${gems} 💎`;
+        const displayBoost = isTurbo ? Math.ceil((turboTimer / 260) * 100) : Math.floor(boostMeter);
+        boostBarFill.style.width = `${displayBoost}%`;
+        boostText.textContent = isTurbo ? 'טורבו פעיל!' : `${displayBoost}%`;
+
+        const currentM = MISSIONS[missionIndex % MISSIONS.length];
+        missionTitle.textContent = `משימה: ${currentM.label}`;
+        missionProgressEl.textContent = `${missionProgress} / ${currentM.target}`;
+    }
+
+    function endGame() {
+        gameActive = false;
+        if (score > bestScore) {
+            bestScore = score;
+            localStorage.setItem('cyberSurferBest', bestScore);
+        }
+        hud.style.display = 'none';
+        document.getElementById('final-score').textContent = score.toLocaleString();
+        document.getElementById('best-score').textContent = Number(bestScore).toLocaleString();
+        gameOverScreen.style.display = 'flex';
+    }
+
+    window.onload = function() {
+        init3D();
+        animate();
+    };
+</script>
+</body>
+</html>

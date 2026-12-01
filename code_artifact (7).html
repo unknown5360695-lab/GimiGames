@@ -1,0 +1,1599 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>אנימאש: מעבדת המיזוגים!</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;700;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: 'Rubik', sans-serif;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #1e1b4b 0%, #0f172a 55%, #020617 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Animated subtle starfield background */
+    .bg-grid {
+      background-image: 
+        radial-gradient(rgba(168, 85, 247, 0.15) 1px, transparent 1px),
+        radial-gradient(rgba(56, 189, 248, 0.1) 1px, transparent 1px);
+      background-size: 40px 40px;
+      background-position: 0 0, 20px 20px;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.6);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(139, 92, 246, 0.5);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(139, 92, 246, 0.8);
+    }
+
+    /* Card Glow & Rarity Styles */
+    .rarity-common { border-color: #94a3b8; box-shadow: 0 0 15px rgba(148, 163, 184, 0.25); }
+    .rarity-rare { border-color: #38bdf8; box-shadow: 0 0 20px rgba(56, 189, 248, 0.4); }
+    .rarity-epic { border-color: #c084fc; box-shadow: 0 0 25px rgba(192, 132, 252, 0.5); }
+    .rarity-legendary { border-color: #fbbf24; box-shadow: 0 0 30px rgba(251, 191, 36, 0.6); }
+    .rarity-mythic { border-color: #f43f5e; box-shadow: 0 0 35px rgba(244, 63, 94, 0.7); }
+    .rarity-cosmic {
+      border-color: #e879f9;
+      box-shadow: 0 0 40px rgba(232, 121, 249, 0.85), 0 0 70px rgba(56, 189, 248, 0.5);
+      animation: cosmicPulse 2.5s infinite alternate;
+    }
+
+    @keyframes cosmicPulse {
+      0% { filter: hue-rotate(0deg); transform: scale(1); }
+      100% { filter: hue-rotate(25deg); transform: scale(1.015); }
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+    }
+    .animate-float {
+      animation: floatSlow 3s ease-in-out infinite;
+    }
+
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .animate-spin-slow {
+      animation: spinSlow 8s linear infinite;
+    }
+
+    @keyframes shakeHard {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      20% { transform: translate(-8px, 6px) rotate(-2deg); }
+      40% { transform: translate(8px, -6px) rotate(2deg); }
+      60% { transform: translate(-6px, -4px) rotate(-1deg); }
+      80% { transform: translate(6px, 4px) rotate(1deg); }
+    }
+    .shake-screen {
+      animation: shakeHard 0.4s ease-in-out;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.4) rotate(-8deg); opacity: 0; }
+      70% { transform: scale(1.06) rotate(2deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    .pop-in {
+      animation: popIn 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    }
+
+    .ingredient-card {
+      transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .ingredient-card:hover:not(:disabled) {
+      transform: translateY(-4px) scale(1.04);
+    }
+    .ingredient-card:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .btn-3d {
+      transition: all 0.12s ease;
+      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.45);
+    }
+    .btn-3d:active:not(:disabled) {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+    }
+  </style>
+</head>
+<body class="bg-grid flex flex-col">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 bg-slate-900/85 backdrop-blur-md border-b border-indigo-500/30 px-3 py-2.5 sm:px-6">
+    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <!-- Brand Logo -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-fuchsia-500 via-purple-600 to-cyan-500 flex items-center justify-center shadow-lg shadow-purple-500/30 border border-white/20">
+          <svg viewBox="0 0 40 40" class="w-7 h-7">
+            <circle cx="20" cy="20" r="10" fill="#fde047" />
+            <ellipse cx="20" cy="20" rx="17" ry="6" fill="none" stroke="#38bdf8" stroke-width="3" transform="rotate(-22 20 20)" />
+            <circle cx="16" cy="18" r="2" fill="#0f172a" />
+            <circle cx="24" cy="18" r="2" fill="#0f172a" />
+            <path d="M16 23 Q20 27 24 23" stroke="#0f172a" stroke-width="2" fill="none" stroke-linecap="round" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-2xl font-black bg-gradient-to-l from-amber-300 via-fuchsia-400 to-cyan-300 bg-clip-text text-transparent leading-tight">
+            אנימאש: מעבדת המיזוגים!
+          </h1>
+          <p class="text-[11px] sm:text-xs text-slate-400">מזג יצורים, צור מוטציות מטורפות והילחם בזירה</p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs & Stats -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <div class="flex items-center gap-1.5 bg-slate-800/90 border border-amber-500/40 px-2.5 py-1.5 rounded-xl text-amber-300 font-bold text-xs sm:text-sm">
+          <span>🪙</span>
+          <span id="coin-display">100</span>
+        </div>
+
+        <button id="mute-btn" onclick="toggleMute()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sm sm:text-base" title="השתק / הפעל צלילים">
+          🔊
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Mode Tabs -->
+    <nav class="max-w-6xl mx-auto mt-2.5 grid grid-cols-3 gap-2">
+      <button onclick="switchTab('lab')" id="tab-lab" class="tab-btn py-2 px-3 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white shadow-md shadow-purple-600/30 border border-white/20">
+        <span>🧬</span> <span>מעבדת המיזוג</span>
+      </button>
+      <button onclick="switchTab('album')" id="tab-album" class="tab-btn py-2 px-3 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 bg-slate-800/80 text-slate-300 hover:bg-slate-700 border border-slate-700">
+        <span>📖</span> <span>האלבום שלי</span>
+        <span id="album-count-badge" class="bg-indigo-500/40 text-indigo-200 text-[11px] px-1.5 py-0.5 rounded-full">0</span>
+      </button>
+      <button onclick="switchTab('arena')" id="tab-arena" class="tab-btn py-2 px-3 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 bg-slate-800/80 text-slate-300 hover:bg-slate-700 border border-slate-700">
+        <span>⚔️</span> <span>זירת הקרב</span>
+      </button>
+    </nav>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-6xl w-full mx-auto p-3 sm:p-5">
+
+    <!-- ==================== VIEW 1: FUSION LAB ==================== -->
+    <section id="view-lab" class="space-y-4">
+      <!-- Fusion Chamber Stage -->
+      <div class="relative rounded-3xl bg-gradient-to-b from-indigo-950/90 via-slate-900/95 to-slate-950 border-2 border-indigo-500/40 p-4 sm:p-6 shadow-2xl overflow-hidden">
+        <!-- Decorative Reactor Glow -->
+        <div class="absolute inset-0 pointer-events-none flex items-center justify-center opacity-30">
+          <div class="w-64 h-64 rounded-full bg-fuchsia-600 blur-3xl"></div>
+          <div class="w-64 h-64 rounded-full bg-cyan-500 blur-3xl -ml-20"></div>
+        </div>
+
+        <div class="relative z-10 flex flex-col items-center">
+          <div class="text-center mb-3">
+            <span class="inline-block px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-xs font-semibold">
+              בחר 2 רכיבים כדי ליצור יצור חדש לגמרי!
+            </span>
+          </div>
+
+          <!-- Two Parent Pods + Plus + Action -->
+          <div class="w-full max-w-2xl grid grid-cols-11 items-center gap-2 sm:gap-4 my-2">
+            <!-- Parent A Slot -->
+            <div class="col-span-5 flex flex-col items-center">
+              <div id="slot-a" onclick="clearSlot('A')" class="cursor-pointer w-full aspect-square max-w-[145px] rounded-3xl bg-slate-800/90 border-2 border-dashed border-cyan-400/60 hover:border-cyan-300 flex flex-col items-center justify-center p-2 relative transition-all shadow-inner">
+                <span class="text-xs text-cyan-300/70 font-bold mb-1">הורה ראשון</span>
+                <div id="slot-a-content" class="flex flex-col items-center justify-center text-center">
+                  <span class="text-3xl opacity-40">➕</span>
+                  <span class="text-[11px] text-slate-400 mt-1">בחר מלמטה</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Center DNA / Plus Symbol -->
+            <div class="col-span-1 flex flex-col items-center justify-center">
+              <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-gradient-to-tr from-fuchsia-600 to-cyan-500 flex items-center justify-center font-black text-lg sm:text-xl shadow-lg shadow-fuchsia-500/40">
+                ⚡
+              </div>
+            </div>
+
+            <!-- Parent B Slot -->
+            <div class="col-span-5 flex flex-col items-center">
+              <div id="slot-b" onclick="clearSlot('B')" class="cursor-pointer w-full aspect-square max-w-[145px] rounded-3xl bg-slate-800/90 border-2 border-dashed border-fuchsia-400/60 hover:border-fuchsia-300 flex flex-col items-center justify-center p-2 relative transition-all shadow-inner">
+                <span class="text-xs text-fuchsia-300/70 font-bold mb-1">הורה שני</span>
+                <div id="slot-b-content" class="flex flex-col items-center justify-center text-center">
+                  <span class="text-3xl opacity-40">➕</span>
+                  <span class="text-[11px] text-slate-400 mt-1">בחר מלמטה</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Fusion Control Buttons -->
+          <div class="flex flex-wrap items-center justify-center gap-3 mt-4 w-full">
+            <button id="fuse-btn" onclick="startFusion()" disabled class="btn-3d px-7 py-3.5 rounded-2xl font-black text-base sm:text-lg bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-950 flex items-center gap-2">
+              <span>🧪</span>
+              <span>מזג עכשיו!</span>
+            </button>
+
+            <button onclick="randomFusionPick()" class="btn-3d px-5 py-3.5 rounded-2xl font-bold text-sm sm:text-base bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 flex items-center gap-2">
+              <span>🎲</span>
+              <span>רנדומלי!</span>
+            </button>
+
+            <button onclick="clearBothSlots()" class="px-4 py-3.5 rounded-2xl font-bold text-sm bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600">
+              נקה ✖
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ingredient Selector Grid -->
+      <div class="rounded-3xl bg-slate-900/80 border border-slate-700/80 p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 class="text-base sm:text-lg font-extrabold text-slate-100 flex items-center gap-2">
+            <span>🧬</span>
+            <span>מאגר הרכיבים במעבדה</span>
+          </h2>
+          <div class="flex items-center gap-1.5 text-xs">
+            <button onclick="filterIngredients('all')" class="ing-filter active px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-bold">הכל</button>
+            <button onclick="filterIngredients('animal')" class="ing-filter px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700">חיות</button>
+            <button onclick="filterIngredients('mythic')" class="ing-filter px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700">אגדי</button>
+            <button onclick="filterIngredients('cosmic')" class="ing-filter px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700">קוסמי ומוזר</button>
+          </div>
+        </div>
+
+        <div id="ingredients-grid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2.5">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: COLLECTION ALBUM ==================== -->
+    <section id="view-album" class="hidden space-y-4">
+      <div class="rounded-3xl bg-slate-900/90 border border-indigo-500/30 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-xl font-black text-white flex items-center gap-2">
+            <span>📖</span>
+            <span>ספר היצורים הממוזגים שלך</span>
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-400">
+            גילית <span id="discovered-total" class="text-amber-300 font-bold">0</span> מתוך <span id="possible-total" class="text-cyan-300 font-bold">300</span> שילובים אפשריים!
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="album-filter-rarity" onchange="renderAlbum()" class="bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-semibold">
+            <option value="all">כל הנדירויות</option>
+            <option value="cosmic">🌌 קוסמי-עליון</option>
+            <option value="mythic">⭐⭐⭐⭐⭐ מיתולוגי</option>
+            <option value="legendary">⭐⭐⭐⭐ אגדי</option>
+            <option value="epic">⭐⭐⭐ אפי</option>
+            <option value="rare">⭐⭐ נדיר</option>
+            <option value="common">⭐ נפוץ</option>
+          </select>
+
+          <select id="album-sort" onchange="renderAlbum()" class="bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-semibold">
+            <option value="newest">החדשים ביותר</option>
+            <option value="rarity">לפי נדירות</option>
+            <option value="power">לפי עוצמה כוללת</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="album-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- Populated by JS -->
+      </div>
+
+      <div id="album-empty" class="hidden text-center py-14 rounded-3xl bg-slate-900/60 border border-dashed border-slate-700">
+        <div class="text-5xl mb-3">🧪</div>
+        <h3 class="text-lg font-bold text-slate-200">האלבום שלך עדיין ריק!</h3>
+        <p class="text-sm text-slate-400 mt-1 mb-4">חזור למעבדת המיזוג וצור את היצור ההיברידי הראשון שלך.</p>
+        <button onclick="switchTab('lab')" class="btn-3d px-5 py-2.5 rounded-xl bg-fuchsia-600 text-white font-bold text-sm">
+          עבור למעבדה 🧬
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: BATTLE ARENA ==================== -->
+    <section id="view-arena" class="hidden space-y-4">
+      <!-- Fighter Selection Banner (if no active battle) -->
+      <div id="arena-setup" class="rounded-3xl bg-slate-900/90 border border-rose-500/40 p-5 text-center space-y-4">
+        <h2 class="text-2xl font-black bg-gradient-to-l from-rose-400 via-amber-300 to-fuchsia-400 bg-clip-text text-transparent">
+          ⚔️ זירת הקרבות של אנימאש!
+        </h2>
+        <p class="text-sm text-slate-300 max-w-xl mx-auto">
+          בחר את הלוחם הממוזג שלך מהאלבום והילחם נגד מוטציות פראיות כדי לזכות במטבעות ולפתוח רכיבים מיתולוגיים נדירים!
+        </p>
+
+        <div id="arena-fighter-picker" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 max-w-4xl mx-auto pt-2">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Active Battle Stage -->
+      <div id="arena-stage" class="hidden rounded-3xl bg-gradient-to-b from-slate-900 via-indigo-950/90 to-slate-950 border-2 border-rose-500/50 p-4 sm:p-6 shadow-2xl space-y-4 relative overflow-hidden">
+        <!-- Top Arena Bar -->
+        <div class="flex items-center justify-between">
+          <span class="px-3 py-1 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs font-bold">
+            קרב זירה חי • פרס ניצחון: +45 🪙
+          </span>
+          <button onclick="exitBattle()" class="px-3 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 border border-slate-600">
+            פרוש מהקרב 🏳️
+          </button>
+        </div>
+
+        <!-- Combatants Display -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+          <!-- Player Fighter -->
+          <div id="player-battle-box" class="rounded-2xl bg-slate-800/80 border border-cyan-500/40 p-4 flex flex-col items-center relative">
+            <div class="w-full flex justify-between items-center mb-2">
+              <span class="text-xs font-bold text-cyan-300">הלוחם שלך</span>
+              <span id="player-hp-text" class="text-xs font-black text-emerald-400">100 / 100 HP</span>
+            </div>
+            <div class="w-full h-3 bg-slate-950 rounded-full overflow-hidden border border-slate-700 mb-3">
+              <div id="player-hp-bar" class="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-300" style="width: 100%"></div>
+            </div>
+            <canvas id="battle-player-canvas" width="160" height="160" class="animate-float"></canvas>
+            <h3 id="player-battle-name" class="font-black text-base text-white mt-1 text-center"></h3>
+            <span id="player-battle-rarity" class="text-xs font-bold mt-0.5"></span>
+          </div>
+
+          <!-- Enemy Fighter -->
+          <div id="enemy-battle-box" class="rounded-2xl bg-slate-800/80 border border-rose-500/40 p-4 flex flex-col items-center relative">
+            <div class="w-full flex justify-between items-center mb-2">
+              <span class="text-xs font-bold text-rose-300">יריב פראי</span>
+              <span id="enemy-hp-text" class="text-xs font-black text-rose-400">100 / 100 HP</span>
+            </div>
+            <div class="w-full h-3 bg-slate-950 rounded-full overflow-hidden border border-slate-700 mb-3">
+              <div id="enemy-hp-bar" class="h-full bg-gradient-to-r from-rose-600 to-amber-500 transition-all duration-300" style="width: 100%"></div>
+            </div>
+            <canvas id="battle-enemy-canvas" width="160" height="160" class="animate-float"></canvas>
+            <h3 id="enemy-battle-name" class="font-black text-base text-white mt-1 text-center"></h3>
+            <span id="enemy-battle-rarity" class="text-xs font-bold mt-0.5"></span>
+          </div>
+        </div>
+
+        <!-- Battle Log -->
+        <div id="battle-log" class="rounded-2xl bg-slate-950/90 border border-slate-700 p-3 h-24 overflow-y-auto text-xs sm:text-sm space-y-1 text-slate-200">
+          <!-- Logs appear here -->
+        </div>
+
+        <!-- Player Ability Buttons -->
+        <div id="battle-moves" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <!-- 3 signature abilities populated by JS -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== FUSION ANIMATION OVERLAY ==================== -->
+  <div id="fusion-overlay" class="fixed inset-0 z-50 hidden bg-slate-950/95 backdrop-blur-lg flex flex-col items-center justify-center p-4">
+    <div class="relative w-64 h-64 flex items-center justify-center">
+      <div class="absolute inset-0 rounded-full border-4 border-dashed border-fuchsia-500 animate-spin-slow"></div>
+      <div class="absolute inset-4 rounded-full border-4 border-dotted border-cyan-400 animate-spin" style="animation-direction: reverse; animation-duration: 3s;"></div>
+      <div class="w-32 h-32 rounded-full bg-gradient-to-tr from-fuchsia-600 via-amber-400 to-cyan-400 animate-ping opacity-75"></div>
+      <span class="absolute text-5xl">🧬</span>
+    </div>
+    <h2 id="fusion-status-text" class="text-2xl sm:text-3xl font-black text-white mt-6 text-center animate-pulse">
+      ממזג רצפי DNA קוסמיים...
+    </h2>
+    <p class="text-sm text-indigo-300 mt-2">הכן את עצמך לתוצאה!</p>
+  </div>
+
+  <!-- ==================== HYBRID RESULT / INSPECT MODAL ==================== -->
+  <div id="result-modal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+    <div id="result-card-container" class="pop-in relative w-full max-w-md rounded-3xl bg-gradient-to-b from-slate-900 via-indigo-950 to-slate-950 border-4 p-5 shadow-2xl my-auto">
+      <!-- Close Button -->
+      <button onclick="closeResultModal()" class="absolute top-3 left-3 w-9 h-9 rounded-full bg-slate-800/90 hover:bg-slate-700 text-slate-200 font-bold flex items-center justify-center border border-slate-600">
+        ✖
+      </button>
+
+      <!-- New Discovery Badge -->
+      <div id="new-badge" class="hidden inline-block px-3 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-xs mb-2 shadow">
+        ✨ תגלית חדשה באלבום!
+      </div>
+
+      <!-- Rarity Header -->
+      <div class="text-center">
+        <div id="modal-rarity-badge" class="inline-block px-4 py-1 rounded-full text-xs sm:text-sm font-black tracking-wide mb-1"></div>
+        <div id="modal-stars" class="text-lg sm:text-xl tracking-widest mb-1"></div>
+        <h2 id="modal-name" class="text-2xl sm:text-3xl font-black text-white leading-tight"></h2>
+        <p id="modal-parents" class="text-xs text-slate-400 mt-1"></p>
+      </div>
+
+      <!-- Hybrid Procedural Canvas Portrait -->
+      <div class="my-3 flex justify-center relative">
+        <div class="w-44 h-44 sm:w-48 sm:h-48 rounded-3xl bg-slate-950/70 border border-white/10 flex items-center justify-center shadow-inner relative overflow-hidden">
+          <canvas id="modal-creature-canvas" width="200" height="200" class="animate-float"></canvas>
+        </div>
+      </div>
+
+      <!-- Funny/Epic Lore Description -->
+      <p id="modal-lore" class="text-xs sm:text-sm text-indigo-100 bg-slate-900/80 border border-indigo-500/30 rounded-2xl p-3 text-center leading-relaxed mb-3"></p>
+
+      <!-- Stats Bars -->
+      <div class="grid grid-cols-2 gap-2 text-xs mb-3">
+        <div class="bg-slate-900/90 p-2 rounded-xl border border-slate-800">
+          <div class="flex justify-between font-bold text-rose-400 mb-1"><span>⚔️ התקפה</span><span id="stat-atk">0</span></div>
+          <div class="h-2 bg-slate-800 rounded-full overflow-hidden"><div id="bar-atk" class="h-full bg-rose-500"></div></div>
+        </div>
+        <div class="bg-slate-900/90 p-2 rounded-xl border border-slate-800">
+          <div class="flex justify-between font-bold text-cyan-400 mb-1"><span>🛡️ הגנה</span><span id="stat-def">0</span></div>
+          <div class="h-2 bg-slate-800 rounded-full overflow-hidden"><div id="bar-def" class="h-full bg-cyan-500"></div></div>
+        </div>
+        <div class="bg-slate-900/90 p-2 rounded-xl border border-slate-800">
+          <div class="flex justify-between font-bold text-amber-400 mb-1"><span>⚡ מהירות</span><span id="stat-spd">0</span></div>
+          <div class="h-2 bg-slate-800 rounded-full overflow-hidden"><div id="bar-spd" class="h-full bg-amber-400"></div></div>
+        </div>
+        <div class="bg-slate-900/90 p-2 rounded-xl border border-slate-800">
+          <div class="flex justify-between font-bold text-fuchsia-400 mb-1"><span>🤪 מוזרות</span><span id="stat-wrd">0</span></div>
+          <div class="h-2 bg-slate-800 rounded-full overflow-hidden"><div id="bar-wrd" class="h-full bg-fuchsia-500"></div></div>
+        </div>
+      </div>
+
+      <!-- Signature Abilities -->
+      <div class="space-y-1.5 mb-4">
+        <span class="text-xs font-bold text-slate-400 block">יכולות מיוחדות:</span>
+        <div id="modal-abilities" class="space-y-1.5"></div>
+      </div>
+
+      <!-- Modal Footer Actions -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <button onclick="sendModalCreatureToBattle()" class="btn-3d py-3 rounded-2xl bg-gradient-to-r from-rose-500 to-orange-500 text-white font-black text-sm flex items-center justify-center gap-1.5">
+          <span>⚔️</span> <span>שלח לזירה!</span>
+        </button>
+        <button onclick="closeResultModal()" class="btn-3d py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm">
+          המשך למזג 🧪
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-box" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-300">
+    <div id="toast-text" class="px-5 py-2.5 rounded-2xl bg-slate-900/95 border border-amber-400/60 text-amber-200 font-bold text-sm shadow-2xl"></div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. SOUND ENGINE (Web Audio API - Zero External Files)
+       ========================================================================= */
+    const SoundFX = (() => {
+      let ctx = null;
+      let muted = false;
+
+      function ensureCtx() {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) ctx = new AudioCtx();
+        }
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume();
+        }
+      }
+
+      function playTone(freq, type = 'sine', duration = 0.15, gainVal = 0.15, delay = 0) {
+        if (muted) return;
+        ensureCtx();
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime + delay;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(gainVal, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration);
+        } catch (e) {}
+      }
+
+      return {
+        toggleMute() {
+          muted = !muted;
+          return muted;
+        },
+        isMuted: () => muted,
+        select() {
+          playTone(520, 'triangle', 0.1, 0.15, 0);
+          playTone(740, 'sine', 0.12, 0.12, 0.05);
+        },
+        clear() {
+          playTone(320, 'sine', 0.12, 0.12, 0);
+        },
+        fusionBuildup() {
+          for (let i = 0; i < 12; i++) {
+            playTone(220 + i * 55, 'sawtooth', 0.12, 0.08, i * 0.08);
+          }
+        },
+        reveal(stars) {
+          const base = stars >= 5 ? 523.25 : 440;
+          const notes = stars >= 6
+            ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
+            : stars >= 4
+            ? [440, 554.37, 659.25, 880]
+            : [392, 493.88, 587.33];
+          notes.forEach((n, idx) => {
+            playTone(n, 'triangle', 0.35, 0.18, idx * 0.09);
+          });
+        },
+        hit(heavy = false) {
+          playTone(heavy ? 110 : 180, 'sawtooth', 0.2, 0.2, 0);
+          playTone(heavy ? 75 : 130, 'square', 0.18, 0.15, 0.04);
+        },
+        heal() {
+          playTone(440, 'sine', 0.15, 0.14, 0);
+          playTone(660, 'sine', 0.2, 0.14, 0.08);
+        }
+      };
+    })();
+
+    /* =========================================================================
+       2. BASE INGREDIENTS LIBRARY (25 Rich Entities with Visual Traits)
+       ========================================================================= */
+    const INGREDIENTS = [
+      { id: 'cat', name: 'חתול', prefix: 'חתול', suffix: 'מיאו', emoji: '🐱', cat: 'animal', color1: '#fb923c', color2: '#fef08a', body: 'round', ears: 'cat', feature: 'whiskers', power: 2 },
+      { id: 'dragon', name: 'דרקון', prefix: 'דרקו', suffix: 'זאור', emoji: '🐉', cat: 'mythic', color1: '#ef4444', color2: '#f97316', body: 'tall', ears: 'horns', feature: 'wings', power: 5 },
+      { id: 'robot', name: 'רובוט', prefix: 'סייבר', suffix: 'טרון', emoji: '🤖', cat: 'cosmic', color1: '#64748b', color2: '#38bdf8', body: 'box', ears: 'antenna', feature: 'visor', power: 4 },
+      { id: 'shark', name: 'כריש', prefix: 'כריש', suffix: 'מלתעות', emoji: '🦈', cat: 'animal', color1: '#0284c7', color2: '#e2e8f0', body: 'torpedo', ears: 'fin', feature: 'teeth', power: 4 },
+      { id: 'unicorn', name: 'חד-קרן', prefix: 'יוני', suffix: 'קרן', emoji: '🦄', cat: 'mythic', color1: '#f472b6', color2: '#e879f9', body: 'round', ears: 'unicorn', feature: 'sparkle', power: 5 },
+      { id: 'octopus', name: 'תמנון', prefix: 'אוקטו', suffix: 'זרוע', emoji: '🐙', cat: 'animal', color1: '#9333ea', color2: '#f43f5e', body: 'dome', ears: 'none', feature: 'tentacles', power: 3 },
+      { id: 'pizza', name: 'פיצה', prefix: 'פיצה', suffix: 'פפרוני', emoji: '🍕', cat: 'cosmic', color1: '#facc15', color2: '#dc2626', body: 'triangle', ears: 'none', feature: 'pepperoni', power: 3 },
+      { id: 'saturn', name: 'שבתאי', prefix: 'שבתאי', suffix: 'קוסמוס', emoji: '🪐', cat: 'cosmic', color1: '#f59e0b', color2: '#38bdf8', body: 'planet', ears: 'none', feature: 'rings', power: 6 },
+      { id: 'dino', name: 'דינוזאור', prefix: 'רקס', suffix: 'זאורוס', emoji: '🦖', cat: 'animal', color1: '#22c55e', color2: '#84cc16', body: 'tall', ears: 'spikes', feature: 'teeth', power: 4 },
+      { id: 'lion', name: 'אריה', prefix: 'ליאו', suffix: 'שאגה', emoji: '🦁', cat: 'animal', color1: '#d97706', color2: '#78350f', body: 'round', ears: 'cat', feature: 'mane', power: 4 },
+      { id: 'eagle', name: 'נשר', prefix: 'איגל', suffix: 'כנף', emoji: '🦅', cat: 'animal', color1: '#78350f', color2: '#fef3c7', body: 'round', ears: 'tufts', feature: 'wings', power: 3 },
+      { id: 'wolf', name: 'זאב', prefix: 'וולף', suffix: 'לילה', emoji: '🐺', cat: 'animal', color1: '#475569', color2: '#cbd5e1', body: 'round', ears: 'cat', feature: 'fangs', power: 4 },
+      { id: 'ghost', name: 'רוח רפאים', prefix: 'פאנטום', suffix: 'רפאים', emoji: '👻', cat: 'mythic', color1: '#e2e8f0', color2: '#818cf8', body: 'ghost', ears: 'none', feature: 'aura', power: 4 },
+      { id: 'crystal', name: 'קריסטל', prefix: 'קריסטל', suffix: 'יהלום', emoji: '💎', cat: 'cosmic', color1: '#22d3ee', color2: '#a855f7', body: 'diamond', ears: 'spikes', feature: 'sparkle', power: 5 },
+      { id: 'donut', name: 'סופגניה', prefix: 'דונאט', suffix: 'סוכר', emoji: '🍩', cat: 'cosmic', color1: '#ec4899', color2: '#fde047', body: 'donut', ears: 'none', feature: 'sprinkles', power: 2 },
+      { id: 'fox', name: 'שועל', prefix: 'פוקס', suffix: 'זנב', emoji: '🦊', cat: 'animal', color1: '#ea580c', color2: '#fff7ed', body: 'round', ears: 'cat', feature: 'whiskers', power: 3 },
+      { id: 'kirby', name: 'כדור ורוד', prefix: 'קירבי', suffix: 'שאיבה', emoji: '🩷', cat: 'mythic', color1: '#ff7eb6', color2: '#ff3385', body: 'round', ears: 'none', feature: 'blush', power: 6 },
+      { id: 'alien', name: 'חייזר', prefix: 'זנו', suffix: 'גלקסיה', emoji: '👽', cat: 'cosmic', color1: '#4ade80', color2: '#14b8a6', body: 'dome', ears: 'antenna', feature: 'alienEyes', power: 5 },
+      { id: 'knight', name: 'אביר', prefix: 'פלדין', suffix: 'שריון', emoji: '🛡️', cat: 'mythic', color1: '#94a3b8', color2: '#facc15', body: 'box', ears: 'plume', feature: 'visor', power: 4 },
+      { id: 'lightning', name: 'ברק', prefix: 'וולט', suffix: 'חשמל', emoji: '⚡', cat: 'cosmic', color1: '#facc15', color2: '#38bdf8', body: 'diamond', ears: 'spikes', feature: 'bolts', power: 5 },
+      { id: 'cactus', name: 'קקטוס', prefix: 'קקטו', suffix: 'קוצים', emoji: '🌵', cat: 'animal', color1: '#16a34a', color2: '#f472b6', body: 'tall', ears: 'flower', feature: 'spines', power: 2 },
+      { id: 'duck', name: 'ברווז גומי', prefix: 'קוואק', suffix: 'אמבט', emoji: '🦆', cat: 'cosmic', color1: '#fde047', color2: '#fb923c', body: 'round', ears: 'tufts', feature: 'beak', power: 3 },
+      { id: 'phoenix', name: 'פניקס', prefix: 'פירו', suffix: 'להבה', emoji: '🔥', cat: 'mythic', color1: '#f97316', color2: '#fde047', body: 'round', ears: 'plume', feature: 'wings', power: 6 },
+      { id: 'golem', name: 'גולם אבן', prefix: 'טיטאן', suffix: 'סלע', emoji: '🗿', cat: 'mythic', color1: '#57534e', color2: '#a8a29e', body: 'box', ears: 'horns', feature: 'cracks', power: 5 }
+    ];
+
+    /* =========================================================================
+       3. DETERMINISTIC HASH & PROCEDURAL HYBRID GENERATOR
+       ========================================================================= */
+    function hashPair(idA, idB) {
+      // Order-independent deterministic hash so A+B and B+A produce consistent DNA
+      const sorted = [idA, idB].sort().join('::');
+      let h = 2166136261;
+      for (let i = 0; i < sorted.length; i++) {
+        h ^= sorted.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return Math.abs(h);
+    }
+
+    const RARITY_TIERS = [
+      { key: 'common', label: 'נפוץ', stars: 1, badgeClass: 'bg-slate-700 text-slate-200', cardClass: 'rarity-common', mult: 1.0 },
+      { key: 'rare', label: 'נדיר', stars: 2, badgeClass: 'bg-sky-600 text-white', cardClass: 'rarity-rare', mult: 1.15 },
+      { key: 'epic', label: 'אפי', stars: 3, badgeClass: 'bg-purple-600 text-white', cardClass: 'rarity-epic', mult: 1.3 },
+      { key: 'legendary', label: 'אגדי', stars: 4, badgeClass: 'bg-amber-500 text-slate-950', cardClass: 'rarity-legendary', mult: 1.5 },
+      { key: 'mythic', label: 'מיתולוגי', stars: 5, badgeClass: 'bg-rose-600 text-white', cardClass: 'rarity-mythic', mult: 1.75 },
+      { key: 'cosmic', label: 'קוסמי-עליון', stars: 7, badgeClass: 'bg-gradient-to-r from-fuchsia-500 via-amber-400 to-cyan-400 text-slate-950', cardClass: 'rarity-cosmic', mult: 2.1 }
+    ];
+
+    const ADJECTIVES = [
+      'קוסמי', 'לוהט', 'ניאון', 'מלכותי', 'חשמלי', 'מסתורי', 'על-קולי', 'פריך', 'זוהר', 'אגדי', 'מתפוצץ', 'גלקטי'
+    ];
+
+    const LORE_TEMPLATES = [
+      (n, a, b) => `נוצר בטעות כש-${a} נפל לתוך מכונת כביסה קוונטית יחד עם ${b}. ה-${n} אוהב לנצנץ בחושך ולשגר קרני לייזר כשהוא רעב.`,
+      (n, a, b) => `המדענים ניסו לשבט ${a}, אבל מישהו הפיל ${b} למבחנה! התוצאה היא ${n} – יצור בלתי מנוצח עם חוש הומור מפוקפק.`,
+      (n, a, b) => `באגדות העתיקות מסופר שרק שילוב של ${a} ו-${b} יכול לזמן את ה-${n}. הוא ניזון מאבק כוכבים ופיצה קרה.`,
+      (n, a, b) => `חצי ${a}, חצי ${b}, ו-100% כאוס טהור! כשה-${n} מופיע בזירה, אפילו הכוכבים עוצרים להסתכל.`
+    ];
+
+    function generateHybrid(ingA, ingB) {
+      const seed = hashPair(ingA.id, ingB.id);
+      const comboId = [ingA.id, ingB.id].sort().join('+');
+
+      // Determine rarity based on combined base power + deterministic hash
+      const basePower = ingA.power + ingB.power;
+      const roll = (seed % 100) + basePower * 3;
+      let tierIdx = 0;
+      if (roll >= 118 || (ingA.id === 'saturn' && ingB.id === 'kirby') || (ingA.id === 'kirby' && ingB.id === 'saturn')) tierIdx = 5;
+      else if (roll >= 102) tierIdx = 4;
+      else if (roll >= 85) tierIdx = 3;
+      else if (roll >= 66) tierIdx = 2;
+      else if (roll >= 45) tierIdx = 1;
+
+      const tier = RARITY_TIERS[tierIdx];
+      const extraStars = tier.key === 'cosmic' ? (seed % 4) : 0; // 7 to 10 stars for cosmic!
+      const totalStars = tier.stars + extraStars;
+
+      // Name construction
+      const first = (seed % 2 === 0) ? ingA : ingB;
+      const second = (first === ingA) ? ingB : ingA;
+      const adj = ADJECTIVES[seed % ADJECTIVES.length];
+      const name = `${first.prefix}-${second.suffix} ${adj}`;
+
+      // Stats
+      const atk = Math.min(100, Math.round((35 + (seed % 35) + ingA.power * 3) * tier.mult));
+      const def = Math.min(100, Math.round((30 + ((seed >> 3) % 35) + ingB.power * 3) * tier.mult));
+      const spd = Math.min(100, Math.round((35 + ((seed >> 6) % 40) + ((ingA.power + ingB.power) * 1.5)) * tier.mult));
+      const wrd = Math.min(100, Math.round(45 + ((seed >> 9) % 55)));
+
+      // 3 Signature Abilities
+      const abilities = [
+        {
+          name: `מתקפת ${first.name} (${first.emoji})`,
+          type: 'damage',
+          power: Math.round(18 + atk * 0.25),
+          desc: `מכה ישירה בעוצמת ${first.name} שגורמת לנזק כבד.`
+        },
+        {
+          name: `פיצוץ ${second.suffix} ${adj} (${second.emoji})`,
+          type: 'special',
+          power: Math.round(24 + (atk + wrd) * 0.16),
+          desc: `משחרר אנרגיה כאוטית של ${second.name} עם סיכוי לפגיעה קריטית!`
+        },
+        {
+          name: `הילת ${tier.label} ✨`,
+          type: 'heal_buff',
+          power: Math.round(16 + def * 0.22),
+          desc: `מרפא נקודות חיים ומחזק את ההגנה של היצור.`
+        }
+      ];
+
+      const loreFn = LORE_TEMPLATES[seed % LORE_TEMPLATES.length];
+      const lore = loreFn(name, ingA.name, ingB.name);
+
+      return {
+        comboId,
+        ingA,
+        ingB,
+        name,
+        tier,
+        totalStars,
+        seed,
+        atk,
+        def,
+        spd,
+        wrd,
+        lore,
+        abilities,
+        createdAt: Date.now()
+      };
+    }
+
+    /* =========================================================================
+       4. PROCEDURAL CANVAS HYBRID RENDERER (Unique Art for Every Fusion!)
+       ========================================================================= */
+    function drawHybridOnCanvas(canvas, hybrid) {
+      if (!canvas || !hybrid) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      const cx = w / 2;
+      const cy = h / 2 + 6;
+      const { ingA, ingB, seed, tier } = hybrid;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // 1. Background Aura based on Rarity
+      const auraGrad = ctx.createRadialGradient(cx, cy, 10, cx, cy, w * 0.46);
+      auraGrad.addColorStop(0, ingA.color1 + '66');
+      auraGrad.addColorStop(0.6, ingB.color1 + '33');
+      auraGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = auraGrad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, w * 0.46, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 2. Back Features (Wings, Mane, Tentacles, Saturn Back Ring)
+      if (ingA.feature === 'wings' || ingB.feature === 'wings') {
+        ctx.save();
+        ctx.fillStyle = ingB.color2;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 3;
+        // Left Wing
+        ctx.beginPath();
+        ctx.moveTo(cx - 25, cy);
+        ctx.quadraticCurveTo(cx - 88, cy - 55, cx - 72, cy + 12);
+        ctx.quadraticCurveTo(cx - 50, cy + 5, cx - 25, cy + 15);
+        ctx.fill();
+        ctx.stroke();
+        // Right Wing
+        ctx.beginPath();
+        ctx.moveTo(cx + 25, cy);
+        ctx.quadraticCurveTo(cx + 88, cy - 55, cx + 72, cy + 12);
+        ctx.quadraticCurveTo(cx + 50, cy + 5, cx + 25, cy + 15);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (ingA.feature === 'mane' || ingB.feature === 'mane') {
+        ctx.save();
+        ctx.fillStyle = '#b45309';
+        for (let i = 0; i < 12; i++) {
+          const ang = (i / 12) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.arc(cx + Math.cos(ang) * 44, cy + Math.sin(ang) * 44, 15, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      if (ingA.feature === 'tentacles' || ingB.feature === 'tentacles') {
+        ctx.save();
+        ctx.strokeStyle = ingA.color1;
+        ctx.lineWidth = 8;
+        ctx.lineCap = 'round';
+        for (let i = -2; i <= 2; i++) {
+          ctx.beginPath();
+          ctx.moveTo(cx + i * 14, cy + 32);
+          ctx.quadraticCurveTo(cx + i * 24, cy + 58, cx + i * 16 + ((i % 2) * 10), cy + 68);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 3. Main Hybrid Body Shape (Blended Gradient)
+      const bodyGrad = ctx.createLinearGradient(cx - 45, cy - 45, cx + 45, cy + 45);
+      bodyGrad.addColorStop(0, ingA.color1);
+      bodyGrad.addColorStop(0.55, ingB.color1);
+      bodyGrad.addColorStop(1, ingA.color2);
+
+      ctx.save();
+      ctx.fillStyle = bodyGrad;
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 3.5;
+
+      const bodyType = (seed % 2 === 0) ? ingA.body : ingB.body;
+      ctx.beginPath();
+      if (bodyType === 'box') {
+        ctx.roundRect(cx - 42, cy - 40, 84, 80, 16);
+      } else if (bodyType === 'triangle') {
+        ctx.moveTo(cx, cy - 52);
+        ctx.lineTo(cx + 48, cy + 40);
+        ctx.lineTo(cx - 48, cy + 40);
+        ctx.closePath();
+      } else if (bodyType === 'diamond') {
+        ctx.moveTo(cx, cy - 52);
+        ctx.lineTo(cx + 46, cy);
+        ctx.lineTo(cx, cy + 52);
+        ctx.lineTo(cx - 46, cy);
+        ctx.closePath();
+      } else if (bodyType === 'tall') {
+        ctx.ellipse(cx, cy, 36, 48, 0, 0, Math.PI * 2);
+      } else if (bodyType === 'ghost') {
+        ctx.arc(cx, cy - 10, 40, Math.PI, 0, false);
+        ctx.lineTo(cx + 40, cy + 40);
+        ctx.lineTo(cx + 20, cy + 28);
+        ctx.lineTo(cx, cy + 42);
+        ctx.lineTo(cx - 20, cy + 28);
+        ctx.lineTo(cx - 40, cy + 40);
+        ctx.closePath();
+      } else {
+        ctx.arc(cx, cy, 43, 0, Math.PI * 2);
+      }
+      ctx.fill();
+      ctx.stroke();
+
+      // Donut hole if donut involved
+      if (ingA.body === 'donut' || ingB.body === 'donut') {
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(cx, cy + 16, 10, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // 4. Ears / Horns / Headgear
+      const earType = (seed % 3 === 0) ? ingB.ears : ingA.ears;
+      ctx.save();
+      ctx.fillStyle = ingB.color2;
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 3;
+
+      if (earType === 'cat') {
+        // Left & Right pointy ears
+        ctx.beginPath();
+        ctx.moveTo(cx - 34, cy - 22);
+        ctx.lineTo(cx - 42, cy - 56);
+        ctx.lineTo(cx - 12, cy - 36);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(cx + 34, cy - 22);
+        ctx.lineTo(cx + 42, cy - 56);
+        ctx.lineTo(cx + 12, cy - 36);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      } else if (earType === 'horns') {
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.moveTo(cx - 26, cy - 32);
+        ctx.quadraticCurveTo(cx - 48, cy - 62, cx - 18, cy - 58);
+        ctx.lineTo(cx - 14, cy - 36);
+        ctx.fill(); ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(cx + 26, cy - 32);
+        ctx.quadraticCurveTo(cx + 48, cy - 62, cx + 18, cy - 58);
+        ctx.lineTo(cx + 14, cy - 36);
+        ctx.fill(); ctx.stroke();
+      } else if (earType === 'unicorn') {
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.moveTo(cx - 9, cy - 38);
+        ctx.lineTo(cx, cy - 72);
+        ctx.lineTo(cx + 9, cy - 38);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      } else if (earType === 'antenna') {
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 40);
+        ctx.lineTo(cx, cy - 64);
+        ctx.stroke();
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(cx, cy - 66, 7, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+      } else if (earType === 'fin' || earType === 'spikes') {
+        ctx.beginPath();
+        ctx.moveTo(cx - 12, cy - 38);
+        ctx.lineTo(cx + 4, cy - 68);
+        ctx.lineTo(cx + 14, cy - 38);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      } else if (earType === 'flower') {
+        ctx.fillStyle = '#f472b6';
+        for (let p = 0; p < 5; p++) {
+          const a = (p / 5) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.arc(cx + Math.cos(a) * 9, cy - 48 + Math.sin(a) * 9, 6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(cx, cy - 48, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // 5. Texture Details (Pepperoni, Sprinkles, Spines)
+      if (ingA.feature === 'pepperoni' || ingB.feature === 'pepperoni') {
+        ctx.fillStyle = '#b91c1c';
+        [[-16, 12], [18, 16], [0, 26]].forEach(([dx, dy]) => {
+          ctx.beginPath();
+          ctx.arc(cx + dx, cy + dy, 6, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      // 6. Eyes & Expression
+      ctx.save();
+      if (ingA.feature === 'visor' || ingB.feature === 'visor') {
+        // Cyber Visor
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.roundRect(cx - 28, cy - 16, 56, 18, 8);
+        ctx.fill();
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.roundRect(cx - 22, cy - 12, 44, 10, 5);
+        ctx.fill();
+      } else {
+        // Expressive Cartoon Eyes
+        const eyeOffset = 15;
+        [-eyeOffset, eyeOffset].forEach(ox => {
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.ellipse(cx + ox, cy - 8, 9, 11, 0, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(cx + ox + (ox > 0 ? -1.5 : 1.5), cy - 8, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Eye sparkle
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(cx + ox + 1, cy - 11, 2, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      // Blush if Kirby or Cute
+      if (ingA.feature === 'blush' || ingB.feature === 'blush') {
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.55)';
+        ctx.beginPath();
+        ctx.ellipse(cx - 24, cy + 3, 7, 4, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + 24, cy + 3, 7, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Mouth / Beak / Teeth
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      if (ingA.feature === 'beak' || ingB.feature === 'beak') {
+        ctx.fillStyle = '#fb923c';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + 8, 14, 7, 0, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+      } else if (ingA.feature === 'teeth' || ingB.feature === 'teeth') {
+        ctx.fillStyle = '#7f1d1d';
+        ctx.beginPath();
+        ctx.arc(cx, cy + 8, 14, 0, Math.PI, false);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(cx - 8, cy + 8); ctx.lineTo(cx - 4, cy + 15); ctx.lineTo(cx, cy + 8);
+        ctx.moveTo(cx, cy + 8); ctx.lineTo(cx + 4, cy + 15); ctx.lineTo(cx + 8, cy + 8);
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(cx, cy + 6, 10, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 7. Foreground Saturn Rings (if Saturn is one of the parents!)
+      if (ingA.feature === 'rings' || ingB.feature === 'rings') {
+        ctx.save();
+        ctx.translate(cx, cy + 6);
+        ctx.rotate(-0.28);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 68, 16, 0, 0.05 * Math.PI, 0.95 * Math.PI);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 74, 20, 0, 0.05 * Math.PI, 0.95 * Math.PI);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 8. Sparkles for High Rarity
+      if (tier.stars >= 4) {
+        ctx.fillStyle = '#fde047';
+        [[cx - 52, cy - 38], [cx + 54, cy - 32], [cx + 48, cy + 36]].forEach(([sx, sy]) => {
+          ctx.beginPath();
+          ctx.arc(sx, sy, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+    }
+
+    /* =========================================================================
+       5. GAME STATE & STORAGE MANAGEMENT
+       ========================================================================= */
+    const STORAGE_KEY = 'animash_hebrew_save_v1';
+
+    let gameState = {
+      coins: 100,
+      discovered: {}, // comboId -> hybrid object
+      selectedA: null,
+      selectedB: null,
+      activeModalHybrid: null,
+      ingredientFilter: 'all'
+    };
+
+    function loadSave() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (typeof parsed.coins === 'number') gameState.coins = parsed.coins;
+          if (parsed.discovered && typeof parsed.discovered === 'object') {
+            // Re-hydrate ingredient references cleanly
+            Object.keys(parsed.discovered).forEach(k => {
+              const item = parsed.discovered[k];
+              const a = INGREDIENTS.find(x => x.id === item.ingA.id);
+              const b = INGREDIENTS.find(x => x.id === item.ingB.id);
+              if (a && b) {
+                const rebuilt = generateHybrid(a, b);
+                rebuilt.createdAt = item.createdAt || Date.now();
+                gameState.discovered[k] = rebuilt;
+              }
+            });
+          }
+        }
+      } catch (e) {
+        console.warn('Could not load save:', e);
+      }
+    }
+
+    function saveGame() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          coins: gameState.coins,
+          discovered: gameState.discovered
+        }));
+      } catch (e) {}
+      updateHeaderStats();
+    }
+
+    function updateHeaderStats() {
+      document.getElementById('coin-display').textContent = gameState.coins;
+      const count = Object.keys(gameState.discovered).length;
+      document.getElementById('album-count-badge').textContent = count;
+      document.getElementById('discovered-total').textContent = count;
+      const totalPairs = (INGREDIENTS.length * (INGREDIENTS.length + 1)) / 2;
+      document.getElementById('possible-total').textContent = totalPairs;
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      const txt = document.getElementById('toast-text');
+      txt.textContent = msg;
+      box.classList.remove('opacity-0');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        box.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    /* =========================================================================
+       6. LAB UI & FUSION FLOW
+       ========================================================================= */
+    function renderIngredients() {
+      const grid = document.getElementById('ingredients-grid');
+      grid.innerHTML = '';
+
+      const list = INGREDIENTS.filter(ing => {
+        if (gameState.ingredientFilter === 'all') return true;
+        return ing.cat === gameState.ingredientFilter;
+      });
+
+      list.forEach(ing => {
+        const isA = gameState.selectedA?.id === ing.id;
+        const isB = gameState.selectedB?.id === ing.id;
+
+        const btn = document.createElement('button');
+        btn.className = `ingredient-card p-2.5 rounded-2xl border-2 flex flex-col items-center justify-center gap-1 relative ${
+          isA
+            ? 'bg-cyan-950/90 border-cyan-400 shadow-lg shadow-cyan-500/30'
+            : isB
+            ? 'bg-fuchsia-950/90 border-fuchsia-400 shadow-lg shadow-fuchsia-500/30'
+            : 'bg-slate-800/80 border-slate-700 hover:border-indigo-400'
+        }`;
+
+        btn.innerHTML = `
+          ${isA ? '<span class="absolute top-1 right-1 text-[10px] bg-cyan-400 text-slate-950 font-black px-1.5 rounded-full">1</span>' : ''}
+          ${isB ? '<span class="absolute top-1 right-1 text-[10px] bg-fuchsia-400 text-slate-950 font-black px-1.5 rounded-full">2</span>' : ''}
+          <span class="text-3xl sm:text-4xl drop-shadow">${ing.emoji}</span>
+          <span class="text-xs font-bold text-slate-100 truncate w-full text-center">${ing.name}</span>
+        `;
+
+        btn.onclick = () => selectIngredient(ing);
+        grid.appendChild(btn);
+      });
+    }
+
+    function filterIngredients(cat) {
+      gameState.ingredientFilter = cat;
+      document.querySelectorAll('.ing-filter').forEach(b => {
+        b.classList.remove('bg-indigo-600', 'text-white');
+        b.classList.add('bg-slate-800', 'text-slate-300');
+      });
+      event.target.classList.remove('bg-slate-800', 'text-slate-300');
+      event.target.classList.add('bg-indigo-600', 'text-white');
+      renderIngredients();
+    }
+
+    function selectIngredient(ing) {
+      SoundFX.select();
+      if (!gameState.selectedA) {
+        gameState.selectedA = ing;
+      } else if (!gameState.selectedB) {
+        gameState.selectedB = ing;
+      } else {
+        // Replace slot B if both are full
+        gameState.selectedB = ing;
+      }
+      updateSlotsUI();
+      renderIngredients();
+    }
+
+    function clearSlot(which) {
+      if (which === 'A' && gameState.selectedA) {
+        gameState.selectedA = null;
+        SoundFX.clear();
+      } else if (which === 'B' && gameState.selectedB) {
+        gameState.selectedB = null;
+        SoundFX.clear();
+      }
+      updateSlotsUI();
+      renderIngredients();
+    }
+
+    function clearBothSlots() {
+      gameState.selectedA = null;
+      gameState.selectedB = null;
+      SoundFX.clear();
+      updateSlotsUI();
+      renderIngredients();
+    }
+
+    function updateSlotsUI() {
+      const slotAContent = document.getElementById('slot-a-content');
+      const slotBContent = document.getElementById('slot-b-content');
+      const fuseBtn = document.getElementById('fuse-btn');
+
+      if (gameState.selectedA) {
+        slotAContent.innerHTML = `
+          <span class="text-4xl sm:text-5xl animate-float">${gameState.selectedA.emoji}</span>
+          <span class="text-xs sm:text-sm font-black text-cyan-200 mt-1">${gameState.selectedA.name}</span>
+          <span class="text-[10px] text-slate-400">לחץ להסרה</span>
+        `;
+      } else {
+        slotAContent.innerHTML = `
+          <span class="text-3xl opacity-40">➕</span>
+          <span class="text-[11px] text-slate-400 mt-1">בחר מלמטה</span>
+        `;
+      }
+
+      if (gameState.selectedB) {
+        slotBContent.innerHTML = `
+          <span class="text-4xl sm:text-5xl animate-float">${gameState.selectedB.emoji}</span>
+          <span class="text-xs sm:text-sm font-black text-fuchsia-200 mt-1">${gameState.selectedB.name}</span>
+          <span class="text-[10px] text-slate-400">לחץ להסרה</span>
+        `;
+      } else {
+        slotBContent.innerHTML = `
+          <span class="text-3xl opacity-40">➕</span>
+          <span class="text-[11px] text-slate-400 mt-1">בחר מלמטה</span>
+        `;
+      }
+
+      fuseBtn.disabled = !(gameState.selectedA && gameState.selectedB);
+    }
+
+    function randomFusionPick() {
+      const idxA = Math.floor(Math.random() * INGREDIENTS.length);
+      let idxB = Math.floor(Math.random() * INGREDIENTS.length);
+      if (idxB === idxA) idxB = (idxB + 1) % INGREDIENTS.length;
+      gameState.selectedA = INGREDIENTS[idxA];
+      gameState.selectedB = INGREDIENTS[idxB];
+      updateSlotsUI();
+      renderIngredients();
+      startFusion();
+    }
+
+    function startFusion() {
+      if (!gameState.selectedA || !gameState.selectedB) return;
+
+      const overlay = document.getElementById('fusion-overlay');
+      const statusText = document.getElementById('fusion-status-text');
+      overlay.classList.remove('hidden');
+
+      SoundFX.fusionBuildup();
+
+      const steps = [
+        `מערבב ${gameState.selectedA.emoji} + ${gameState.selectedB.emoji}...`,
+        'מאיץ חלקיקים קוסמיים! ⚡',
+        'המוטציה מתעוררת לחיים! ✨'
+      ];
+      statusText.textContent = steps[0];
+      setTimeout(() => { statusText.textContent = steps[1]; }, 380);
+      setTimeout(() => { statusText.textContent = steps[2]; }, 760);
+
+      setTimeout(() => {
+        overlay.classList.add('hidden');
+        document.body.classList.add('shake-screen');
+        setTimeout(() => document.body.classList.remove('shake-screen'), 450);
+
+        const hybrid = generateHybrid(gameState.selectedA, gameState.selectedB);
+        const isNew = !gameState.discovered[hybrid.comboId];
+
+        if (isNew) {
+          gameState.discovered[hybrid.comboId] = hybrid;
+          const reward = 15 + hybrid.totalStars * 5;
+          gameState.coins += reward;
+          saveGame();
+          showToast(`תגלית חדשה! קיבלת +${reward} 🪙`);
+        }
+
+        SoundFX.reveal(hybrid.totalStars);
+        openHybridModal(hybrid, isNew);
+      }, 1150);
+    }
+
+    /* =========================================================================
+       7. HYBRID MODAL & COLLECTION ALBUM
+       ========================================================================= */
+    function openHybridModal(hybrid, isNew = false) {
+      gameState.activeModalHybrid = hybrid;
+      const modal = document.getElementById('result-modal');
+      const card = document.getElementById('result-card-container');
+
+      // Reset rarity border classes
+      RARITY_TIERS.forEach(t => card.classList.remove(t.cardClass));
+      card.classList.add(hybrid.tier.cardClass);
+
+      const newBadge = document.getElementById('new-badge');
+      if (isNew) newBadge.classList.remove('hidden');
+      else newBadge.classList.add('hidden');
+
+      const rBadge = document.getElementById('modal-rarity-badge');
+      rBadge.className = `inline-block px-4 py-1 rounded-full text-xs sm:text-sm font-black tracking-wide mb-1 ${hybrid.tier.badgeClass}`;
+      rBadge.textContent = hybrid.tier.label;
+
+      document.getElementById('modal-stars').textContent = '⭐'.repeat(hybrid.totalStars);
+      document.getElementById('modal-name').textContent = hybrid.name;
+      document.getElementById('modal-parents').textContent = `${hybrid.ingA.emoji} ${hybrid.ingA.name}  +  ${hybrid.ingB.emoji} ${hybrid.ingB.name}`;
+      document.getElementById('modal-lore').textContent = hybrid.lore;
+
+      document.getElementById('stat-atk').textContent = hybrid.atk;
+      document.getElementById('bar-atk').style.width = `${hybrid.atk}%`;
+      document.getElementById('stat-def').textContent = hybrid.def;
+      document.getElementById('bar-def').style.width = `${hybrid.def}%`;
+      document.getElementById('stat-spd').textContent = hybrid.spd;
+      document.getElementById('bar-spd').style.width = `${hybrid.spd}%`;
+      document.getElementById('stat-wrd').textContent = hybrid.wrd;
+      document.getElementById('bar-wrd').style.width = `${hybrid.wrd}%`;
+
+      const abList = document.getElementById('modal-abilities');
+      abList.innerHTML = hybrid.abilities.map(ab => `
+        <div class="rounded-xl bg-slate-900/90 border border-slate-700/80 px-3 py-2 flex items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-black text-amber-300">${ab.name}</div>
+            <div class="text-[11px] text-slate-400">${ab.desc}</div>
+          </div>
+          <span class="text-xs font-black px-2 py-1 rounded-lg bg-indigo-500/20 text-indigo-300 shrink-0">
+            ${ab.type === 'heal_buff' ? `+${ab.power} 💚` : `${ab.power} 💥`}
+          </span>
+        </div>
+      `).join('');
+
+      modal.classList.remove('hidden');
+      const canvas = document.getElementById('modal-creature-canvas');
+      drawHybridOnCanvas(canvas, hybrid);
+    }
+
+    function closeResultModal() {
+      document.getElementById('result-modal').classList.add('hidden');
+    }
+
+    function sendModalCreatureToBattle() {
+      const h = gameState.activeModalHybrid;
+      closeResultModal();
+      switchTab('arena');
+      if (h) startBattleWith(h);
+    }
+
+    function renderAlbum() {
+      const grid = document.getElementById('album-grid');
+      const empty = document.getElementById('album-empty');
+      const filterRarity = document.getElementById('album-filter-rarity').value;
+      const sortBy = document.getElementById('album-sort').value;
+
+      let items = Object.values(gameState.discovered);
+
+      if (filterRarity !== 'all') {
+        items = items.filter(h => h.tier.key === filterRarity);
+      }
+
+      if (sortBy === 'newest') {
+        items.sort((a, b) => b.createdAt - a.createdAt);
+      } else if (sortBy === 'rarity') {
+        items.sort((a, b) => b.totalStars - a.totalStars);
+      } else if (sortBy === 'power') {
+        items.sort((a, b) => (b.atk + b.def + b.spd) - (a.atk + a.def + a.spd));
+      }
+
+      grid.innerHTML = '';
+      if (items.length === 0) {
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      items.forEach(h => {
+        const card = document.createElement('div');
+        card.className = `rounded-3xl bg-slate-900/95 border-2 ${h.tier.cardClass} p-4 flex flex-col items-center text-center transition-transform hover:-translate-y-1 cursor-pointer`;
+        const canvasId = `album-cv-${h.comboId.replace(/[^a-zA-Z0-9]/g, '_')}`;
+
+        card.innerHTML = `
+          <div class="w-full flex items-center justify-between mb-1">
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-black ${h.tier.badgeClass}">${h.tier.label}</span>
+            <span class="text-xs">${'⭐'.repeat(Math.min(5, h.totalStars))}${h.totalStars > 5 ? `+${h.totalStars - 5}` : ''}</span>
+          </div>
+          <canvas id="${canvasId}" width="130" height="130" class="my-1"></canvas>
+          <h3 class="font-black text-base text-white leading-snug">${h.name}</h3>
+          <p class="text-[11px] text-slate-400 mb-2">${h.ingA.emoji} + ${h.ingB.emoji}</p>
+          <div class="w-full grid grid-cols-3 gap-1 text-[11px] bg-slate-950/80 rounded-xl p-2 border border-slate-800 mb-3">
+            <div><span class="text-rose-400 font-bold">⚔️ ${h.atk}</span></div>
+            <div><span class="text-cyan-400 font-bold">🛡️ ${h.def}</span></div>
+            <div><span class="text-amber-400 font-bold">⚡ ${h.spd}</span></div>
+          </div>
+          <div class="w-full grid grid-cols-2 gap-2 mt-auto">
+            <button class="inspect-btn py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-600">פרטים 📖</button>
+            <button class="fight-btn py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white">הילחם ⚔️</button>
+          </div>
+        `;
+
+        card.querySelector('.inspect-btn').onclick = (e) => {
+          e.stopPropagation();
+          openHybridModal(h, false);
+        };
+        card.querySelector('.fight-btn').onclick = (e) => {
+          e.stopPropagation();
+          switchTab('arena');
+          startBattleWith(h);
+        };
+        card.onclick = () => openHybridModal(h, false);
+
+        grid.appendChild(card);
+        requestAnimationFrame(() => {
+          drawHybridOnCanvas(document.getElementById(canvasId), h);
+        });
+      });
+    }
+
+    /* =========================================================================
+       8. MINI BATTLE ARENA MODE
+       ========================================================================= */
+    let battleState = null;
+
+    function renderArenaPicker() {
+      const picker = document.getElementById('arena-fighter-picker');
+      const items = Object.values(gameState.discovered);
+
+      if (items.length === 0) {
+        picker.innerHTML = `
+          <div class="col-span-full py-8 text-center">
+            <p class="text-slate-400 text-sm mb-3">אין לך עדיין יצורים ממוזגים להילחם איתם!</p>
+            <button onclick="switchTab('lab')" class="btn-3d px-5 py-2.5 rounded-xl bg-fuchsia-600 text-white font-bold text-sm">צור יצור במעבדה 🧬</button>
+          </div>
+        `;
+        return;
+      }
+
+      picker.innerHTML = '';
+      items.forEach(h => {
+        const btn = document.createElement('button');
+        const cid = `pick-cv-${h.comboId.replace(/[^a-zA-Z0-9]/g, '_')}`;
+        btn.className = `rounded-2xl bg-slate-800/90 hover:bg-slate-700 border-2 ${h.tier.cardClass} p-3 flex flex-col items-center text-center transition-all`;
+        btn.innerHTML = `
+          <canvas id="${cid}" width="96" height="96"></canvas>
+          <span class="font-black text-xs text-white mt-1 line-clamp-1">${h.name}</span>
+          <span class="text-[10px] text-amber-300 mt-0.5">⚔️ ${h.atk} | 🛡️ ${h.def}</span>
+        `;
+        btn.onclick = () => startBattleWith(h);
+        picker.appendChild(btn);
+        requestAnimationFrame(() => drawHybridOnCanvas(document.getElementById(cid), h));
+      });
+    }
+
+    function startBattleWith(playerHybrid) {
+      // Generate a wild AI opponent hybrid
+      const rA = INGREDIENTS[Math.floor(Math.random() * INGREDIENTS.length)];
+      const rB = INGREDIENTS[Math.floor(Math.random() * INGREDIENTS.length)];
+      const enemyHybrid = generateHybrid(rA, rB);
+
+      const playerMaxHp = 110 + playerHybrid.def;
+      const enemyMaxHp = 105 + enemyHybrid.def;
+
+      battleState = {
+        player: playerHybrid,
+        enemy: enemyHybrid,
+        playerHp: playerMaxHp,
+        playerMaxHp,
+        enemyHp: enemyMaxHp,
+        enemyMaxHp,
+        busy: false
+      };
+
+      document.getElementById('arena-setup').classList.add('hidden');
+      document.getElementById('arena-stage').classList.remove('hidden');
+
+      document.getElementById('player-battle-name').textContent = playerHybrid.name;
+      document.getElementById('player-battle-rarity').textContent = `${playerHybrid.tier.label} ${'⭐'.repeat(Math.min(5, playerHybrid.totalStars))}`;
+
+      document.getElementById('enemy-battle-name').textContent = enemyHybrid.name;
+      document.getElementById('enemy-battle-rarity').textContent = `${enemyHybrid.tier.label} ${'⭐'.repeat(Math.min(5, enemyHybrid.totalStars))}`;
+
+      drawHybridOnCanvas(document.getElementById('battle-player-canvas'), playerHybrid);
+      drawHybridOnCanvas(document.getElementById('battle-enemy-canvas'), enemyHybrid);
+
+      const logBox = document.getElementById('battle-log');
+      logBox.innerHTML = `<div class="text-amber-300 font-bold">⚔️ הקרב התחיל! ${playerHybrid.name} מתמודד מול ${enemyHybrid.name} הפראי!</div>`;
+
+      updateBattleBars();
+      renderBattleMoves();
+    }
+
+    function updateBattleBars() {
+      if (!battleState) return;
+      const pPct = Math.max(0, (battleState.playerHp / battleState.playerMaxHp) * 100);
+      const ePct = Math.max(0, (battleState.enemyHp / battleState.enemyMaxHp) * 100);
+
+      document.getElementById('player-hp-bar').style.width = `${pPct}%`;
+      document.getElementById('player-hp-text').textContent = `${Math.max(0, Math.round(battleState.playerHp))} / ${battleState.playerMaxHp} HP`;
+
+      document.getElementById('enemy-hp-bar').style.width = `${ePct}%`;
+      document.getElementById('enemy-hp-text').textContent = `${Math.max(0, Math.round(battleState.enemyHp))} / ${battleState.enemyMaxHp} HP`;
+    }
+
+    function appendBattleLog(html) {
+      const box = document.getElementById('battle-log');
+      const div = document.createElement('div');
+      div.innerHTML = html;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function renderBattleMoves() {
+      const container = document.getElementById('battle-moves');
+      container.innerHTML = '';
+
+      battleState.player.abilities.forEach((ab, idx) => {
+        const btn = document.createElement('button');
+        btn.disabled = battleState.busy;
+        btn.className = `btn-3d p-3 rounded-2xl text-right border transition-all ${
+          idx === 0
+            ? 'bg-gradient-to-r from-rose-600 to-red-600 border-rose-400 text-white'
+            : idx === 1
+            ? 'bg-gradient-to-r from-purple-600 to-fuchsia-600 border-fuchsia-400 text-white'
+            : 'bg-gradient-to-r from-emerald-600 to-teal-600 border-emerald-400 text-white'
+        } disabled:opacity-50`;
+
+        btn.innerHTML = `
+          <div class="font-black text-xs sm:text-sm">${ab.name}</div>
+          <div class="text-[11px] opacity-90 mt-0.5">${ab.type === 'heal_buff' ? `ריפוי +${ab.power} HP` : `נזק משוער: ~${ab.power}`}</div>
+        `;
+        btn.onclick = () => executePlayerMove(ab);
+        container.appendChild(btn);
+      });
+    }
+
+    function executePlayerMove(ability) {
+      if (!battleState || battleState.busy) return;
+      battleState.busy = true;
+      renderBattleMoves();
+
+      if (ability.type === 'heal_buff') {
+        SoundFX.heal();
+        const healAmt = ability.power + Math.floor(Math.random() * 8);
+        battleState.playerHp = Math.min(battleState.playerMaxHp, battleState.playerHp + healAmt);
+        appendBattleLog(`<span class="text-emerald-400 font-bold">💚 ${battleState.player.name} הפעיל ${ability.name} וריפא ${healAmt} נקודות חיים!</span>`);
+      } else {
+        const crit = Math.random() < 0.25;
+        const dmg = Math.round((ability.power + Math.random() * 10) * (crit ? 1.45 : 1));
+        battleState.enemyHp -= dmg;
+        SoundFX.hit(crit);
+        const enemyBox = document.getElementById('enemy-battle-box');
+        enemyBox.classList.add('shake-screen');
+        setTimeout(() => enemyBox.classList.remove('shake-screen'), 400);
+
+        appendBattleLog(`<span class="text-cyan-300 font-bold">💥 ${battleState.player.name} תקף עם ${ability.name} וגרם ל-${dmg} נזק! ${crit ? '🔥 פגיעה קריטית!' : ''}</span>`);
+      }
+
+      updateBattleBars();
+
+      if (battleState.enemyHp <= 0) {
+        setTimeout(() => finishBattle(true), 550);
+        return;
+      }
+
+      // Enemy Turn
+      setTimeout(() => {
+        if (!battleState) return;
+        const eAb = battleState.enemy.abilities[Math.floor(Math.random() * 2)];
+        const eDmg = Math.max(8, Math.round((eAb.power * 0.85) + Math.random() * 8 - (battleState.player.def * 0.08)));
+        battleState.playerHp -= eDmg;
+        SoundFX.hit(false);
+
+        const pBox = document.getElementById('player-battle-box');
+        pBox.classList.add('shake-screen');
+        setTimeout(() => pBox.classList.remove('shake-screen'), 400);
+
+        appendBattleLog(`<span class="text-rose-300">👾 ${battleState.enemy.name} השתמש ב-${eAb.name} והוריד לך ${eDmg} HP!</span>`);
+        updateBattleBars();
+
+        if (battleState.playerHp <= 0) {
+          setTimeout(() => finishBattle(false), 550);
+        } else {
+          battleState.busy = false;
+          renderBattleMoves();
+        }
+      }, 750);
+    }
+
+    function finishBattle(won) {
+      if (!battleState) return;
+      if (won) {
+        SoundFX.reveal(6);
+        const prize = 45 + battleState.enemy.totalStars * 5;
+        gameState.coins += prize;
+        saveGame();
+        appendBattleLog(`<div class="text-amber-300 font-black text-sm mt-1">🏆 ניצחון אדיר! זכית ב-${prize} מטבעות!</div>`);
+        showToast(`ניצחת בזירה! +${prize} 🪙`);
+      } else {
+        SoundFX.clear();
+        appendBattleLog(`<div class="text-slate-400 font-bold text-sm mt-1">💀 הובסת הפעם... נסה למזג יצור חזק יותר!</div>`);
+      }
+
+      const movesContainer = document.getElementById('battle-moves');
+      movesContainer.innerHTML = `
+        <button onclick="startBattleWith(battleState.player)" class="col-span-full sm:col-span-2 btn-3d py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-black text-sm">
+          🔄 קרב נוסף עם אותו לוחם!
+        </button>
+        <button onclick="exitBattle()" class="col-span-full sm:col-span-1 btn-3d py-3 rounded-2xl bg-slate-700 text-white font-bold text-sm">
+          החלף לוחם 🧬
+        </button>
+      `;
+    }
+
+    function exitBattle() {
+      battleState = null;
+      document.getElementById('arena-stage').classList.add('hidden');
+      document.getElementById('arena-setup').classList.remove('hidden');
+      renderArenaPicker();
+    }
+
+    /* =========================================================================
+       9. TAB NAVIGATION & INITIALIZATION
+       ========================================================================= */
+    function switchTab(tab) {
+      ['lab', 'album', 'arena'].forEach(t => {
+        const view = document.getElementById(`view-${t}`);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tab) {
+          view.classList.remove('hidden');
+          btn.className = 'tab-btn py-2 px-3 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white shadow-md shadow-purple-600/30 border border-white/20';
+        } else {
+          view.classList.add('hidden');
+          btn.className = 'tab-btn py-2 px-3 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 bg-slate-800/80 text-slate-300 hover:bg-slate-700 border border-slate-700';
+        }
+      });
+
+      if (tab === 'album') renderAlbum();
+      if (tab === 'arena' && !battleState) renderArenaPicker();
+    }
+
+    function toggleMute() {
+      const m = SoundFX.toggleMute();
+      document.getElementById('mute-btn').textContent = m ? '🔇' : '🔊';
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadSave();
+      updateHeaderStats();
+      renderIngredients();
+      updateSlotsUI();
+    });
+  </script>
+</body>
+</html>

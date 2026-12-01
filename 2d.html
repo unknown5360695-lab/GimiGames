@@ -1,0 +1,1634 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>שאיבת היקום: כדור-על 2D</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: 'Rubik', sans-serif;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #0f172a;
+            touch-action: none;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 2px solid rgba(255, 255, 255, 0.16);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+        }
+        .btn-arcade {
+            transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease;
+        }
+        .btn-arcade:active {
+            transform: scale(0.92);
+        }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 15px rgba(250, 204, 21, 0.6); }
+            50% { box-shadow: 0 0 30px rgba(244, 63, 94, 0.95); }
+        }
+        .fever-active {
+            animation: pulseGlow 0.5s infinite;
+        }
+        /* Custom scrollbar for shop */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.25); border-radius: 10px; }
+    </style>
+</head>
+<body class="text-white">
+
+    <!-- Main Game Canvas -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Top HUD -->
+    <div id="hud" class="fixed top-0 left-0 right-0 p-2 sm:p-4 pointer-events-none flex flex-col gap-2 z-10 hidden">
+        <div class="flex items-center justify-between gap-2 max-w-6xl mx-auto w-full">
+            <!-- Size & Tier Pill -->
+            <div class="glass-panel rounded-2xl px-3 py-1.5 sm:px-4 sm:py-2 flex items-center gap-2 sm:gap-3 pointer-events-auto">
+                <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-pink-500 to-purple-600 flex items-center justify-center text-xl sm:text-2xl shadow-inner">
+                    🪐
+                </div>
+                <div>
+                    <div class="text-[11px] sm:text-xs text-slate-300 font-semibold">גודל הכדור</div>
+                    <div class="text-base sm:text-xl font-black text-amber-300 leading-none" id="hudSize">1.0 מ'</div>
+                    <div class="text-[10px] sm:text-xs text-pink-300 font-bold mt-0.5" id="hudTier">רמה 1: פארק השכונה</div>
+                </div>
+            </div>
+
+            <!-- Score & Combo -->
+            <div class="glass-panel rounded-2xl px-3 py-1.5 sm:px-5 sm:py-2 flex flex-col items-center">
+                <div class="flex items-center gap-2">
+                    <span class="text-lg sm:text-2xl font-black tracking-wide text-white" id="hudScore">0</span>
+                    <span id="hudCombo" class="px-2 py-0.5 rounded-full text-xs sm:text-sm font-black bg-gradient-to-r from-amber-400 to-rose-500 text-slate-950 scale-0 transition-transform duration-150">x1</span>
+                </div>
+                <!-- Fever Bar -->
+                <div class="w-28 sm:w-44 h-2.5 bg-slate-800 rounded-full overflow-hidden mt-1 border border-white/15 relative">
+                    <div id="feverFill" class="h-full w-0 bg-gradient-to-r from-pink-500 via-amber-400 to-cyan-400 transition-all duration-100"></div>
+                </div>
+                <div id="feverLabel" class="text-[10px] font-bold text-amber-200 mt-0.5">מד טירוף FEVER</div>
+            </div>
+
+            <!-- Coins, Shop & Mute -->
+            <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+                <div class="glass-panel rounded-2xl px-3 py-1.5 sm:px-4 sm:py-2 flex items-center gap-1.5">
+                    <span class="text-lg sm:text-xl">🪙</span>
+                    <span id="hudCoins" class="font-black text-sm sm:text-lg text-yellow-300">0</span>
+                </div>
+                <button id="btnShop" class="btn-arcade glass-panel hover:bg-white/15 rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 flex items-center gap-1.5 font-extrabold text-xs sm:text-sm text-emerald-300 border-emerald-400/40 cursor-pointer">
+                    <span class="text-base sm:text-lg">🛒</span>
+                    <span class="hidden sm:inline">חנות</span>
+                </button>
+                <button id="btnMute" class="btn-arcade glass-panel hover:bg-white/15 rounded-2xl p-2 sm:p-2.5 text-base sm:text-lg cursor-pointer" title="השתק/הפעל סאונד">
+                    🔊
+                </button>
+            </div>
+        </div>
+
+        <!-- Next Evolution Progress Bar -->
+        <div class="max-w-md mx-auto w-full px-2">
+            <div class="glass-panel rounded-full px-3 py-1 flex items-center gap-2 text-[11px] sm:text-xs">
+                <span class="font-bold text-cyan-300 whitespace-nowrap" id="nextGoalText">היעד הבא: רכבים ועצים (3.5 מ')</span>
+                <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
+                    <div id="tierProgressFill" class="h-full w-0 bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-150"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Active Abilities Bar -->
+    <div id="abilityBar" class="fixed bottom-3 left-0 right-0 px-3 pointer-events-none flex justify-center z-10 hidden">
+        <div class="flex items-center gap-2.5 sm:gap-4 pointer-events-auto">
+            <!-- Ability 1: Dash -->
+            <button id="btnDash" class="btn-arcade glass-panel relative overflow-hidden rounded-2xl px-3.5 py-2.5 sm:px-5 sm:py-3 flex flex-col items-center min-w-[82px] sm:min-w-[100px] border-pink-400/50 cursor-pointer">
+                <div id="cdDash" class="absolute inset-0 bg-slate-950/75 origin-bottom scale-y-0 pointer-events-none"></div>
+                <span class="text-xl sm:text-2xl relative z-10">⚡</span>
+                <span class="text-xs sm:text-sm font-extrabold text-pink-200 relative z-10">דאש שאיבה</span>
+                <span class="text-[10px] text-slate-400 relative z-10 hidden sm:inline">[Space / קליק]</span>
+            </button>
+
+            <!-- Ability 2: Kirby Vortex -->
+            <button id="btnVortex" class="btn-arcade glass-panel relative overflow-hidden rounded-2xl px-3.5 py-2.5 sm:px-5 sm:py-3 flex flex-col items-center min-w-[82px] sm:min-w-[100px] border-cyan-400/50 cursor-pointer">
+                <div id="cdVortex" class="absolute inset-0 bg-slate-950/75 origin-bottom scale-y-0 pointer-events-none"></div>
+                <span class="text-xl sm:text-2xl relative z-10">🌪️</span>
+                <span class="text-xs sm:text-sm font-extrabold text-cyan-200 relative z-10">מערבולת קירבי</span>
+                <span class="text-[10px] text-slate-400 relative z-10 hidden sm:inline">[Q]</span>
+            </button>
+
+            <!-- Ability 3: Supernova -->
+            <button id="btnNova" class="btn-arcade glass-panel relative overflow-hidden rounded-2xl px-3.5 py-2.5 sm:px-5 sm:py-3 flex flex-col items-center min-w-[82px] sm:min-w-[100px] border-amber-400/50 cursor-pointer">
+                <div id="cdNova" class="absolute inset-0 bg-slate-950/75 origin-bottom scale-y-0 pointer-events-none"></div>
+                <span class="text-xl sm:text-2xl relative z-10">💥</span>
+                <span class="text-xs sm:text-sm font-extrabold text-amber-200 relative z-10">פיצוץ זהב</span>
+                <span class="text-[10px] text-slate-400 relative z-10 hidden sm:inline">[E]</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Start Screen Overlay -->
+    <div id="startScreen" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 z-30">
+        <div class="glass-panel rounded-3xl max-w-lg w-full p-6 sm:p-8 text-center border-2 border-pink-500/40 relative overflow-hidden">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-pink-500/20 border border-pink-400/40 text-pink-200 text-xs font-bold mb-3">
+                ✨ Katamari + Hole.io + Kirby ✨
+            </div>
+            <h1 class="text-3xl sm:text-5xl font-black bg-gradient-to-r from-pink-400 via-amber-300 to-cyan-400 bg-clip-text text-transparent mb-2">
+                שאיבת היקום 2D
+            </h1>
+            <p class="text-slate-300 text-sm sm:text-base mb-6 leading-relaxed">
+                תתחיל ככדור-על חמוד בפארק, תבלע דונאטס, ברווזי גומי ואנשי לגו מתרוצצים — ותגדל עד שתשאב מכוניות, גורדי שחקים, ירחים ואת <span class="text-amber-300 font-bold">כוכב שבתאי</span>!
+            </p>
+
+            <div class="grid grid-cols-3 gap-2 text-xs mb-6">
+                <div class="bg-white/5 rounded-2xl p-2.5 border border-white/10">
+                    <div class="text-xl mb-1">🖱️ / ⌨️</div>
+                    <div class="font-bold text-white">תנועה חלקה</div>
+                    <div class="text-slate-400 text-[11px]">עכבר, מגע או חצים</div>
+                </div>
+                <div class="bg-white/5 rounded-2xl p-2.5 border border-white/10">
+                    <div class="text-xl mb-1">🧨</div>
+                    <div class="font-bold text-rose-300">חביות TNT</div>
+                    <div class="text-slate-400 text-[11px]">פיצוץ שרשרת למטבעות</div>
+                </div>
+                <div class="bg-white/5 rounded-2xl p-2.5 border border-white/10">
+                    <div class="text-xl mb-1">🌈</div>
+                    <div class="font-bold text-amber-300">מצב FEVER</div>
+                    <div class="text-slate-400 text-[11px]">קומבו x15 ושאיבת-על</div>
+                </div>
+            </div>
+
+            <button id="btnStart" class="btn-arcade w-full py-4 rounded-2xl font-black text-xl sm:text-2xl text-slate-950 bg-gradient-to-r from-pink-400 via-amber-300 to-emerald-400 shadow-lg shadow-pink-500/30 cursor-pointer">
+                🚀 התחל לשאוב את העולם!
+            </button>
+        </div>
+    </div>
+
+    <!-- Upgrade & Skins Shop Modal -->
+    <div id="shopModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 z-40 hidden">
+        <div class="glass-panel rounded-3xl max-w-2xl w-full max-h-[88vh] flex flex-col border-2 border-emerald-400/40 overflow-hidden">
+            <!-- Header -->
+            <div class="p-4 sm:p-5 border-b border-white/10 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-2xl sm:text-3xl">🛒</span>
+                    <div>
+                        <h2 class="text-xl sm:text-2xl font-black text-white">חנות השדרוגים והסקינים</h2>
+                        <p class="text-xs text-slate-300">השדרוגים נשמרים מיידית בלי לאבד את הגודל שלך!</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="bg-slate-900/90 px-3 py-1.5 rounded-xl border border-yellow-400/30 flex items-center gap-1.5">
+                        <span>🪙</span>
+                        <span id="shopCoins" class="font-black text-yellow-300">0</span>
+                    </div>
+                    <button id="btnCloseShop" class="btn-arcade w-9 h-9 rounded-xl bg-rose-500/20 hover:bg-rose-500/40 border border-rose-400/40 text-rose-200 font-black cursor-pointer">
+                        ✕
+                    </button>
+                </div>
+            </div>
+
+            <!-- Content -->
+            <div class="p-4 sm:p-5 overflow-y-auto space-y-6">
+                <!-- Power Upgrades -->
+                <div>
+                    <h3 class="text-sm font-extrabold text-cyan-300 uppercase tracking-wider mb-3">⚡ שדרוגי כוח</h3>
+                    <div id="upgradesGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+                </div>
+
+                <!-- Skins -->
+                <div>
+                    <h3 class="text-sm font-extrabold text-pink-300 uppercase tracking-wider mb-3">🎨 סקינים לכדור-העל</h3>
+                    <div id="skinsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Banner -->
+    <div id="toastBanner" class="fixed top-24 left-1/2 -translate-x-1/2 pointer-events-none z-20 transition-all duration-300 opacity-0 -translate-y-3">
+        <div id="toastText" class="px-5 py-2 rounded-full font-black text-sm sm:text-lg bg-gradient-to-r from-amber-400 via-pink-500 to-purple-600 text-white shadow-xl border border-white/30 whitespace-nowrap">
+            עליית רמה!
+        </div>
+    </div>
+
+<script>
+/**
+ * ============================================================================
+ * COSMIC GULP: SUPER BALL 2D (שאיבת היקום: כדור-על 2D)
+ * Single-file procedural HTML5 Canvas game with Web Audio API sound & music.
+ * ============================================================================
+ */
+
+// --- 1. PROCEDURAL SOUND & MUSIC ENGINE (Web Audio API) ---
+class SoundEngine {
+    constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.musicTimer = null;
+        this.step = 0;
+        this.lastNoteTime = 0;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+        this.startMusic();
+    }
+
+    toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+    }
+
+    getSafeTime() {
+        if (!this.ctx) return 0;
+        const now = this.ctx.currentTime;
+        if (now <= this.lastNoteTime) {
+            this.lastNoteTime += 0.015;
+        } else {
+            this.lastNoteTime = now;
+        }
+        return this.lastNoteTime;
+    }
+
+    playEat(combo = 1, isBig = false) {
+        if (this.muted || !this.ctx) return;
+        const t = this.getSafeTime();
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        // Musical pentatonic pitch scale rising with combo
+        const scale = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00, 1046.50];
+        const baseFreq = scale[Math.min(scale.length - 1, (combo - 1) % scale.length)] * (isBig ? 0.75 : 1.1);
+
+        osc.type = isBig ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(baseFreq, t);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.65, t + 0.11);
+
+        gain.gain.setValueAtTime(0.18, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.14);
+    }
+
+    playExplosion() {
+        if (this.muted || !this.ctx) return;
+        const t = this.getSafeTime();
+        // Low boom
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(140, t);
+        osc.frequency.exponentialRampToValueAtTime(28, t + 0.42);
+        gain.gain.setValueAtTime(0.3, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.46);
+    }
+
+    playAbility(type) {
+        if (this.muted || !this.ctx) return;
+        const t = this.getSafeTime();
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        if (type === 'dash') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(220, t);
+            osc.frequency.exponentialRampToValueAtTime(760, t + 0.22);
+            gain.gain.setValueAtTime(0.22, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+        } else if (type === 'vortex') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(520, t);
+            osc.frequency.linearRampToValueAtTime(190, t + 0.35);
+            gain.gain.setValueAtTime(0.22, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+        } else {
+            // Supernova / Fever
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(330, t);
+            osc.frequency.exponentialRampToValueAtTime(990, t + 0.35);
+            gain.gain.setValueAtTime(0.16, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+        }
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.4);
+    }
+
+    playCoin() {
+        if (this.muted || !this.ctx) return;
+        const t = this.getSafeTime();
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(987.77, t); // B5
+        osc.frequency.setValueAtTime(1318.51, t + 0.05); // E6
+        gain.gain.setValueAtTime(0.12, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.17);
+    }
+
+    startMusic() {
+        if (this.musicTimer) return;
+        const bassLine = [110, 110, 130.81, 146.83, 164.81, 146.83, 130.81, 98];
+        const leadLine = [440, 0, 523.25, 587.33, 659.25, 523.25, 493.88, 392];
+        this.musicTimer = setInterval(() => {
+            if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+            const t = this.ctx.currentTime;
+            const idx = this.step % bassLine.length;
+
+            // Upbeat synth bass
+            const bassOsc = this.ctx.createOscillator();
+            const bassGain = this.ctx.createGain();
+            bassOsc.type = 'triangle';
+            bassOsc.frequency.setValueAtTime(bassLine[idx], t);
+            bassGain.gain.setValueAtTime(0.06, t);
+            bassGain.gain.exponentialRampToValueAtTime(0.001, t + 0.19);
+            bassOsc.connect(bassGain);
+            bassGain.connect(this.ctx.destination);
+            bassOsc.start(t);
+            bassOsc.stop(t + 0.2);
+
+            // Melodic arpeggio
+            if (leadLine[idx] > 0 && (this.step % 2 === 0 || gameState.feverTimer > 0)) {
+                const leadOsc = this.ctx.createOscillator();
+                const leadGain = this.ctx.createGain();
+                leadOsc.type = 'sine';
+                leadOsc.frequency.setValueAtTime(leadLine[idx] * (gameState.feverTimer > 0 ? 1.25 : 1), t);
+                leadGain.gain.setValueAtTime(0.04, t);
+                leadGain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+                leadOsc.connect(leadGain);
+                leadGain.connect(this.ctx.destination);
+                leadOsc.start(t);
+                leadOsc.stop(t + 0.17);
+            }
+            this.step++;
+        }, 210);
+    }
+}
+
+const sound = new SoundEngine();
+
+// --- 2. GAME CONFIGURATION & DATA ---
+const TIERS = [
+    { level: 1, name: "רמה 1: פארק השכונה", minR: 22, nextLabel: "אנשי לגו וחתולים (1.8 מ')", nextR: 38 },
+    { level: 2, name: "רמה 2: רחובות העיר", minR: 38, nextLabel: "מכוניות ומשטרות (3.5 מ')", nextR: 68 },
+    { level: 3, name: "רמה 3: שדרת המגדלים", minR: 68, nextLabel: "טנקים וגורדי שחקים (7.5 מ')", nextR: 130 },
+    { level: 4, name: "רמה 4: אימת הענקים", minR: 130, nextLabel: "ירחים וכוכבי לכת (16.0 מ')", nextR: 250 },
+    { level: 5, name: "רמה 5: בולע הגלקסיות!", minR: 250, nextLabel: "שליט היקום האינסופי ∞", nextR: 1200 }
+];
+
+const OBJECT_TYPES = [
+    // Tier 1: Tiny (radius 10 - 16)
+    { id: 'donut', tier: 1, r: 12, value: 10, coins: 1, label: 'דונאט', behavior: 'idle' },
+    { id: 'duck', tier: 1, r: 13, value: 12, coins: 2, label: 'ברווז גומי', behavior: 'bounce' },
+    { id: 'pizza', tier: 1, r: 13, value: 12, coins: 1, label: 'פיצה', behavior: 'idle' },
+    { id: 'apple', tier: 1, r: 11, value: 8, coins: 1, label: 'תפוח', behavior: 'idle' },
+    { id: 'coin', tier: 1, r: 11, value: 15, coins: 5, label: 'מטבע זהב', behavior: 'spin' },
+
+    // Tier 2: Small (radius 20 - 28)
+    { id: 'lego', tier: 2, r: 21, value: 30, coins: 3, label: 'איש לגו', behavior: 'flee' },
+    { id: 'cat', tier: 2, r: 20, value: 28, coins: 3, label: 'חתול', behavior: 'wander' },
+    { id: 'cone', tier: 2, r: 19, value: 22, coins: 2, label: 'קונוס', behavior: 'idle' },
+    { id: 'bike', tier: 2, r: 24, value: 35, coins: 4, label: 'אופניים', behavior: 'wander' },
+
+    // Tier 3: Medium (radius 36 - 52)
+    { id: 'car', tier: 3, r: 40, value: 80, coins: 8, label: 'מכונית', behavior: 'drive' },
+    { id: 'police', tier: 3, r: 42, value: 95, coins: 10, label: 'ניידת משטרה', behavior: 'drive' },
+    { id: 'tree', tier: 3, r: 38, value: 70, coins: 6, label: 'עץ אלון', behavior: 'idle' },
+    { id: 'hotdog', tier: 3, r: 44, value: 100, coins: 12, label: 'דוכן נקניקיות', behavior: 'idle' },
+
+    // Tier 4: Large (radius 72 - 115)
+    { id: 'tank', tier: 4, r: 76, value: 240, coins: 22, label: 'טנק קרב', behavior: 'drive' },
+    { id: 'house', tier: 4, r: 88, value: 300, coins: 28, label: 'בית פרטי', behavior: 'idle' },
+    { id: 'skyscraper', tier: 4, r: 108, value: 450, coins: 40, label: 'גורד שחקים', behavior: 'idle' },
+    { id: 'ufo', tier: 4, r: 82, value: 340, coins: 35, label: 'צלחת מעופפת', behavior: 'wander' },
+
+    // Tier 5: Cosmic (radius 155 - 240)
+    { id: 'moon', tier: 5, r: 160, value: 900, coins: 80, label: 'ירח', behavior: 'orbit' },
+    { id: 'saturn', tier: 5, r: 195, value: 1400, coins: 120, label: 'שבתאי', behavior: 'orbit' },
+    { id: 'sun', tier: 5, r: 225, value: 2000, coins: 180, label: 'שמש לוהטת', behavior: 'orbit' },
+    { id: 'blackhole', tier: 5, r: 210, value: 2500, coins: 220, label: 'חור שחור', behavior: 'orbit' },
+
+    // Special Explosive TNT Barrel (scales dynamically to player tier!)
+    { id: 'tnt', tier: 0, r: 24, value: 150, coins: 15, label: 'חבית TNT!', behavior: 'pulse' }
+];
+
+const UPGRADES_DEF = [
+    { id: 'magnet', name: 'רדיוס מגנט קוסמי', icon: '🧲', desc: 'מושך חפצים ומטבעות מרחוק יותר', baseCost: 40, mult: 1.55, maxLvl: 8 },
+    { id: 'speed', name: 'מנוע סילון-על', icon: '🚀', desc: 'מגביר את מהירות התנועה בעולם', baseCost: 35, mult: 1.5, maxLvl: 8 },
+    { id: 'dash', name: 'עוצמת דאש שאיבה', icon: '⚡', desc: 'דאש רחוק יותר עם טעינה מהירה', baseCost: 50, mult: 1.6, maxLvl: 6 },
+    { id: 'fever', name: 'משך טירוף FEVER', icon: '🌈', desc: 'מאריך את מצב הקשת הבלתי-עציר', baseCost: 60, mult: 1.65, maxLvl: 6 }
+];
+
+const SKINS_DEF = [
+    { id: 'kirby', name: 'ורוד קירבי', icon: '🩷', color1: '#ff7eb9', color2: '#ff2a85', cost: 0 },
+    { id: 'saturn', name: 'שבתאי הקוסמי', icon: '🪐', color1: '#fbbf24', color2: '#d97706', cost: 120 },
+    { id: 'cat', name: 'חתול לייזר', icon: '🐱', color1: '#a855f7', color2: '#6b21a8', cost: 250 },
+    { id: 'disco', name: 'כדור דיסקו', icon: '🪩', color1: '#38bdf8', color2: '#ec4899', cost: 450 },
+    { id: 'blackhole', name: 'חור שחור', icon: '🕳️', color1: '#1e1b4b', color2: '#000000', cost: 800 }
+];
+
+// --- 3. GAME STATE ---
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let width = window.innerWidth;
+let height = window.innerHeight;
+
+const gameState = {
+    started: false,
+    paused: false,
+    score: 0,
+    coins: 50, // Starting bonus coins so player can try shop quickly!
+    combo: 0,
+    comboTimer: 0,
+    fever: 0, // 0 to 100
+    feverTimer: 0,
+    currentTier: 1,
+    camera: { x: 0, y: 0, zoom: 1.15, shake: 0 },
+    pointer: { active: false, screenX: 0, screenY: 0 },
+    keys: {},
+    upgrades: { magnet: 1, speed: 1, dash: 1, fever: 1 },
+    unlockedSkins: ['kirby'],
+    activeSkin: 'kirby',
+    cooldowns: { dash: 0, vortex: 0, nova: 0 },
+    activeEffects: { vortex: 0 }
+};
+
+const player = {
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    radius: 22, // Visual & collision radius in world units
+    targetRadius: 22,
+    squashX: 1,
+    squashY: 1,
+    lookAngle: 0,
+    mouthOpen: 0,
+    dashTimer: 0
+};
+
+let worldItems = [];
+let particles = [];
+let floatingTexts = [];
+let shockwaves = [];
+let bgStars = [];
+
+// --- 4. RESIZE & INITIALIZATION ---
+function resize() {
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = width;
+    canvas.height = height;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// Generate background decorative stars/tiles
+for (let i = 0; i < 140; i++) {
+    bgStars.push({
+        x: (Math.random() - 0.5) * 16000,
+        y: (Math.random() - 0.5) * 16000,
+        size: 1.5 + Math.random() * 3.5,
+        hue: Math.floor(Math.random() * 360)
+    });
+}
+
+// --- 5. SPAWNING SYSTEM ---
+function spawnItem(nearPlayer = false, forceTier = null) {
+    // Choose appropriate tier based on player's current size so there is always food + bigger goals
+    const pTier = getPlayerTierObj().level;
+    let chosenTier = forceTier;
+
+    if (!chosenTier) {
+        const roll = Math.random();
+        if (roll < 0.06) {
+            chosenTier = 0; // Explosive TNT Barrel!
+        } else if (roll < 0.58) {
+            chosenTier = pTier; // Ideal edible tier
+        } else if (roll < 0.82) {
+            chosenTier = Math.max(1, pTier - 1); // Smaller snacks
+        } else {
+            chosenTier = Math.min(5, pTier + 1); // Next tier challenge
+        }
+    }
+
+    const candidates = OBJECT_TYPES.filter(o => o.tier === chosenTier);
+    const template = candidates[Math.floor(Math.random() * candidates.length)];
+
+    // Spawn within dynamic camera ring around player
+    const viewSpan = Math.max(width, height) / gameState.camera.zoom;
+    const minDist = nearPlayer ? player.radius * 2.5 : viewSpan * 0.55;
+    const maxDist = viewSpan * 1.45;
+    const angle = Math.random() * Math.PI * 2;
+    const dist = minDist + Math.random() * (maxDist - minDist);
+
+    const scaleFactor = template.id === 'tnt' ? Math.max(0.9, player.radius / 28) : 1;
+
+    worldItems.push({
+        ...template,
+        uid: Math.random(),
+        x: player.x + Math.cos(angle) * dist,
+        y: player.y + Math.sin(angle) * dist,
+        r: template.r * scaleFactor,
+        vx: 0,
+        vy: 0,
+        angle: Math.random() * Math.PI * 2,
+        phase: Math.random() * 10,
+        beingSucked: false
+    });
+}
+
+function populateInitialWorld() {
+    worldItems = [];
+    for (let i = 0; i < 160; i++) {
+        spawnItem(true, i < 90 ? 1 : (i < 135 ? 2 : 3));
+    }
+}
+
+// --- 6. HELPER FUNCTIONS ---
+function getPlayerTierObj() {
+    for (let i = TIERS.length - 1; i >= 0; i--) {
+        if (player.radius >= TIERS[i].minR) return TIERS[i];
+    }
+    return TIERS[0];
+}
+
+function formatSize(radius) {
+    const meters = radius / 22;
+    if (meters >= 1000) return (meters / 1000).toFixed(2) + " ק\"מ";
+    return meters.toFixed(1) + " מ'";
+}
+
+let toastTimeout = null;
+function showToast(msg) {
+    const banner = document.getElementById('toastBanner');
+    const text = document.getElementById('toastText');
+    text.textContent = msg;
+    banner.classList.remove('opacity-0', '-translate-y-3');
+    banner.classList.add('opacity-100', 'translate-y-0');
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => {
+        banner.classList.remove('opacity-100', 'translate-y-0');
+        banner.classList.add('opacity-0', '-translate-y-3');
+    }, 2200);
+}
+
+function addFloatingText(x, y, text, color = '#fde047', size = 18) {
+    floatingTexts.push({
+        x, y, text, color, size,
+        vy: -55 / gameState.camera.zoom,
+        life: 0.9,
+        maxLife: 0.9
+    });
+}
+
+function spawnParticles(x, y, color, count = 12, speedMult = 1) {
+    const scale = 1 / gameState.camera.zoom;
+    for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = (60 + Math.random() * 180) * speedMult * scale;
+        particles.push({
+            x, y,
+            vx: Math.cos(a) * spd,
+            vy: Math.sin(a) * spd,
+            r: (3 + Math.random() * 5) * scale,
+            color,
+            life: 0.45 + Math.random() * 0.35,
+            maxLife: 0.8
+        });
+    }
+}
+
+function triggerShockwave(x, y, maxRadius, color) {
+    shockwaves.push({
+        x, y,
+        r: player.radius * 0.6,
+        maxR: maxRadius,
+        color,
+        life: 0.45,
+        maxLife: 0.45
+    });
+}
+
+// --- 7. ABILITIES & EXPLOSIONS ---
+function activateDash() {
+    if (!gameState.started || gameState.paused || gameState.cooldowns.dash > 0) return;
+    const lvl = gameState.upgrades.dash;
+    gameState.cooldowns.dash = Math.max(0.8, 2.2 - lvl * 0.2);
+    player.dashTimer = 0.28 + lvl * 0.03;
+
+    const dashSpeed = (780 + lvl * 95) / Math.pow(gameState.camera.zoom, 0.75);
+    player.vx = Math.cos(player.lookAngle) * dashSpeed;
+    player.vy = Math.sin(player.lookAngle) * dashSpeed;
+    player.squashX = 1.45;
+    player.squashY = 0.65;
+
+    sound.playAbility('dash');
+    triggerShockwave(player.x, player.y, player.radius * 3.2, '#f472b6');
+    spawnParticles(player.x, player.y, '#f472b6', 16, 1.2);
+}
+
+function activateVortex() {
+    if (!gameState.started || gameState.paused || gameState.cooldowns.vortex > 0) return;
+    gameState.cooldowns.vortex = 5.5;
+    gameState.activeEffects.vortex = 2.6;
+    player.mouthOpen = 1;
+    sound.playAbility('vortex');
+    showToast("🌪️ מערבולת קירבי שואבת הכל!");
+}
+
+function activateSupernova() {
+    if (!gameState.started || gameState.paused || gameState.cooldowns.nova > 0) return;
+    gameState.cooldowns.nova = 7.5;
+    sound.playAbility('nova');
+    gameState.camera.shake = 18;
+
+    const blastR = player.radius * 6.5;
+    triggerShockwave(player.x, player.y, blastR, '#facc15');
+    spawnParticles(player.x, player.y, '#fde047', 35, 1.8);
+
+    let converted = 0;
+    for (let i = worldItems.length - 1; i >= 0; i--) {
+        const it = worldItems[i];
+        const dist = Math.hypot(it.x - player.x, it.y - player.y);
+        if (dist < blastR && it.r <= player.radius * 1.45) {
+            // Turn object into golden coins & pull straight in!
+            it.id = 'coin';
+            it.label = 'זהב סופרנובה';
+            it.coins += 6;
+            it.value += 45;
+            it.r = Math.min(it.r, player.radius * 0.55);
+            it.beingSucked = true;
+            converted++;
+        }
+    }
+    showToast(`💥 פיצוץ זהב! ${converted} חפצים הפכו למטבעות!`);
+}
+
+function detonateTNT(tntItem) {
+    sound.playExplosion();
+    gameState.camera.shake = 22;
+    const blastRadius = player.radius * 5.8;
+
+    triggerShockwave(tntItem.x, tntItem.y, blastRadius, '#ef4444');
+    spawnParticles(tntItem.x, tntItem.y, '#f97316', 32, 1.7);
+    spawnParticles(tntItem.x, tntItem.y, '#facc15', 20, 1.4);
+    addFloatingText(tntItem.x, tntItem.y, "💥 בום! פיצוץ שרשרת!", "#fca5a5", 22);
+
+    for (let i = worldItems.length - 1; i >= 0; i--) {
+        const other = worldItems[i];
+        if (other === tntItem) continue;
+        const d = Math.hypot(other.x - tntItem.x, other.y - tntItem.y);
+        if (d < blastRadius && other.r <= player.radius * 1.35) {
+            if (other.id === 'tnt') {
+                // Chain reaction!
+                other.r = 1;
+                other.beingSucked = true;
+            } else {
+                other.id = 'coin';
+                other.coins += 4;
+                other.beingSucked = true;
+            }
+        }
+    }
+}
+
+// --- 8. INPUT HANDLING (Mouse, Touch, Keyboard) ---
+window.addEventListener('keydown', (e) => {
+    gameState.keys[e.code] = true;
+    if (e.code === 'Space') {
+        e.preventDefault();
+        activateDash();
+    } else if (e.code === 'KeyQ') {
+        activateVortex();
+    } else if (e.code === 'KeyE') {
+        activateSupernova();
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    gameState.keys[e.code] = false;
+});
+
+canvas.addEventListener('pointerdown', (e) => {
+    if (!gameState.started || gameState.paused) return;
+    gameState.pointer.active = true;
+    gameState.pointer.screenX = e.clientX;
+    gameState.pointer.screenY = e.clientY;
+});
+
+canvas.addEventListener('pointermove', (e) => {
+    if (!gameState.started) return;
+    gameState.pointer.active = true;
+    gameState.pointer.screenX = e.clientX;
+    gameState.pointer.screenY = e.clientY;
+});
+
+canvas.addEventListener('pointerup', () => {
+    // Keep pointer follow active on desktop mouse, release on touch
+    if ('ontouchstart' in window) {
+        gameState.pointer.active = false;
+    }
+});
+
+// UI Button Bindings
+document.getElementById('btnStart').addEventListener('click', () => {
+    sound.init();
+    document.getElementById('startScreen').classList.add('hidden');
+    document.getElementById('hud').classList.remove('hidden');
+    document.getElementById('abilityBar').classList.remove('hidden');
+    gameState.started = true;
+    populateInitialWorld();
+    showToast("🌟 תתחיל לבלוע דונאטס וברווזים!");
+});
+
+document.getElementById('btnDash').addEventListener('click', activateDash);
+document.getElementById('btnVortex').addEventListener('click', activateVortex);
+document.getElementById('btnNova').addEventListener('click', activateSupernova);
+
+document.getElementById('btnMute').addEventListener('click', () => {
+    const muted = sound.toggleMute();
+    document.getElementById('btnMute').textContent = muted ? '🔇' : '🔊';
+});
+
+document.getElementById('btnShop').addEventListener('click', openShop);
+document.getElementById('btnCloseShop').addEventListener('click', closeShop);
+
+// --- 9. SHOP SYSTEM ---
+function openShop() {
+    gameState.paused = true;
+    renderShop();
+    document.getElementById('shopModal').classList.remove('hidden');
+}
+
+function closeShop() {
+    document.getElementById('shopModal').classList.add('hidden');
+    gameState.paused = false;
+}
+
+function renderShop() {
+    document.getElementById('shopCoins').textContent = Math.floor(gameState.coins);
+
+    const upGrid = document.getElementById('upgradesGrid');
+    upGrid.innerHTML = '';
+    UPGRADES_DEF.forEach(up => {
+        const curLvl = gameState.upgrades[up.id];
+        const isMax = curLvl >= up.maxLvl;
+        const cost = Math.floor(up.baseCost * Math.pow(up.mult, curLvl - 1));
+        const canAfford = !isMax && gameState.coins >= cost;
+
+        const card = document.createElement('div');
+        card.className = 'bg-white/5 border border-white/10 rounded-2xl p-3 flex items-center justify-between gap-2';
+        card.innerHTML = `
+            <div class="flex items-center gap-2.5">
+                <div class="text-2xl bg-slate-900/80 w-11 h-11 rounded-xl flex items-center justify-center">${up.icon}</div>
+                <div>
+                    <div class="font-bold text-sm text-white">${up.name} <span class="text-xs text-cyan-300">(רמה ${curLvl}/${up.maxLvl})</span></div>
+                    <div class="text-[11px] text-slate-400">${up.desc}</div>
+                </div>
+            </div>
+            <button ${canAfford ? '' : 'disabled'} class="btn-arcade px-3 py-2 rounded-xl font-black text-xs whitespace-nowrap cursor-pointer ${
+                isMax ? 'bg-emerald-500/20 text-emerald-300' :
+                canAfford ? 'bg-yellow-400 text-slate-950 shadow-md' : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+            }">
+                ${isMax ? 'מקסימום ✓' : `🪙 ${cost}`}
+            </button>
+        `;
+        if (canAfford) {
+            card.querySelector('button').addEventListener('click', () => {
+                gameState.coins -= cost;
+                gameState.upgrades[up.id]++;
+                sound.playCoin();
+                renderShop();
+                updateHUD();
+            });
+        }
+        upGrid.appendChild(card);
+    });
+
+    const skGrid = document.getElementById('skinsGrid');
+    skGrid.innerHTML = '';
+    SKINS_DEF.forEach(sk => {
+        const unlocked = gameState.unlockedSkins.includes(sk.id);
+        const equipped = gameState.activeSkin === sk.id;
+        const canAfford = !unlocked && gameState.coins >= sk.cost;
+
+        const card = document.createElement('div');
+        card.className = `rounded-2xl p-3 border text-center flex flex-col items-center gap-1.5 ${
+            equipped ? 'bg-pink-500/20 border-pink-400' : 'bg-white/5 border-white/10'
+        }`;
+        card.innerHTML = `
+            <div class="text-3xl">${sk.icon}</div>
+            <div class="font-bold text-xs text-white">${sk.name}</div>
+            <button class="btn-arcade w-full py-1.5 rounded-xl font-black text-xs mt-1 cursor-pointer ${
+                equipped ? 'bg-pink-500 text-white' :
+                unlocked ? 'bg-white/15 text-white hover:bg-white/25' :
+                canAfford ? 'bg-yellow-400 text-slate-950' : 'bg-slate-800 text-slate-500'
+            }">
+                ${equipped ? 'נבחר ✓' : unlocked ? 'בחר סקין' : `🪙 ${sk.cost}`}
+            </button>
+        `;
+        card.querySelector('button').addEventListener('click', () => {
+            if (unlocked) {
+                gameState.activeSkin = sk.id;
+                sound.playCoin();
+                renderShop();
+            } else if (canAfford) {
+                gameState.coins -= sk.cost;
+                gameState.unlockedSkins.push(sk.id);
+                gameState.activeSkin = sk.id;
+                sound.playAbility('nova');
+                renderShop();
+                updateHUD();
+            }
+        });
+        skGrid.appendChild(card);
+    });
+}
+
+// --- 10. MAIN UPDATE LOOP ---
+function update(dt) {
+    if (!gameState.started || gameState.paused) return;
+
+    // Cooldowns & timers
+    for (const k of ['dash', 'vortex', 'nova']) {
+        if (gameState.cooldowns[k] > 0) gameState.cooldowns[k] = Math.max(0, gameState.cooldowns[k] - dt);
+    }
+    if (gameState.activeEffects.vortex > 0) gameState.activeEffects.vortex -= dt;
+    if (player.dashTimer > 0) player.dashTimer -= dt;
+
+    // Combo decay
+    if (gameState.combo > 0) {
+        gameState.comboTimer -= dt;
+        if (gameState.comboTimer <= 0) {
+            gameState.combo = 0;
+        }
+    }
+
+    // Fever mode decay
+    if (gameState.feverTimer > 0) {
+        gameState.feverTimer -= dt;
+        gameState.fever = Math.max(0, (gameState.feverTimer / (6 + gameState.upgrades.fever * 1.4)) * 100);
+        if (gameState.feverTimer <= 0) {
+            showToast("מצב FEVER הסתיים — תאסוף עוד קומבו!");
+        }
+    }
+
+    // Movement input (Keyboard WASD/Arrows OR Mouse/Touch follow)
+    let moveX = 0;
+    let moveY = 0;
+    if (gameState.keys['ArrowLeft'] || gameState.keys['KeyA']) moveX -= 1;
+    if (gameState.keys['ArrowRight'] || gameState.keys['KeyD']) moveX += 1;
+    if (gameState.keys['ArrowUp'] || gameState.keys['KeyW']) moveY -= 1;
+    if (gameState.keys['ArrowDown'] || gameState.keys['KeyS']) moveY += 1;
+
+    const baseSpeed = (340 + gameState.upgrades.speed * 38) * (gameState.feverTimer > 0 ? 1.38 : 1);
+    const scaledSpeed = baseSpeed / Math.pow(gameState.camera.zoom, 0.72);
+
+    if (moveX !== 0 || moveY !== 0) {
+        const len = Math.hypot(moveX, moveY);
+        moveX /= len;
+        moveY /= len;
+        player.lookAngle = Math.atan2(moveY, moveX);
+        if (player.dashTimer <= 0) {
+            player.vx += (moveX * scaledSpeed - player.vx) * Math.min(1, dt * 10);
+            player.vy += (moveY * scaledSpeed - player.vy) * Math.min(1, dt * 10);
+        }
+    } else if (gameState.pointer.active) {
+        const dx = gameState.pointer.screenX - width / 2;
+        const dy = gameState.pointer.screenY - height / 2;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 14) {
+            player.lookAngle = Math.atan2(dy, dx);
+            const throttle = Math.min(1, dist / 110);
+            if (player.dashTimer <= 0) {
+                const tx = Math.cos(player.lookAngle) * scaledSpeed * throttle;
+                const ty = Math.sin(player.lookAngle) * scaledSpeed * throttle;
+                player.vx += (tx - player.vx) * Math.min(1, dt * 9);
+                player.vy += (ty - player.vy) * Math.min(1, dt * 9);
+            }
+        } else {
+            player.vx *= Math.pow(0.05, dt);
+            player.vy *= Math.pow(0.05, dt);
+        }
+    } else {
+        player.vx *= Math.pow(0.05, dt);
+        player.vy *= Math.pow(0.05, dt);
+    }
+
+    player.x += player.vx * dt;
+    player.y += player.vy * dt;
+
+    // Smooth radius growth & squash-stretch recovery
+    player.radius += (player.targetRadius - player.radius) * Math.min(1, dt * 7);
+    player.squashX += (1 - player.squashX) * Math.min(1, dt * 12);
+    player.squashY += (1 - player.squashY) * Math.min(1, dt * 12);
+    player.mouthOpen = Math.max(0, player.mouthOpen - dt * 3.5);
+
+    // Smooth camera zoom out as player grows
+    const desiredZoom = Math.max(0.11, 26 / player.radius);
+    gameState.camera.zoom += (desiredZoom - gameState.camera.zoom) * Math.min(1, dt * 4);
+    gameState.camera.x += (player.x - gameState.camera.x) * Math.min(1, dt * 10);
+    gameState.camera.y += (player.y - gameState.camera.y) * Math.min(1, dt * 10);
+    if (gameState.camera.shake > 0) gameState.camera.shake = Math.max(0, gameState.camera.shake - dt * 55);
+
+    // Check tier progression
+    const tierObj = getPlayerTierObj();
+    if (tierObj.level > gameState.currentTier) {
+        gameState.currentTier = tierObj.level;
+        sound.playAbility('nova');
+        triggerShockwave(player.x, player.y, player.radius * 4, '#34d399');
+        showToast(`🎉 התפתחת ל${tierObj.name}!`);
+    }
+
+    // Magnet & Vortex pull radius
+    const magnetRange = player.radius * (1.5 + gameState.upgrades.magnet * 0.35) *
+        (gameState.feverTimer > 0 ? 2.4 : 1) *
+        (gameState.activeEffects.vortex > 0 ? 3.2 : 1);
+
+    const despawnDist = (Math.max(width, height) / gameState.camera.zoom) * 1.95;
+
+    // Update world items
+    for (let i = worldItems.length - 1; i >= 0; i--) {
+        const it = worldItems[i];
+        it.phase += dt * 4;
+
+        const dx = player.x - it.x;
+        const dy = player.y - it.y;
+        const dist = Math.hypot(dx, dy);
+
+        // Recycle items too far away
+        if (dist > despawnDist) {
+            worldItems.splice(i, 1);
+            continue;
+        }
+
+        const canEat = (it.r <= player.radius * 0.94) || (gameState.feverTimer > 0 && it.r <= player.radius * 1.45) || it.beingSucked;
+
+        // Open mouth when approaching edible object
+        if (canEat && dist < player.radius * 2.2) {
+            player.mouthOpen = Math.max(player.mouthOpen, 0.85);
+        }
+
+        // Item AI movement behaviors
+        if (!it.beingSucked) {
+            if (it.behavior === 'flee' && dist < player.radius * 4.5) {
+                // Funny Lego citizens running away in panic!
+                const fleeAngle = Math.atan2(-dy, -dx);
+                it.x += Math.cos(fleeAngle) * 75 * dt;
+                it.y += Math.sin(fleeAngle) * 75 * dt;
+                it.angle = fleeAngle;
+            } else if (it.behavior === 'wander') {
+                it.angle += Math.sin(it.phase * 0.5) * 1.6 * dt;
+                it.x += Math.cos(it.angle) * 45 * dt;
+                it.y += Math.sin(it.angle) * 45 * dt;
+            } else if (it.behavior === 'drive') {
+                it.x += Math.cos(it.angle) * 115 * dt;
+                it.y += Math.sin(it.angle) * 115 * dt;
+            } else if (it.behavior === 'orbit') {
+                it.angle += 0.35 * dt;
+            }
+        }
+
+        // Magnetic pull if edible and within magnet range
+        if (canEat && (dist < magnetRange || it.beingSucked)) {
+            const pullStrength = (it.beingSucked ? 14 : 6.5) * dt;
+            it.x += dx * pullStrength;
+            it.y += dy * pullStrength;
+        }
+
+        // Eat collision check
+        if (canEat && dist < player.radius * 0.88) {
+            if (it.id === 'tnt') {
+                detonateTNT(it);
+            } else {
+                // Combo & Fever
+                gameState.combo = Math.min(15, gameState.combo + 1);
+                gameState.comboTimer = 2.6;
+
+                if (gameState.feverTimer <= 0) {
+                    gameState.fever = Math.min(100, gameState.fever + 5.5);
+                    if (gameState.fever >= 100) {
+                        gameState.feverTimer = 6 + gameState.upgrades.fever * 1.4;
+                        sound.playAbility('nova');
+                        triggerShockwave(player.x, player.y, player.radius * 5, '#fbbf24');
+                        showToast("🌈 מצב FEVER מוזהב! שאיבת על!");
+                    }
+                }
+
+                const mult = gameState.combo * (gameState.feverTimer > 0 ? 2 : 1);
+                const pts = it.value * mult;
+                gameState.score += pts;
+                gameState.coins += it.coins;
+
+                // Area-based realistic volume growth (so growth stays smooth forever!)
+                const growthArea = (it.r * it.r) * 0.14;
+                player.targetRadius = Math.sqrt(player.targetRadius * player.targetRadius + growthArea);
+
+                // Squash-and-stretch gulp animation
+                player.squashX = 1.24;
+                player.squashY = 0.82;
+                player.mouthOpen = 1;
+
+                sound.playEat(gameState.combo, it.r > player.radius * 0.5);
+                spawnParticles(it.x, it.y, '#fde047', 6, 0.7);
+                if (it.coins >= 5 || gameState.combo % 3 === 0) {
+                    addFloatingText(it.x, it.y, `+${pts}`, gameState.feverTimer > 0 ? '#f472b6' : '#fde047', 16);
+                }
+            }
+            worldItems.splice(i, 1);
+        } else if (!canEat && dist < player.radius + it.r * 0.85) {
+            // Gentle elastic bounce off objects that are still too big (no frustrating death!)
+            const pushAngle = Math.atan2(-dy, -dx);
+            const overlap = (player.radius + it.r * 0.85) - dist;
+            player.x += Math.cos(pushAngle) * overlap * 0.8;
+            player.y += Math.sin(pushAngle) * overlap * 0.8;
+            player.squashX = 0.85;
+            player.squashY = 1.18;
+        }
+    }
+
+    // Maintain rich density of items around player
+    while (worldItems.length < 155) {
+        spawnItem(false);
+    }
+
+    // Update Particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    // Update Floating Texts
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y += ft.vy * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+    }
+
+    // Update Shockwaves
+    for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const sw = shockwaves[i];
+        sw.life -= dt;
+        const progress = 1 - (sw.life / sw.maxLife);
+        sw.r = player.radius * 0.5 + (sw.maxR - player.radius * 0.5) * progress;
+        if (sw.life <= 0) shockwaves.splice(i, 1);
+    }
+
+    updateHUD();
+}
+
+// --- 11. HUD UPDATES ---
+function updateHUD() {
+    document.getElementById('hudSize').textContent = formatSize(player.radius);
+    document.getElementById('hudScore').textContent = Math.floor(gameState.score).toLocaleString();
+    document.getElementById('hudCoins').textContent = Math.floor(gameState.coins).toLocaleString();
+
+    const tierObj = getPlayerTierObj();
+    document.getElementById('hudTier').textContent = tierObj.name;
+    document.getElementById('nextGoalText').textContent = `היעד הבא: ${tierObj.nextLabel}`;
+
+    const pct = Math.min(100, Math.max(0, ((player.radius - tierObj.minR) / (tierObj.nextR - tierObj.minR)) * 100));
+    document.getElementById('tierProgressFill').style.width = pct + '%';
+
+    const comboEl = document.getElementById('hudCombo');
+    if (gameState.combo > 1) {
+        comboEl.textContent = `x${gameState.combo}`;
+        comboEl.classList.remove('scale-0');
+        comboEl.classList.add('scale-100');
+    } else {
+        comboEl.classList.remove('scale-100');
+        comboEl.classList.add('scale-0');
+    }
+
+    const feverFill = document.getElementById('feverFill');
+    feverFill.style.width = gameState.fever + '%';
+    if (gameState.feverTimer > 0) {
+        feverFill.parentElement.classList.add('fever-active');
+        document.getElementById('feverLabel').textContent = '🔥 FEVER פעיל! 🔥';
+    } else {
+        feverFill.parentElement.classList.remove('fever-active');
+        document.getElementById('feverLabel').textContent = 'מד טירוף FEVER';
+    }
+
+    // Update ability cooldown overlays
+    const dashMax = Math.max(0.8, 2.2 - gameState.upgrades.dash * 0.2);
+    document.getElementById('cdDash').style.transform = `scaleY(${gameState.cooldowns.dash / dashMax})`;
+    document.getElementById('cdVortex').style.transform = `scaleY(${gameState.cooldowns.vortex / 5.5})`;
+    document.getElementById('cdNova').style.transform = `scaleY(${gameState.cooldowns.nova / 7.5})`;
+}
+
+// --- 12. PROCEDURAL CANVAS RENDERING ---
+function drawBackground() {
+    // Dynamic backdrop that transitions from bright park green to cosmic deep space as you grow!
+    const spaceBlend = Math.min(1, Math.max(0, (player.radius - 70) / 140));
+    ctx.fillStyle = spaceBlend > 0.65 ? '#090d16' : (spaceBlend > 0.25 ? '#1e293b' : '#14532d');
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.save();
+    const shakeX = (Math.random() - 0.5) * gameState.camera.shake;
+    const shakeY = (Math.random() - 0.5) * gameState.camera.shake;
+    ctx.translate(width / 2 + shakeX, height / 2 + shakeY);
+    ctx.scale(gameState.camera.zoom, gameState.camera.zoom);
+    ctx.translate(-gameState.camera.x, -gameState.camera.y);
+
+    // Multi-scale adaptive grid so movement speed always feels crisp
+    const baseGrid = 120;
+    const stepLevel = Math.pow(2, Math.floor(Math.log2(Math.max(1, player.radius / 22))));
+    const gridSize = baseGrid * stepLevel;
+
+    const halfW = (width / 2) / gameState.camera.zoom + gridSize;
+    const halfH = (height / 2) / gameState.camera.zoom + gridSize;
+    const startX = Math.floor((gameState.camera.x - halfW) / gridSize) * gridSize;
+    const endX = Math.ceil((gameState.camera.x + halfW) / gridSize) * gridSize;
+    const startY = Math.floor((gameState.camera.y - halfH) / gridSize) * gridSize;
+    const endY = Math.ceil((gameState.camera.y + halfH) / gridSize) * gridSize;
+
+    ctx.strokeStyle = spaceBlend > 0.5 ? 'rgba(139, 92, 246, 0.16)' : 'rgba(255, 255, 255, 0.08)';
+    ctx.lineWidth = 2 / gameState.camera.zoom;
+    ctx.beginPath();
+    for (let x = startX; x <= endX; x += gridSize) {
+        ctx.moveTo(x, startY);
+        ctx.lineTo(x, endY);
+    }
+    for (let y = startY; y <= endY; y += gridSize) {
+        ctx.moveTo(startX, y);
+        ctx.lineTo(endX, y);
+    }
+    ctx.stroke();
+
+    // Decorative stars / flowers
+    for (const s of bgStars) {
+        if (Math.abs(s.x - gameState.camera.x) < halfW && Math.abs(s.y - gameState.camera.y) < halfH) {
+            ctx.fillStyle = spaceBlend > 0.4 ? `hsla(${s.hue}, 90%, 75%, 0.7)` : 'rgba(134, 239, 172, 0.35)';
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.size * stepLevel, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+
+    ctx.restore();
+}
+
+function drawItem(it) {
+    const canEat = (it.r <= player.radius * 0.94) || (gameState.feverTimer > 0 && it.r <= player.radius * 1.45);
+    ctx.save();
+    ctx.translate(it.x, it.y);
+
+    // Subtle edible glow ring
+    if (canEat && it.id !== 'tnt') {
+        ctx.strokeStyle = 'rgba(74, 222, 128, 0.35)';
+        ctx.lineWidth = 2.5 / gameState.camera.zoom;
+        ctx.beginPath();
+        ctx.arc(0, 0, it.r * 1.12, 0, Math.PI * 2);
+        ctx.stroke();
+    }
+
+    const r = it.r;
+
+    switch (it.id) {
+        case 'donut':
+            ctx.fillStyle = '#d97706';
+            ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#f472b6';
+            ctx.beginPath(); ctx.arc(0, 0, r * 0.85, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#14532d';
+            ctx.beginPath(); ctx.arc(0, 0, r * 0.35, 0, Math.PI * 2); ctx.fill();
+            break;
+
+        case 'duck':
+            const bob = Math.sin(it.phase * 2) * (r * 0.15);
+            ctx.translate(0, bob);
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath(); ctx.ellipse(0, r * 0.15, r * 0.85, r * 0.65, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(r * 0.35, -r * 0.35, r * 0.45, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#f97316';
+            ctx.beginPath(); ctx.ellipse(r * 0.78, -r * 0.3, r * 0.28, r * 0.14, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#000';
+            ctx.beginPath(); ctx.arc(r * 0.45, -r * 0.45, r * 0.09, 0, Math.PI * 2); ctx.fill();
+            break;
+
+        case 'pizza':
+            ctx.rotate(it.phase * 0.3);
+            ctx.fillStyle = '#fbbf24';
+            ctx.beginPath();
+            ctx.moveTo(0, -r);
+            ctx.lineTo(r * 0.85, r * 0.85);
+            ctx.lineTo(-r * 0.85, r * 0.85);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#dc2626';
+            ctx.beginPath(); ctx.arc(0, r * 0.15, r * 0.22, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(r * 0.25, r * 0.55, r * 0.18, 0, Math.PI * 2); ctx.fill();
+            break;
+
+        case 'apple':
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath(); ctx.arc(0, r * 0.1, r * 0.85, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#22c55e';
+            ctx.beginPath(); ctx.ellipse(r * 0.25, -r * 0.75, r * 0.32, r * 0.16, -0.4, 0, Math.PI * 2); ctx.fill();
+            break;
+
+        case 'coin':
+            const spinW = Math.max(0.25, Math.abs(Math.cos(it.phase * 1.4)));
+            ctx.scale(spinW, 1);
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath(); ctx.arc(0, 0, r * 0.9, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#ca8a04';
+            ctx.lineWidth = r * 0.18;
+            ctx.stroke();
+            break;
+
+        case 'lego':
+            // Cute panicking Lego citizen waving arms!
+            const wave = Math.sin(it.phase * 5) * 0.65;
+            ctx.fillStyle = '#3b82f6';
+            ctx.fillRect(-r * 0.45, -r * 0.1, r * 0.9, r * 0.85);
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath(); ctx.arc(0, -r * 0.45, r * 0.42, 0, Math.PI * 2); ctx.fill();
+            // Waving arms
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = r * 0.22;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.45, 0);
+            ctx.lineTo(-r * 0.85, -r * 0.55 + wave * r * 0.3);
+            ctx.moveTo(r * 0.45, 0);
+            ctx.lineTo(r * 0.85, -r * 0.55 - wave * r * 0.3);
+            ctx.stroke();
+            break;
+
+        case 'cat':
+            ctx.fillStyle = '#fb923c';
+            ctx.beginPath(); ctx.arc(0, 0, r * 0.82, 0, Math.PI * 2); ctx.fill();
+            // Ears
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.7, -r * 0.3); ctx.lineTo(-r * 0.45, -r * 0.95); ctx.lineTo(-r * 0.1, -r * 0.6);
+            ctx.moveTo(r * 0.7, -r * 0.3); ctx.lineTo(r * 0.45, -r * 0.95); ctx.lineTo(r * 0.1, -r * 0.6);
+            ctx.fill();
+            ctx.fillStyle = '#000';
+            ctx.beginPath(); ctx.arc(-r * 0.28, -r * 0.1, r * 0.1, 0, Math.PI * 2); ctx.arc(r * 0.28, -r * 0.1, r * 0.1, 0, Math.PI * 2); ctx.fill();
+            break;
+
+        case 'cone':
+            ctx.fillStyle = '#f97316';
+            ctx.beginPath(); ctx.moveTo(0, -r); ctx.lineTo(r * 0.75, r * 0.8); ctx.lineTo(-r * 0.75, r * 0.8); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(-r * 0.38, -r * 0.1, r * 0.76, r * 0.28);
+            break;
+
+        case 'bike':
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = r * 0.16;
+            ctx.beginPath(); ctx.arc(-r * 0.55, r * 0.25, r * 0.38, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath(); ctx.arc(r * 0.55, r * 0.25, r * 0.38, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(-r * 0.55, r * 0.25); ctx.lineTo(0, -r * 0.3); ctx.lineTo(r * 0.55, r * 0.25); ctx.stroke();
+            break;
+
+        case 'car':
+        case 'police':
+            ctx.rotate(it.angle);
+            ctx.fillStyle = it.id === 'police' ? '#1e293b' : '#ef4444';
+            ctx.beginPath();
+            ctx.roundRect(-r, -r * 0.58, r * 2, r * 1.16, r * 0.28);
+            ctx.fill();
+            ctx.fillStyle = '#bae6fd';
+            ctx.fillRect(-r * 0.35, -r * 0.44, r * 0.85, r * 0.88);
+            if (it.id === 'police') {
+                const siren = Math.sin(it.phase * 6) > 0;
+                ctx.fillStyle = siren ? '#ef4444' : '#3b82f6';
+                ctx.fillRect(-r * 0.15, -r * 0.42, r * 0.25, r * 0.42);
+                ctx.fillStyle = siren ? '#3b82f6' : '#ef4444';
+                ctx.fillRect(-r * 0.15, 0, r * 0.25, r * 0.42);
+            }
+            break;
+
+        case 'tree':
+            ctx.fillStyle = '#15803d';
+            ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#22c55e';
+            ctx.beginPath(); ctx.arc(-r * 0.2, -r * 0.2, r * 0.68, 0, Math.PI * 2); ctx.fill();
+            break;
+
+        case 'hotdog':
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(-r * 0.9, -r * 0.65, r * 1.8, r * 1.3);
+            ctx.fillStyle = '#dc2626';
+            ctx.fillRect(-r * 0.95, -r * 0.72, r * 1.9, r * 0.35);
+            break;
+
+        case 'tank':
+            ctx.rotate(it.angle);
+            ctx.fillStyle = '#3f6212';
+            ctx.fillRect(-r * 0.95, -r * 0.7, r * 1.9, r * 1.4);
+            ctx.fillStyle = '#65a30d';
+            ctx.beginPath(); ctx.arc(-r * 0.1, 0, r * 0.48, 0, Math.PI * 2); ctx.fill();
+            ctx.fillRect(0, -r * 0.14, r * 1.25, r * 0.28);
+            break;
+
+        case 'house':
+            ctx.fillStyle = '#fef3c7';
+            ctx.fillRect(-r * 0.85, -r * 0.75, r * 1.7, r * 1.5);
+            ctx.fillStyle = '#dc2626';
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.98, -r * 0.2); ctx.lineTo(0, -r * 0.98); ctx.lineTo(r * 0.98, -r * 0.2);
+            ctx.closePath(); ctx.fill();
+            break;
+
+        case 'skyscraper':
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(-r * 0.78, -r * 0.95, r * 1.56, r * 1.9);
+            ctx.fillStyle = '#38bdf8';
+            for (let wy = -r * 0.7; wy <= r * 0.6; wy += r * 0.42) {
+                for (let wx = -r * 0.5; wx <= r * 0.3; wx += r * 0.45) {
+                    ctx.fillRect(wx, wy, r * 0.25, r * 0.22);
+                }
+            }
+            break;
+
+        case 'ufo':
+            ctx.fillStyle = '#94a3b8';
+            ctx.beginPath(); ctx.ellipse(0, r * 0.15, r, r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#34d399';
+            ctx.beginPath(); ctx.arc(0, -r * 0.15, r * 0.5, Math.PI, 0); ctx.fill();
+            break;
+
+        case 'moon':
+            ctx.fillStyle = '#cbd5e1';
+            ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#94a3b8';
+            ctx.beginPath(); ctx.arc(-r * 0.3, -r * 0.25, r * 0.25, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(r * 0.35, r * 0.3, r * 0.18, 0, Math.PI * 2); ctx.fill();
+            break;
+
+        case 'saturn':
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#fde68a';
+            ctx.lineWidth = r * 0.18;
+            ctx.beginPath(); ctx.ellipse(0, 0, r * 1.25, r * 0.35, -0.35, 0, Math.PI * 2); ctx.stroke();
+            break;
+
+        case 'sun':
+            const sunGrad = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r);
+            sunGrad.addColorStop(0, '#fef08a');
+            sunGrad.addColorStop(0.6, '#f97316');
+            sunGrad.addColorStop(1, '#dc2626');
+            ctx.fillStyle = sunGrad;
+            ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+            break;
+
+        case 'blackhole':
+            ctx.strokeStyle = '#a855f7';
+            ctx.lineWidth = r * 0.16;
+            ctx.beginPath(); ctx.arc(0, 0, r * 0.9, 0, Math.PI * 2); ctx.stroke();
+            ctx.fillStyle = '#000';
+            ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2); ctx.fill();
+            break;
+
+        case 'tnt':
+            const tntPulse = 1 + Math.sin(it.phase * 4) * 0.08;
+            ctx.scale(tntPulse, tntPulse);
+            ctx.fillStyle = '#dc2626';
+            ctx.beginPath(); ctx.roundRect(-r * 0.85, -r * 0.95, r * 1.7, r * 1.9, r * 0.25); ctx.fill();
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(-r * 0.85, -r * 0.3, r * 1.7, r * 0.6);
+            ctx.fillStyle = '#000';
+            ctx.font = `900 ${Math.floor(r * 0.55)}px Rubik`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('TNT', 0, 0);
+            break;
+    }
+
+    ctx.restore();
+}
+
+function drawPlayer() {
+    ctx.save();
+    ctx.translate(player.x, player.y);
+
+    // Kirby Vortex active visual aura
+    if (gameState.activeEffects.vortex > 0) {
+        ctx.save();
+        ctx.rotate(performance.now() * 0.008);
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+        ctx.lineWidth = player.radius * 0.14;
+        ctx.setLineDash([player.radius * 0.6, player.radius * 0.4]);
+        ctx.beginPath();
+        ctx.arc(0, 0, player.radius * 2.4, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    // Magnet subtle field ring
+    const magnetR = player.radius * (1.5 + gameState.upgrades.magnet * 0.35);
+    ctx.strokeStyle = gameState.feverTimer > 0 ? 'rgba(250, 204, 21, 0.35)' : 'rgba(244, 114, 182, 0.16)';
+    ctx.lineWidth = 2 / gameState.camera.zoom;
+    ctx.beginPath();
+    ctx.arc(0, 0, magnetR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Rotate along look direction for squash-and-stretch
+    ctx.rotate(player.lookAngle);
+    ctx.scale(player.squashX, player.squashY);
+    ctx.rotate(-player.lookAngle);
+
+    const skin = SKINS_DEF.find(s => s.id === gameState.activeSkin) || SKINS_DEF[0];
+    const r = player.radius;
+
+    // Saturn skin back ring
+    if (skin.id === 'saturn') {
+        ctx.strokeStyle = '#fde68a';
+        ctx.lineWidth = r * 0.22;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 1.65, r * 0.45, -0.35, Math.PI, Math.PI * 2);
+        ctx.stroke();
+    }
+
+    // Main Cosmic Blob Body
+    const grad = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
+    if (gameState.feverTimer > 0) {
+        const hue = (performance.now() * 0.35) % 360;
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.5, `hsl(${hue}, 95%, 60%)`);
+        grad.addColorStop(1, `hsl(${(hue + 60) % 360}, 90%, 45%)`);
+    } else {
+        grad.addColorStop(0, skin.color1);
+        grad.addColorStop(1, skin.color2);
+    }
+
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rim highlight
+    ctx.strokeStyle = gameState.feverTimer > 0 ? '#fef08a' : 'rgba(255,255,255,0.45)';
+    ctx.lineWidth = r * 0.08;
+    ctx.stroke();
+
+    // Cat ears for Cat skin
+    if (skin.id === 'cat') {
+        ctx.fillStyle = skin.color1;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.8, -r * 0.4); ctx.lineTo(-r * 0.55, -r * 1.2); ctx.lineTo(-r * 0.15, -r * 0.85);
+        ctx.moveTo(r * 0.8, -r * 0.4); ctx.lineTo(r * 0.55, -r * 1.2); ctx.lineTo(r * 0.15, -r * 0.85);
+        ctx.fill();
+    }
+
+    // Saturn skin front ring
+    if (skin.id === 'saturn') {
+        ctx.strokeStyle = '#fde68a';
+        ctx.lineWidth = r * 0.22;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 1.65, r * 0.45, -0.35, 0, Math.PI);
+        ctx.stroke();
+    }
+
+    // Cute expressive face looking toward movement direction
+    const lookOffX = Math.cos(player.lookAngle) * (r * 0.22);
+    const lookOffY = Math.sin(player.lookAngle) * (r * 0.22);
+    ctx.translate(lookOffX, lookOffY);
+
+    // Eyes
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(-r * 0.28, -r * 0.15, r * 0.17, r * 0.24, 0, 0, Math.PI * 2);
+    ctx.ellipse(r * 0.28, -r * 0.15, r * 0.17, r * 0.24, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(-r * 0.25, -r * 0.13, r * 0.1, 0, Math.PI * 2);
+    ctx.arc(r * 0.31, -r * 0.13, r * 0.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rosy cheeks
+    ctx.fillStyle = 'rgba(244, 63, 94, 0.45)';
+    ctx.beginPath();
+    ctx.ellipse(-r * 0.45, r * 0.08, r * 0.15, r * 0.09, 0, 0, Math.PI * 2);
+    ctx.ellipse(r * 0.45, r * 0.08, r * 0.15, r * 0.09, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Mouth (opens wide when gulping or using Vortex!)
+    ctx.fillStyle = '#881337';
+    ctx.beginPath();
+    if (player.mouthOpen > 0.15) {
+        ctx.arc(0, r * 0.22, r * (0.15 + player.mouthOpen * 0.24), 0, Math.PI * 2);
+    } else {
+        ctx.arc(0, r * 0.16, r * 0.18, 0.1, Math.PI - 0.1);
+    }
+    ctx.fill();
+
+    ctx.restore();
+}
+
+function render() {
+    drawBackground();
+
+    ctx.save();
+    const shakeX = (Math.random() - 0.5) * gameState.camera.shake;
+    const shakeY = (Math.random() - 0.5) * gameState.camera.shake;
+    ctx.translate(width / 2 + shakeX, height / 2 + shakeY);
+    ctx.scale(gameState.camera.zoom, gameState.camera.zoom);
+    ctx.translate(-gameState.camera.x, -gameState.camera.y);
+
+    // Draw Shockwaves
+    for (const sw of shockwaves) {
+        ctx.strokeStyle = sw.color;
+        ctx.globalAlpha = Math.max(0, sw.life / sw.maxLife);
+        ctx.lineWidth = (8 / gameState.camera.zoom);
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+        ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    // Sort items by size so bigger objects render cleanly
+    worldItems.sort((a, b) => a.r - b.r);
+    for (const it of worldItems) {
+        drawItem(it);
+    }
+
+    // Draw Player
+    drawPlayer();
+
+    // Draw Particles
+    for (const p of particles) {
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Draw Floating Score Popups
+    for (const ft of floatingTexts) {
+        ctx.fillStyle = ft.color;
+        ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+        const fontSize = Math.floor(ft.size / gameState.camera.zoom);
+        ctx.font = `900 ${fontSize}px Rubik`;
+        ctx.textAlign = 'center';
+        ctx.fillText(ft.text, ft.x, ft.y);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+}
+
+// --- 13. MAIN ANIMATION LOOP ---
+let lastTime = performance.now();
+function gameLoop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    update(dt);
+    render();
+    requestAnimationFrame(gameLoop);
+}
+
+window.onload = function () {
+    populateInitialWorld();
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>

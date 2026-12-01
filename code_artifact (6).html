@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>מטרופולין פיצה אקספרס!</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Rubik', sans-serif;
+      background: radial-gradient(circle at top, #fff7ed 0%, #fed7aa 55%, #fdba74 100%);
+      color: #431407;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .wood-counter {
+      background: repeating-linear-gradient(
+        90deg,
+        #9a3412 0px,
+        #9a3412 24px,
+        #7c2d12 24px,
+        #7c2d12 26px
+      );
+      box-shadow: inset 0 8px 18px rgba(0, 0, 0, 0.35), 0 12px 24px rgba(124, 45, 18, 0.35);
+    }
+    .btn-pop {
+      cursor: pointer;
+      transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease;
+      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.22);
+    }
+    .btn-pop:active:not(:disabled) {
+      transform: translateY(4px) scale(0.96);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.22);
+    }
+    @keyframes bounceIn {
+      0% { transform: scale(0.85); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .pop-in {
+      animation: bounceIn 0.25s ease-out forwards;
+    }
+    @keyframes ovenGlow {
+      0%, 100% { box-shadow: 0 0 16px rgba(249, 115, 22, 0.6); }
+      50% { box-shadow: 0 0 32px rgba(239, 68, 68, 0.95); }
+    }
+    .oven-baking {
+      animation: ovenGlow 0.7s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="flex flex-col justify-between p-2 sm:p-4">
+
+  <!-- סרגל עליון: מדדים, רמה וחנות שדרוגים -->
+  <header class="max-w-5xl w-full mx-auto bg-white/95 backdrop-blur-md rounded-3xl p-3 sm:p-4 shadow-lg border-2 border-orange-200 flex flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-2.5">
+      <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center text-2xl shadow-md">
+        🍕
+      </div>
+      <div>
+        <h1 class="text-lg sm:text-xl font-black text-orange-950 leading-tight">מטרופולין פיצה אקספרס</h1>
+        <div class="text-xs font-bold text-orange-600">משמרת <span id="ui-day">1</span> • לקוחות מרוצים: <span id="ui-served">0</span></div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+      <!-- קופה -->
+      <div class="bg-amber-100 border-2 border-amber-300 rounded-2xl px-3.5 py-1.5 flex items-center gap-1.5">
+        <span class="text-lg">💰</span>
+        <span id="ui-money" class="font-black text-lg text-amber-900">40 ₪</span>
+      </div>
+
+      <!-- קומבו שירות מהיר -->
+      <div class="bg-rose-100 border-2 border-rose-300 rounded-2xl px-3.5 py-1.5 flex items-center gap-1.5">
+        <span class="text-lg">🔥</span>
+        <span id="ui-streak" class="font-black text-lg text-rose-700">x1</span>
+      </div>
+
+      <!-- כפתור שדרוגי מטבח -->
+      <button type="button" id="btn-upgrades" class="btn-pop bg-gradient-to-l from-emerald-500 to-teal-600 text-white font-black px-4 py-2 rounded-2xl text-sm flex items-center gap-1.5">
+        <span>🛠️</span><span>שדרוגי מטבח</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- אזור הלקוחות הממתינים להזמנה -->
+  <section class="max-w-5xl w-full mx-auto my-2 sm:my-3">
+    <div class="flex items-center justify-between mb-1.5 px-1 flex-wrap gap-1">
+      <span class="text-xs sm:text-sm font-black text-orange-950">🛎️ הזמנות לקוחות (לחץ על לקוח כדי להגיש לו פיצה מוכנה!):</span>
+      <span id="status-toast" class="text-xs sm:text-sm font-black text-emerald-800 bg-emerald-100 px-3 py-0.5 rounded-full shadow-sm">בחר בצק למטה והתחל להרכיב!</span>
+    </div>
+    <div id="customers-row" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 min-h-[138px]">
+      <!-- כרטיסי לקוחות נוצרים דינמית -->
+    </div>
+  </section>
+
+  <!-- שולחן העבודה המרכזי: צלחת הרכבת הפיצה + תנור האפייה -->
+  <main class="max-w-5xl w-full mx-auto wood-counter rounded-3xl p-3 sm:p-5 border-4 border-amber-950 flex flex-col lg:flex-row items-center justify-between gap-4 relative">
+    
+    <!-- צד ימין: צלחת הרכבת הפיצה (SVG חי) -->
+    <div class="flex-1 flex flex-col items-center justify-center w-full">
+      <div class="relative w-56 h-56 sm:w-64 sm:h-64 flex items-center justify-center">
+        <!-- מגש עץ עגול -->
+        <svg id="pizza-svg" viewBox="0 0 240 240" class="w-full h-full drop-shadow-2xl">
+          <circle cx="120" cy="120" r="112" fill="#d97706" stroke="#78350f" stroke-width="6" />
+          <circle cx="120" cy="120" r="102" fill="#f59e0b" opacity="0.4" />
+          <!-- שכבת בצק -->
+          <g id="layer-dough"></g>
+          <!-- שכבת רוטב -->
+          <g id="layer-sauce"></g>
+          <!-- שכבת גבינה -->
+          <g id="layer-cheese"></g>
+          <!-- שכבת תוספות -->
+          <g id="layer-toppings"></g>
+        </svg>
+
+        <!-- תגית מצב הפיצה -->
+        <div id="pizza-badge" class="absolute -bottom-2 bg-white text-orange-950 font-black text-xs px-3 py-1 rounded-full shadow-md border border-orange-300 text-center">
+          מגש ריק - הוסף בצק 🫓
+        </div>
+      </div>
+
+      <!-- כפתורי פעולה על הפיצה שעל השולחן -->
+      <div class="flex items-center gap-2.5 mt-4">
+        <button type="button" id="btn-bake" class="btn-pop bg-gradient-to-l from-orange-500 to-red-600 text-white font-black px-5 py-2.5 rounded-2xl text-sm sm:text-base flex items-center gap-1.5">
+          <span>🔥</span><span>הכנס לתנור!</span>
+        </button>
+        <button type="button" id="btn-trash" class="btn-pop bg-slate-700 hover:bg-slate-800 text-white font-bold px-3.5 py-2.5 rounded-2xl text-sm flex items-center gap-1">
+          <span>🗑️</span><span>זרוק</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- צד שמאל: התנור + קופסת הפיצה המוכנה להגשה -->
+    <div class="w-full lg:w-80 flex flex-col gap-3">
+      <!-- תנור אבן חם -->
+      <div id="oven-box" class="bg-stone-900 rounded-3xl p-4 border-4 border-stone-700 text-white relative overflow-hidden">
+        <div class="flex items-center justify-between mb-2">
+          <span class="font-black text-amber-400 text-sm flex items-center gap-1.5">🔥 תנור אבן איטלקי</span>
+          <span id="oven-timer-text" class="text-xs font-bold text-stone-300">פנוי</span>
+        </div>
+
+        <div class="w-full h-4 bg-stone-800 rounded-full overflow-hidden border border-stone-600 mb-3">
+          <div id="oven-progress" class="h-full bg-gradient-to-l from-yellow-400 via-orange-500 to-red-600 transition-all duration-100" style="width: 0%"></div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2">
+          <div id="oven-status" class="text-xs text-stone-300">אין פיצה בתנור כרגע</div>
+          <button type="button" id="btn-take-out" disabled class="btn-pop bg-amber-400 disabled:opacity-40 text-stone-950 font-black px-3.5 py-1.5 rounded-xl text-xs">
+            הוצא פיצה 🧤
+          </button>
+        </div>
+      </div>
+
+      <!-- פיצה אפויה מוכנה על הדלפק להגשה ללקוח -->
+      <div id="ready-box" class="bg-amber-50 rounded-3xl p-3.5 border-2 border-amber-300 flex items-center justify-between gap-2">
+        <div>
+          <div class="text-xs font-black text-amber-900">📦 מוכן להגשה ללקוח:</div>
+          <div id="ready-desc" class="text-xs text-amber-700 font-medium mt-0.5">אין פיצה אפויה עדיין</div>
+        </div>
+        <div id="ready-icon" class="text-3xl opacity-30">🍕</div>
+      </div>
+    </div>
+  </main>
+
+  <!-- מגירת מרכיבים ותוספות בתחתית המסך -->
+  <footer class="max-w-5xl w-full mx-auto mt-2 sm:mt-3 bg-white/95 rounded-3xl p-3 shadow-xl border-2 border-orange-200">
+    <div class="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-12 gap-1.5 sm:gap-2" id="ingredients-grid">
+      <!-- כפתורי מרכיבים -->
+    </div>
+  </footer>
+
+  <!-- חלון שדרוגי מטבח -->
+  <div id="upgrades-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+    <div class="bg-white rounded-3xl p-6 max-w-md w-full border-4 border-orange-300 shadow-2xl flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-2xl font-black text-orange-950">🛠️ שדרוגי המסעדה</h2>
+        <span id="modal-money" class="font-black text-amber-700 bg-amber-100 px-3 py-1 rounded-xl">40 ₪</span>
+      </div>
+      <div id="upgrades-list" class="flex flex-col gap-2.5"></div>
+      <button type="button" id="btn-close-upgrades" class="btn-pop w-full py-3 rounded-2xl bg-orange-600 text-white font-black text-base">
+        חזרה למטבח 👨‍🍳
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. מערכת צלילים מובנית למטבח (Web Audio API)
+    // =========================================================================
+    class KitchenAudio {
+      constructor() {
+        this.ctx = null;
+      }
+      play(freq, type = 'sine', dur = 0.12, vol = 0.15, slide = null) {
+        try {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (!this.ctx) return;
+          if (this.ctx.state === 'suspended') this.ctx.resume();
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (slide) osc.frequency.exponentialRampToValueAtTime(slide, now + dur);
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur + 0.02);
+        } catch (e) {}
+      }
+      splat() { this.play(260, 'triangle', 0.1, 0.16, 420); }
+      ding() {
+        this.play(880, 'sine', 0.18, 0.18);
+        setTimeout(() => this.play(1174, 'sine', 0.25, 0.16), 90);
+      }
+      cash() {
+        [587, 784, 1046].forEach((f, i) => setTimeout(() => this.play(f, 'triangle', 0.14, 0.18), i * 65));
+      }
+      burn() { this.play(140, 'sawtooth', 0.3, 0.2, 55); }
+    }
+    const sfx = new KitchenAudio();
+
+    // =========================================================================
+    // 2. הגדרות מרכיבים, לקוחות ושדרוגים
+    // =========================================================================
+    const INGREDIENTS = [
+      { id: 'dough', name: 'בצק טרי', icon: '🫓', step: 'base', color: '#fde68a' },
+      { id: 'tomato', name: 'רוטב עגבניות', icon: '🍅', step: 'sauce', color: '#dc2626' },
+      { id: 'pesto', name: 'רוטב פסטו', icon: '🌿', step: 'sauce', color: '#16a34a' },
+      { id: 'cheese', name: 'מוצרלה', icon: '🧀', step: 'cheese', color: '#fef08a' },
+      { id: 'olives', name: 'זיתים', icon: '🫒', step: 'topping' },
+      { id: 'mushrooms', name: 'פטריות', icon: '🍄', step: 'topping' },
+      { id: 'corn', name: 'תירס מתוק', icon: '🌽', step: 'topping' },
+      { id: 'pineapple', name: 'אננס', icon: '🍍', step: 'topping' },
+      { id: 'pepperoni', name: 'פפרוני', icon: '🥓', step: 'topping' },
+      { id: 'chili', name: 'פלפל חריף', icon: '🌶️', step: 'topping' },
+      { id: 'onion', name: 'בצל סגול', icon: '🧅', step: 'topping' },
+      { id: 'broccoli', name: 'ברוקולי', icon: '🥦', step: 'topping' }
+    ];
+
+    const CUSTOMER_AVATARS = ['👩‍🎨', '🧑‍🚀', '🕵️‍♂️', '👵', '🧑‍🎤', '🧙‍♂️', '👷‍♀️', '🤴'];
+    const CUSTOMER_NAMES = ['נועה', 'איתי', 'מאיה', 'דניאל', 'רוני', 'עומר', 'שירה', 'אלון'];
+
+    const UPGRADES = [
+      { id: 'ovenSpeed', name: '⚡ תנור טורבו כפול', desc: 'מקצר את זמן האפייה בתנור', level: 1, max: 4, baseCost: 60 },
+      { id: 'tipBoost', name: '💎 עיצוב גורמה', desc: 'מגדיל את מחיר הפיצה והטיפים', level: 1, max: 5, baseCost: 75 },
+      { id: 'patience', name: '🎵 מוזיקת המתנה נעימה', desc: 'לקוחות מחכים בסבלנות רבה יותר', level: 1, max: 4, baseCost: 65 }
+    ];
+
+    // =========================================================================
+    // 3. מצב המשחק (State)
+    // =========================================================================
+    let money = 40;
+    let servedCount = 0;
+    let streak = 1;
+
+    let currentPizza = {
+      hasDough: false,
+      sauce: null,
+      hasCheese: false,
+      toppings: []
+    };
+
+    let ovenState = {
+      active: false,
+      pizza: null,
+      progress: 0,
+      burned: false
+    };
+
+    let readyPizza = null;
+    let customers = [];
+    let customerIdCounter = 1;
+
+    // =========================================================================
+    // 4. ציור הפיצה בזמן אמת ב-SVG
+    // =========================================================================
+    function renderPizzaSVG() {
+      const doughLayer = document.getElementById('layer-dough');
+      const sauceLayer = document.getElementById('layer-sauce');
+      const cheeseLayer = document.getElementById('layer-cheese');
+      const toppingsLayer = document.getElementById('layer-toppings');
+      const badge = document.getElementById('pizza-badge');
+
+      doughLayer.innerHTML = currentPizza.hasDough
+        ? `<circle cx="120" cy="120" r="92" fill="#fcd34d" stroke="#d97706" stroke-width="5" />`
+        : '';
+
+      if (currentPizza.sauce) {
+        const sColor = currentPizza.sauce === 'tomato' ? '#ef4444' : '#22c55e';
+        sauceLayer.innerHTML = `<circle cx="120" cy="120" r="80" fill="${sColor}" opacity="0.9" />`;
+      } else {
+        sauceLayer.innerHTML = '';
+      }
+
+      if (currentPizza.hasCheese) {
+        cheeseLayer.innerHTML = `
+          <circle cx="120" cy="120" r="76" fill="#fef08a" opacity="0.88" />
+          <circle cx="95" cy="95" r="14" fill="#fde047" />
+          <circle cx="145" cy="105" r="16" fill="#fde047" />
+          <circle cx="115" cy="148" r="15" fill="#fde047" />
+        `;
+      } else {
+        cheeseLayer.innerHTML = '';
+      }
+
+      toppingsLayer.innerHTML = '';
+      const spots = [
+        [92, 85], [148, 85], [82, 125], [158, 125],
+        [98, 155], [142, 155], [120, 118], [120, 78],
+        [120, 162], [75, 102], [165, 102], [120, 138]
+      ];
+      let spotIdx = 0;
+      currentPizza.toppings.forEach(topId => {
+        const item = INGREDIENTS.find(i => i.id === topId);
+        if (!item) return;
+        for (let k = 0; k < 3; k++) {
+          const [x, y] = spots[spotIdx % spots.length];
+          spotIdx++;
+          const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          txt.setAttribute('x', x);
+          txt.setAttribute('y', y);
+          txt.setAttribute('font-size', '22');
+          txt.setAttribute('text-anchor', 'middle');
+          txt.setAttribute('dominant-baseline', 'central');
+          txt.textContent = item.icon;
+          toppingsLayer.appendChild(txt);
+        }
+      });
+
+      badge.textContent = currentPizza.hasDough
+        ? describePizza(currentPizza)
+        : 'מגש ריק - הוסף בצק 🫓';
+    }
+
+    function describePizza(p) {
+      if (!p || !p.hasDough) return 'ריק';
+      const parts = [];
+      if (p.sauce === 'tomato') parts.push('רוטב עגבניות');
+      if (p.sauce === 'pesto') parts.push('פסטו');
+      if (p.hasCheese) parts.push('גבינה');
+      p.toppings.forEach(t => {
+        const found = INGREDIENTS.find(i => i.id === t);
+        if (found) parts.push(found.name);
+      });
+      return parts.length ? `פיצה עם ${parts.join(', ')}` : 'בצק פיצה נקי';
+    }
+
+    // =========================================================================
+    // 5. אינטראקציות מטבח: הוספת מרכיב, אפייה והגשה
+    // =========================================================================
+    function addIngredient(id) {
+      const item = INGREDIENTS.find(i => i.id === id);
+      if (!item) return;
+
+      if (item.step === 'base') {
+        if (currentPizza.hasDough) {
+          toast('כבר יש בצק על המגש!', 'orange');
+          return;
+        }
+        currentPizza.hasDough = true;
+        sfx.splat();
+        renderPizzaSVG();
+        toast('מעולה! עכשיו הוסף רוטב, גבינה ותוספות', 'emerald');
+        return;
+      }
+
+      if (!currentPizza.hasDough) {
+        toast('קודם שמים בצק טרי 🫓!', 'red');
+        sfx.burn();
+        return;
+      }
+
+      if (item.step === 'sauce') {
+        currentPizza.sauce = id;
+        sfx.splat();
+      } else if (item.step === 'cheese') {
+        currentPizza.hasCheese = true;
+        sfx.splat();
+      } else if (item.step === 'topping') {
+        if (currentPizza.toppings.includes(id)) {
+          toast(`כבר הוספת ${item.name}!`, 'orange');
+          return;
+        }
+        if (currentPizza.toppings.length >= 4) {
+          toast('מקסימום 4 תוספות על פיצה אחת!', 'orange');
+          return;
+        }
+        currentPizza.toppings.push(id);
+        sfx.splat();
+      }
+      renderPizzaSVG();
+    }
+
+    function resetTablePizza() {
+      currentPizza = { hasDough: false, sauce: null, hasCheese: false, toppings: [] };
+      renderPizzaSVG();
+    }
+
+    function putInOven() {
+      if (!currentPizza.hasDough) {
+        toast('אי אפשר לאפות מגש ריק!', 'red');
+        return;
+      }
+      if (ovenState.active) {
+        toast('התנור תפוס! הוצא קודם את הפיצה שבפנים 🔥', 'orange');
+        return;
+      }
+      ovenState = {
+        active: true,
+        pizza: JSON.parse(JSON.stringify(currentPizza)),
+        progress: 0,
+        burned: false
+      };
+      resetTablePizza();
+      sfx.splat();
+      toast('הפיצה נכנסה לתנור! הוצא אותה כשהמד ירוק 🔥', 'emerald');
+      updateOvenUI();
+    }
+
+    function takeOutOfOven() {
+      if (!ovenState.active) return;
+      if (ovenState.progress < 75) {
+        toast('הפיצה עדיין בצקית! חכה שתגיע לירוק ⏳', 'orange');
+        return;
+      }
+      if (ovenState.burned) {
+        toast('אוי! הפיצה נשרפה ונזרקה לפח 💨', 'red');
+        sfx.burn();
+        streak = 1;
+        ovenState = { active: false, pizza: null, progress: 0, burned: false };
+        updateOvenUI();
+        updateHeader();
+        return;
+      }
+
+      readyPizza = ovenState.pizza;
+      ovenState = { active: false, pizza: null, progress: 0, burned: false };
+      sfx.ding();
+      toast('הפיצה מוכנה! לחץ על כרטיס הלקוח שהזמין אותה 🛎️', 'emerald');
+      updateOvenUI();
+      updateReadyBox();
+    }
+
+    function updateOvenUI() {
+      const box = document.getElementById('oven-box');
+      const bar = document.getElementById('oven-progress');
+      const timerTxt = document.getElementById('oven-timer-text');
+      const statusTxt = document.getElementById('oven-status');
+      const takeBtn = document.getElementById('btn-take-out');
+
+      if (!ovenState.active) {
+        box.classList.remove('oven-baking');
+        bar.style.width = '0%';
+        timerTxt.textContent = 'פנוי';
+        statusTxt.textContent = 'אין פיצה בתנור כרגע';
+        takeBtn.disabled = true;
+        return;
+      }
+
+      box.classList.add('oven-baking');
+      const clamped = Math.min(100, ovenState.progress);
+      bar.style.width = `${clamped}%`;
+      takeBtn.disabled = ovenState.progress < 75;
+
+      if (ovenState.burned) {
+        bar.className = 'h-full bg-stone-500';
+        timerTxt.textContent = 'נשרפה! 💀';
+        statusTxt.textContent = 'הוצא וזרוק לפח...';
+      } else if (ovenState.progress >= 75) {
+        bar.className = 'h-full bg-emerald-400';
+        timerTxt.textContent = 'מוכנה! ✨';
+        statusTxt.textContent = 'הוצא עכשיו לפני שתישרף!';
+      } else {
+        bar.className = 'h-full bg-gradient-to-l from-yellow-400 via-orange-500 to-red-600';
+        timerTxt.textContent = `${Math.floor(ovenState.progress)}%`;
+        statusTxt.textContent = describePizza(ovenState.pizza);
+      }
+    }
+
+    function updateReadyBox() {
+      const desc = document.getElementById('ready-desc');
+      const icon = document.getElementById('ready-icon');
+      if (!readyPizza) {
+        desc.textContent = 'אין פיצה אפויה עדיין';
+        icon.classList.add('opacity-30');
+      } else {
+        desc.textContent = describePizza(readyPizza);
+        icon.classList.remove('opacity-30');
+      }
+    }
+
+    // =========================================================================
+    // 6. ניהול לקוחות, התאמת הזמנה ותשלום
+    // =========================================================================
+    function createCustomer() {
+      const sauces = ['tomato', 'pesto'];
+      const toppingsPool = INGREDIENTS.filter(i => i.step === 'topping').map(i => i.id);
+      const wantedSauce = sauces[Math.floor(Math.random() * sauces.length)];
+      const wantCheese = Math.random() < 0.85;
+      const topCount = Math.min(3, 1 + Math.floor(servedCount / 3));
+      const shuffled = [...toppingsPool].sort(() => Math.random() - 0.5);
+      const wantedToppings = shuffled.slice(0, topCount);
+
+      return {
+        id: customerIdCounter++,
+        name: CUSTOMER_NAMES[Math.floor(Math.random() * CUSTOMER_NAMES.length)],
+        avatar: CUSTOMER_AVATARS[Math.floor(Math.random() * CUSTOMER_AVATARS.length)],
+        order: {
+          hasDough: true,
+          sauce: wantedSauce,
+          hasCheese: wantCheese,
+          toppings: wantedToppings
+        },
+        patience: 100
+      };
+    }
+
+    function serveCustomer(custId) {
+      if (!readyPizza) {
+        toast('קודם תכין ותאפה פיצה בתנור! 🍕', 'orange');
+        return;
+      }
+      const idx = customers.findIndex(c => c.id === custId);
+      if (idx === -1) return;
+      const cust = customers[idx];
+
+      let scorePct = 0;
+      if (readyPizza.sauce === cust.order.sauce) scorePct += 35;
+      if (readyPizza.hasCheese === cust.order.hasCheese) scorePct += 25;
+      const matchedTops = cust.order.toppings.filter(t => readyPizza.toppings.includes(t)).length;
+      const extraWrong = readyPizza.toppings.filter(t => !cust.order.toppings.includes(t)).length;
+      scorePct += (matchedTops / Math.max(1, cust.order.toppings.length)) * 40 - extraWrong * 15;
+
+      const tipUpgrade = UPGRADES.find(u => u.id === 'tipBoost').level;
+      if (scorePct >= 75) {
+        const earned = Math.round((35 + tipUpgrade * 12) * (1 + (streak - 1) * 0.25));
+        money += earned;
+        servedCount++;
+        streak = Math.min(8, streak + 1);
+        sfx.cash();
+        toast(`מושלם! ${cust.name} שילם ${earned} ₪ (רצף x${streak}) 🎉`, 'emerald');
+      } else {
+        const partial = 10;
+        money += partial;
+        streak = 1;
+        sfx.burn();
+        toast(`${cust.name}: "זה לא בדיוק מה שהזמנתי..." (+${partial} ₪) 😅`, 'red');
+      }
+
+      readyPizza = null;
+      updateReadyBox();
+      customers.splice(idx, 1);
+      customers.push(createCustomer());
+      renderCustomers();
+      updateHeader();
+    }
+
+    function renderCustomers() {
+      const row = document.getElementById('customers-row');
+      row.innerHTML = '';
+
+      customers.forEach(c => {
+        const sauceObj = INGREDIENTS.find(i => i.id === c.order.sauce);
+        const topIcons = c.order.toppings.map(t => INGREDIENTS.find(i => i.id === t)?.icon || '').join(' ');
+        const barColor = c.patience > 50 ? 'bg-emerald-500' : c.patience > 25 ? 'bg-amber-400' : 'bg-rose-500';
+
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.dataset.custId = c.id;
+        card.className = 'pop-in btn-pop bg-white/95 hover:bg-amber-50 border-2 border-orange-200 rounded-3xl p-3 text-right flex flex-col justify-between gap-2 shadow-md';
+        card.innerHTML = `
+          <div class="flex items-center justify-between w-full">
+            <div class="flex items-center gap-2">
+              <span class="text-3xl">${c.avatar}</span>
+              <div>
+                <div class="font-black text-sm text-orange-950">${c.name}</div>
+                <div class="text-[11px] font-bold text-orange-600">לחץ להגשת פיצה</div>
+              </div>
+            </div>
+            <div class="bg-orange-100 px-2.5 py-1 rounded-xl text-sm font-black">
+              ${sauceObj ? sauceObj.icon : ''} ${c.order.hasCheese ? '🧀' : ''} ${topIcons}
+            </div>
+          </div>
+          <div class="text-xs font-bold text-stone-700 bg-stone-100 rounded-xl px-2.5 py-1.5 w-full">
+            רוצה: ${describePizza(c.order)}
+          </div>
+          <div class="w-full h-2 bg-stone-200 rounded-full overflow-hidden">
+            <div data-patience-bar class="h-full ${barColor} transition-all duration-200" style="width: ${Math.max(0, c.patience)}%"></div>
+          </div>
+        `;
+        card.addEventListener('click', () => serveCustomer(c.id));
+        row.appendChild(card);
+      });
+    }
+
+    function updateCustomersPatienceUI() {
+      customers.forEach(c => {
+        const card = document.querySelector(`#customers-row button[data-cust-id="${c.id}"]`);
+        if (!card) return;
+        const bar = card.querySelector('[data-patience-bar]');
+        if (!bar) return;
+        const barColor = c.patience > 50 ? 'bg-emerald-500' : c.patience > 25 ? 'bg-amber-400' : 'bg-rose-500';
+        bar.className = `h-full ${barColor} transition-all duration-200`;
+        bar.style.width = `${Math.max(0, c.patience)}%`;
+      });
+    }
+
+    // =========================================================================
+    // 7. חנות שדרוגים, הודעות ולולאת זמן
+    // =========================================================================
+    function toast(msg, color = 'emerald') {
+      const el = document.getElementById('status-toast');
+      el.textContent = msg;
+      el.className = `text-xs sm:text-sm font-black px-3 py-0.5 rounded-full shadow-sm ${
+        color === 'red' ? 'text-rose-700 bg-rose-100' :
+        color === 'orange' ? 'text-amber-800 bg-amber-100' :
+        'text-emerald-800 bg-emerald-100'
+      }`;
+    }
+
+    function updateHeader() {
+      document.getElementById('ui-money').textContent = `${money} ₪`;
+      document.getElementById('ui-served').textContent = servedCount;
+      document.getElementById('ui-day').textContent = Math.floor(servedCount / 5) + 1;
+      document.getElementById('ui-streak').textContent = `x${streak}`;
+      document.getElementById('modal-money').textContent = `${money} ₪`;
+    }
+
+    function renderUpgradesModal() {
+      updateHeader();
+      const list = document.getElementById('upgrades-list');
+      list.innerHTML = '';
+      UPGRADES.forEach(u => {
+        const isMax = u.level >= u.max;
+        const cost = u.baseCost * u.level;
+        const canBuy = !isMax && money >= cost;
+        const row = document.createElement('div');
+        row.className = 'bg-orange-50 border-2 border-orange-200 rounded-2xl p-3 flex items-center justify-between gap-2';
+        row.innerHTML = `
+          <div>
+            <div class="font-black text-sm text-orange-950">${u.name} <span class="text-xs text-orange-600">(רמה ${u.level}/${u.max})</span></div>
+            <div class="text-xs text-stone-600">${u.desc}</div>
+          </div>
+          <button type="button" class="btn-pop px-3.5 py-2 rounded-xl font-black text-xs ${
+            isMax ? 'bg-emerald-200 text-emerald-900' :
+            canBuy ? 'bg-amber-400 text-stone-950' : 'bg-stone-300 text-stone-500'
+          }">
+            ${isMax ? 'מקסימום ✓' : `${cost} ₪`}
+          </button>
+        `;
+        row.querySelector('button').addEventListener('click', () => {
+          if (!isMax && money >= cost) {
+            money -= cost;
+            u.level++;
+            sfx.cash();
+            renderUpgradesModal();
+          }
+        });
+        list.appendChild(row);
+      });
+    }
+
+    function initIngredientsBar() {
+      const grid = document.getElementById('ingredients-grid');
+      grid.innerHTML = '';
+      INGREDIENTS.forEach(item => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-pop bg-amber-50 hover:bg-orange-100 border-2 border-orange-200 rounded-2xl py-2 px-1 flex flex-col items-center justify-center gap-0.5';
+        btn.innerHTML = `
+          <span class="text-2xl sm:text-3xl">${item.icon}</span>
+          <span class="text-[11px] sm:text-xs font-black text-orange-950">${item.name}</span>
+        `;
+        btn.addEventListener('click', () => addIngredient(item.id));
+        grid.appendChild(btn);
+      });
+    }
+
+    setInterval(() => {
+      if (ovenState.active) {
+        const ovenLvl = UPGRADES.find(u => u.id === 'ovenSpeed').level;
+        ovenState.progress += 3.2 + ovenLvl * 1.1;
+        if (ovenState.progress >= 125 && !ovenState.burned) {
+          ovenState.burned = true;
+          sfx.burn();
+          toast('הפיצה נשרפה בתנור! הוצא אותה וזרוק לפח 🔥💨', 'red');
+        }
+        updateOvenUI();
+      }
+
+      const patienceLvl = UPGRADES.find(u => u.id === 'patience').level;
+      const drain = Math.max(0.3, 0.75 - patienceLvl * 0.14);
+      let listReplaced = false;
+      for (let i = customers.length - 1; i >= 0; i--) {
+        customers[i].patience -= drain;
+        if (customers[i].patience <= 0) {
+          toast(`${customers[i].name} התייאש ועזב את הפיצרייה! 😠`, 'red');
+          streak = 1;
+          sfx.burn();
+          customers.splice(i, 1);
+          customers.push(createCustomer());
+          updateHeader();
+          listReplaced = true;
+        }
+      }
+      if (listReplaced) renderCustomers();
+      else updateCustomersPatienceUI();
+    }, 250);
+
+    document.getElementById('btn-bake').addEventListener('click', putInOven);
+    document.getElementById('btn-trash').addEventListener('click', () => {
+      resetTablePizza();
+      toast('המגש נוקה!', 'orange');
+    });
+    document.getElementById('btn-take-out').addEventListener('click', takeOutOfOven);
+
+    const upgradesModal = document.getElementById('upgrades-modal');
+    document.getElementById('btn-upgrades').addEventListener('click', () => {
+      renderUpgradesModal();
+      upgradesModal.classList.remove('hidden');
+      upgradesModal.classList.add('flex');
+    });
+    document.getElementById('btn-close-upgrades').addEventListener('click', () => {
+      upgradesModal.classList.add('hidden');
+      upgradesModal.classList.remove('flex');
+    });
+
+    initIngredientsBar();
+    customers = [createCustomer(), createCustomer(), createCustomer()];
+    renderCustomers();
+    renderPizzaSVG();
+    updateHeader();
+  </script>
+</body>
+</html>

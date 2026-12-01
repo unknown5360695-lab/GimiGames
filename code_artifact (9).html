@@ -1,0 +1,1910 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>מרוץ הסייבר התלת-מימדי</title>
+    <!-- טעינת ספריות Three.js לתלת-מימד ו-Tone.js לסאונד -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Rubik:wght@400;700;900&display=swap');
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            font-family: 'Rubik', sans-serif;
+            background-color: #050510;
+            color: #ffffff;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: grab;
+        }
+
+        canvas:active {
+            cursor: grabbing;
+        }
+
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            pointer-events: none;
+            z-index: 10;
+            gap: 10px;
+        }
+
+        .hud-box {
+            background: rgba(10, 15, 35, 0.78);
+            border: 2px solid #00f3ff;
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.4);
+            padding: 10px 18px;
+            border-radius: 16px;
+            backdrop-filter: blur(6px);
+            text-align: center;
+            min-width: 100px;
+        }
+
+        .hud-label {
+            font-size: 0.78rem;
+            color: #88e8ff;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .hud-value {
+            font-size: 1.55rem;
+            font-weight: 900;
+            color: #ffffff;
+            text-shadow: 0 0 10px #00f3ff;
+        }
+
+        #status-bars {
+            position: absolute;
+            top: 95px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+            pointer-events: none;
+            z-index: 10;
+            width: 90%;
+        }
+
+        .badge-status {
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-weight: 700;
+            font-size: 0.92rem;
+            backdrop-filter: blur(4px);
+            animation: pulseBadge 0.8s infinite alternate;
+        }
+
+        @keyframes pulseBadge {
+            from { transform: scale(1); }
+            to { transform: scale(1.06); }
+        }
+
+        .overlay-screen {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at center, rgba(15, 20, 45, 0.88) 0%, rgba(5, 5, 16, 0.96) 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            z-index: 20;
+            padding: 20px;
+            transition: opacity 0.3s ease;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        h1 {
+            font-size: clamp(2.2rem, 6vw, 4.2rem);
+            font-weight: 900;
+            background: linear-gradient(90deg, #00f3ff, #ff00ea, #00ff88);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 12px;
+            text-shadow: 0 0 30px rgba(0, 243, 255, 0.3);
+        }
+
+        p.subtitle {
+            font-size: clamp(1rem, 2.5vw, 1.25rem);
+            color: #cbd5e1;
+            max-width: 560px;
+            margin-bottom: 24px;
+            line-height: 1.5;
+        }
+
+        .controls-info {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 12px;
+            margin-bottom: 28px;
+        }
+
+        .key-badge {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            padding: 8px 14px;
+            border-radius: 12px;
+            font-size: 0.9rem;
+            color: #00f3ff;
+        }
+
+        .btn-cyber {
+            background: linear-gradient(135deg, #00f3ff 0%, #0066ff 100%);
+            color: #050510;
+            font-family: 'Rubik', sans-serif;
+            font-size: 1.4rem;
+            font-weight: 900;
+            padding: 16px 46px;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 0 25px rgba(0, 243, 255, 0.6), inset 0 2px 4px rgba(255, 255, 255, 0.6);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .btn-cyber:hover {
+            transform: translateY(-3px) scale(1.04);
+            box-shadow: 0 0 35px rgba(0, 243, 255, 0.9), inset 0 2px 6px rgba(255, 255, 255, 0.8);
+        }
+
+        .btn-cyber:active {
+            transform: translateY(1px) scale(0.98);
+        }
+
+        #mobile-controls {
+            position: absolute;
+            bottom: 22px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 16px;
+            align-items: center;
+            z-index: 15;
+        }
+
+        .control-btn {
+            width: 68px;
+            height: 68px;
+            border-radius: 50%;
+            background: rgba(15, 25, 50, 0.75);
+            border: 2px solid #00f3ff;
+            color: #00f3ff;
+            font-size: 1.6rem;
+            font-weight: bold;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.3);
+            backdrop-filter: blur(4px);
+            transition: background 0.1s, transform 0.1s;
+        }
+
+        .control-btn:active {
+            background: rgba(0, 243, 255, 0.4);
+            transform: scale(0.92);
+        }
+
+        .fire-btn {
+            width: 80px;
+            height: 80px;
+            border-color: #ff2a55;
+            background: rgba(255, 42, 85, 0.2);
+            color: #ff2a55;
+            font-size: 1.7rem;
+            box-shadow: 0 0 20px rgba(255, 42, 85, 0.45);
+        }
+
+        .fire-btn:active {
+            background: rgba(255, 42, 85, 0.5);
+        }
+
+        .jump-btn {
+            width: 80px;
+            height: 80px;
+            border-color: #00ff88;
+            background: rgba(0, 255, 136, 0.18);
+            color: #00ff88;
+            font-size: 1.7rem;
+            box-shadow: 0 0 20px rgba(0, 255, 136, 0.4);
+        }
+
+        .jump-btn:active {
+            background: rgba(0, 255, 136, 0.45);
+        }
+
+        .ability-btn {
+            width: 62px;
+            height: 62px;
+            border-radius: 50%;
+            font-size: 1.4rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            backdrop-filter: blur(4px);
+            transition: transform 0.1s, opacity 0.2s;
+        }
+
+        .ability-btn:active {
+            transform: scale(0.9);
+        }
+
+        .ship-selector {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 22px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .ship-card {
+            background: rgba(15, 25, 55, 0.8);
+            border: 2px solid rgba(0, 243, 255, 0.35);
+            border-radius: 16px;
+            padding: 12px 16px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            min-width: 145px;
+        }
+
+        .ship-card.selected {
+            border-color: #00f3ff;
+            background: rgba(0, 243, 255, 0.18);
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.5);
+            transform: translateY(-3px);
+        }
+
+        .ship-card h3 {
+            font-size: 1rem;
+            color: #ffffff;
+            margin-bottom: 4px;
+        }
+
+        .ship-card span {
+            font-size: 0.78rem;
+            color: #88e8ff;
+        }
+
+        .diff-selector {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 18px;
+            justify-content: center;
+        }
+
+        .diff-btn {
+            background: rgba(15, 25, 55, 0.8);
+            border: 2px solid rgba(255, 255, 255, 0.25);
+            color: #cbd5e1;
+            font-family: 'Rubik', sans-serif;
+            font-size: 1rem;
+            font-weight: 700;
+            padding: 10px 24px;
+            border-radius: 14px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .diff-btn.selected[data-diff="easy"] {
+            border-color: #00ff88;
+            background: rgba(0, 255, 136, 0.2);
+            color: #00ff88;
+            box-shadow: 0 0 18px rgba(0, 255, 136, 0.45);
+        }
+
+        .diff-btn.selected[data-diff="hard"] {
+            border-color: #ff2a55;
+            background: rgba(255, 42, 85, 0.22);
+            color: #ff5577;
+            box-shadow: 0 0 18px rgba(255, 42, 85, 0.5);
+        }
+
+        #top-actions {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 10px;
+            z-index: 25;
+        }
+
+        .top-icon-btn {
+            background: rgba(10, 15, 35, 0.78);
+            border: 1px solid #00f3ff;
+            color: #ffffff;
+            padding: 8px 14px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-family: 'Rubik', sans-serif;
+            font-size: 1.05rem;
+            font-weight: 700;
+            backdrop-filter: blur(4px);
+            transition: transform 0.15s ease, background 0.15s ease;
+        }
+
+        .top-icon-btn:hover {
+            background: rgba(0, 243, 255, 0.25);
+            transform: scale(1.06);
+        }
+
+        #final-score-box {
+            background: rgba(255, 0, 234, 0.15);
+            border: 2px solid #ff00ea;
+            padding: 18px 36px;
+            border-radius: 20px;
+            margin-bottom: 24px;
+        }
+
+        .hint-camera {
+            position: absolute;
+            bottom: 112px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.82rem;
+            color: rgba(255, 255, 255, 0.55);
+            pointer-events: none;
+            z-index: 10;
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="top-actions">
+        <button id="home-btn" class="top-icon-btn hidden" title="חזרה למסך הבית">🏠 בית</button>
+        <button id="mute-btn" class="top-icon-btn" title="השתק / הפעל סאונד">🔊</button>
+    </div>
+
+    <div id="hud">
+        <div class="hud-box">
+            <div class="hud-label">ניקוד</div>
+            <div class="hud-value" id="score-display">0</div>
+        </div>
+        <div class="hud-box" style="border-color: #ffaa00; box-shadow: 0 0 15px rgba(255, 170, 0, 0.4);">
+            <div class="hud-label" style="color: #ffdd88;">תחמושת לייזר</div>
+            <div class="hud-value" id="ammo-display" style="text-shadow: 0 0 10px #ffaa00;">⚡ 4</div>
+        </div>
+        <div class="hud-box" style="border-color: #00ff88; box-shadow: 0 0 15px rgba(0, 255, 136, 0.4);">
+            <div class="hud-label" style="color: #88ffbb;">אנרגיית על</div>
+            <div class="hud-value" id="energy-display" style="text-shadow: 0 0 10px #00ff88;">100%</div>
+        </div>
+        <div class="hud-box" style="border-color: #ff00ea; box-shadow: 0 0 15px rgba(255, 0, 234, 0.4);">
+            <div class="hud-label" style="color: #ff99f5;">שיא</div>
+            <div class="hud-value" id="highscore-display" style="text-shadow: 0 0 10px #ff00ea;">0</div>
+        </div>
+    </div>
+
+    <div id="status-bars">
+        <div id="combo-badge" class="badge-status hidden" style="background: rgba(0, 255, 136, 0.2); border: 2px solid #00ff88; color: #00ff88;">קומבו x2!</div>
+        <div id="fever-badge" class="badge-status hidden" style="background: rgba(255, 215, 0, 0.3); border: 2px solid #ffd700; color: #ffd700;">🌟 מצב סופר-נובה!</div>
+        <div id="slowmo-badge" class="badge-status hidden" style="background: rgba(0, 150, 255, 0.3); border: 2px solid #38bdf8; color: #7dd3fc;">⏳ האטת זמן (Slow-Mo)</div>
+        <div id="drone-badge" class="badge-status hidden" style="background: rgba(20, 240, 200, 0.25); border: 2px solid #14f0c8; color: #5eead4;">🤖 רחפן קרב פעיל</div>
+        <div id="shield-badge" class="badge-status hidden" style="background: rgba(0, 170, 255, 0.25); border: 2px solid #00aaff; color: #00aaff;">🛡️ מגן פעיל</div>
+        <div id="magnet-badge" class="badge-status hidden" style="background: rgba(212, 0, 255, 0.25); border: 2px solid #d400ff; color: #ea80ff;">🧲 מגנט יהלומים</div>
+        <div id="triple-badge" class="badge-status hidden" style="background: rgba(255, 102, 0, 0.25); border: 2px solid #ff6600; color: #ffaa66;">🔱 ירי משולש</div>
+    </div>
+
+    <div id="start-screen" class="overlay-screen">
+        <h1>מרוץ הסייבר 3D</h1>
+        <p class="subtitle">בחר חללית, טוס במנהרת גליל 360°, האט את הזמן ושחרר גלי הלם!</p>
+        
+        <div class="ship-selector" id="ship-selector">
+            <div class="ship-card selected" data-ship="viper">
+                <h3>🚀 צפע סייבר</h3>
+                <span>מאוזנת • קפיצה גבוהה</span>
+            </div>
+            <div class="ship-card" data-ship="phantom">
+                <h3>⚡ פאנטום ניאון</h3>
+                <span>סיבוב זריז • טעינת אנרגיה מהירה</span>
+            </div>
+            <div class="ship-card" data-ship="titan">
+                <h3>🔥 טיטאן קרב</h3>
+                <span>8 טילי לייזר • מתחיל עם מגן</span>
+            </div>
+        </div>
+
+        <div class="diff-selector" id="diff-selector">
+            <button class="diff-btn selected" data-diff="easy">🟢 מצב קל</button>
+            <button class="diff-btn" data-diff="hard">🔴 מצב קשה</button>
+        </div>
+
+        <div class="controls-info">
+            <div class="key-badge">⬅️ ➡️ סיבוב 360° (A / D)</div>
+            <div class="key-badge">⬆️ קפיצה (Space / רווח)</div>
+            <div class="key-badge">🔥 ירי (W / חץ למעלה)</div>
+            <div class="key-badge">⏳ Shift להאטת זמן</div>
+            <div class="key-badge">💥 E לגל הלם EMP</div>
+        </div>
+        <button class="btn-cyber" id="start-btn">התחל טיסה</button>
+    </div>
+
+    <div id="gameover-screen" class="overlay-screen hidden">
+        <h1 style="background: linear-gradient(90deg, #ff2a55, #ffaa00); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">התנגשות!</h1>
+        <p class="subtitle">החללית שלך התרסקה במנהרת הסייבר. מוכן לסיבוב נוסף?</p>
+        <div id="final-score-box">
+            <div class="hud-label" style="color: #ff99f5;">ניקוד סופי</div>
+            <div class="hud-value" id="final-score" style="font-size: 2.5rem; text-shadow: 0 0 15px #ff00ea;">0</div>
+        </div>
+        <div style="display: flex; gap: 14px; flex-wrap: wrap; justify-content: center;">
+            <button class="btn-cyber" id="restart-btn">שחק שוב</button>
+            <button class="btn-cyber" id="gameover-home-btn" style="background: linear-gradient(135deg, #a855f7 0%, #6366f1 100%); color: #fff;">🏠 בית</button>
+        </div>
+    </div>
+
+    <div class="hint-camera">Shift: האטת זמן | E: גל הלם | רווח: קפיצה | חץ למעלה: לייזר</div>
+
+    <div id="mobile-controls">
+        <button class="control-btn" id="btn-right" aria-label="ימינה">➔</button>
+        <button class="ability-btn" id="btn-slowmo" style="background: rgba(56, 189, 248, 0.2); border: 2px solid #38bdf8; color: #38bdf8;" title="האטת זמן (Shift)">⏳</button>
+        <button class="control-btn fire-btn" id="btn-fire" aria-label="ירי">🔥</button>
+        <button class="control-btn jump-btn" id="btn-jump" aria-label="קפיצה">⬆️</button>
+        <button class="ability-btn" id="btn-emp" style="background: rgba(0, 255, 136, 0.2); border: 2px solid #00ff88; color: #00ff88;" title="גל הלם (E)">💥</button>
+        <button class="control-btn" id="btn-left" style="transform: rotate(180deg);" aria-label="שמאלה">➔</button>
+    </div>
+</div>
+
+<script>
+    // ==========================================
+    // משתנים גלובליים והגדרות משחק
+    // ==========================================
+    let scene, camera, renderer;
+    let playerShip, engineGlow, shieldSphere, wingmanDrone;
+    let tunnelRings = [];
+    let tunnelLines = [];
+    let obstacles = [];
+    let collectibles = [];
+    let powerUps = [];
+    let boostPads = [];
+    let warpPortals = [];
+    let lasers = [];
+    let shockwaves = [];
+    let particles = [];
+    let stars;
+
+    // מצב המשחק
+    let gameState = 'MENU'; // MENU, PLAYING, GAMEOVER
+    let selectedShipType = 'viper'; // viper, phantom, titan
+    let difficulty = 'easy'; // easy, hard
+    let score = 0;
+    let highScore = localStorage.getItem('cyberRunnerHighScore') || 0;
+    let baseSpeed = 0.52;
+    let currentSpeed = 0.52;
+    let frameCount = 0;
+
+    // מכניקות כיף מתקדמות ויכולות מיוחדות
+    let ammo = 4;
+    let maxAmmo = 6;
+    let ammoRegenTimer = 0;
+    let specialEnergy = 100; // 0 עד 100 עבור האטת זמן וגל הלם
+    let isSlowMo = false;
+    let droneTimer = 0;
+    let droneFireCooldown = 0;
+    let combo = 1;
+    let comboTimer = 0;
+    let hasShield = false;
+    let magnetTimer = 0;
+    let tripleShotTimer = 0;
+    let turboTimer = 0;
+    let feverTimer = 0;
+    let screenShake = 0;
+
+    // תנועת שחקן במרחב גלילי (360 מעלות)
+    const tunnelRadius = 7.5;
+    let playerAngle = 0;
+    let targetAngle = 0;
+    let radialHeight = 0.95;
+    let velocityRadial = 0;
+    let isGrounded = true;
+    let jumpSpin = 0;
+    const gravity = -0.025;
+    let jumpForce = 0.46;
+    let angularMoveSpeed = 0.045;
+    let keys = { left: false, right: false };
+
+    // שליטת מצלמה בעזרת עכבר
+    let isDragging = false;
+    let previousMousePosition = { x: 0, y: 0 };
+    let cameraOffset = { x: 0, y: 0, z: 10.5 };
+    let smoothedCamAngle = 0;
+
+    // רכיבי ממשק המשתמש (DOM Elements)
+    const scoreDisplay = document.getElementById('score-display');
+    const ammoDisplay = document.getElementById('ammo-display');
+    const energyDisplay = document.getElementById('energy-display');
+    const highScoreDisplay = document.getElementById('highscore-display');
+    const finalScoreDisplay = document.getElementById('final-score');
+    const startScreen = document.getElementById('start-screen');
+    const gameoverScreen = document.getElementById('gameover-screen');
+    const startBtn = document.getElementById('start-btn');
+    const restartBtn = document.getElementById('restart-btn');
+    const homeBtn = document.getElementById('home-btn');
+    const gameoverHomeBtn = document.getElementById('gameover-home-btn');
+    const muteBtn = document.getElementById('mute-btn');
+
+    const comboBadge = document.getElementById('combo-badge');
+    const feverBadge = document.getElementById('fever-badge');
+    const slowmoBadge = document.getElementById('slowmo-badge');
+    const droneBadge = document.getElementById('drone-badge');
+    const shieldBadge = document.getElementById('shield-badge');
+    const magnetBadge = document.getElementById('magnet-badge');
+    const tripleBadge = document.getElementById('triple-badge');
+
+    highScoreDisplay.innerText = highScore;
+
+    // בחירת דגם חללית בהאנגר
+    document.querySelectorAll('.ship-card').forEach(card => {
+        card.addEventListener('click', () => {
+            document.querySelectorAll('.ship-card').forEach(c => c.classList.remove('selected'));
+            card.classList.add('selected');
+            selectedShipType = card.dataset.ship;
+            updateShipAppearance();
+        });
+    });
+
+    // בחירת רמת קושי (קל / קשה)
+    document.querySelectorAll('.diff-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+            difficulty = btn.dataset.diff;
+        });
+    });
+
+    // מערכת סאונד ומוזיקה (Tone.js)
+    let audioInitialized = false;
+    let isMuted = false;
+    let synth, bassSynth, noiseSynth, bgLoop;
+
+    async function initAudio() {
+        if (audioInitialized || typeof Tone === 'undefined') return;
+        try {
+            await Tone.start();
+            synth = new Tone.PolySynth(Tone.Synth).toDestination();
+            synth.volume.value = -8;
+
+            bassSynth = new Tone.MonoSynth({
+                oscillator: { type: "sawtooth" },
+                envelope: { attack: 0.02, decay: 0.2, sustain: 0.2, release: 0.4 },
+                filterEnvelope: { attack: 0.02, decay: 0.1, sustain: 0.2, baseFrequency: 120, octaves: 2 }
+            }).toDestination();
+            bassSynth.volume.value = -12;
+
+            noiseSynth = new Tone.NoiseSynth({
+                noise: { type: "white" },
+                envelope: { attack: 0.01, decay: 0.25, sustain: 0 }
+            }).toDestination();
+            noiseSynth.volume.value = -10;
+
+            const notes = ["C2", "C2", "G2", "A#2", "F2", "F2", "G2", "D#2"];
+            let step = 0;
+            bgLoop = new Tone.Loop((time) => {
+                if (gameState === 'PLAYING' && !isMuted) {
+                    bassSynth.triggerAttackRelease(notes[step % notes.length], "8n", time);
+                    step++;
+                }
+            }, "8n").start(0);
+
+            Tone.Transport.bpm.value = 128;
+            Tone.Transport.start();
+            audioInitialized = true;
+        } catch (err) {
+            console.warn("Audio init skipped:", err);
+        }
+    }
+
+    function playLaserSound() {
+        if (!audioInitialized || isMuted) return;
+        synth.triggerAttackRelease("C6", "32n");
+    }
+
+    function playJumpSound() {
+        if (!audioInitialized || isMuted) return;
+        synth.triggerAttackRelease(["G4", "D5"], "16n");
+    }
+
+    function playCollectSound(comboVal) {
+        if (!audioInitialized || isMuted) return;
+        const scale = ["C5", "D5", "E5", "G5", "A5", "C6", "D6", "E6"];
+        const note = scale[Math.min(comboVal - 1, scale.length - 1)];
+        synth.triggerAttackRelease(note, "16n");
+    }
+
+    function playPowerUpSound() {
+        if (!audioInitialized || isMuted) return;
+        synth.triggerAttackRelease(["C5", "E5", "G5", "C6"], "8n");
+    }
+
+    function playExplosionSound() {
+        if (!audioInitialized || isMuted) return;
+        noiseSynth.triggerAttackRelease("8n");
+    }
+
+    function playCrashSound() {
+        if (!audioInitialized || isMuted) return;
+        noiseSynth.triggerAttackRelease("4n");
+        synth.triggerAttackRelease(["C2", "F#2"], "4n");
+    }
+
+    function playEmpSound() {
+        if (!audioInitialized || isMuted) return;
+        synth.triggerAttackRelease(["C3", "G3", "C4", "G4", "C5"], "4n");
+        noiseSynth.triggerAttackRelease("2n");
+    }
+
+    if (muteBtn) {
+        muteBtn.addEventListener('click', () => {
+            isMuted = !isMuted;
+            muteBtn.innerText = isMuted ? '🔇' : '🔊';
+            if (typeof Tone !== 'undefined') {
+                Tone.Destination.mute = isMuted;
+            }
+        });
+    }
+
+    // ==========================================
+    // פונקציית עזר למיקום על גבי דופן הגליל
+    // ==========================================
+    function setCylinderTransform(obj, angle, heightFromWall, zPos) {
+        const r = tunnelRadius - heightFromWall;
+        // angle = 0 נמצא בתחתית הגליל (x=0, y=-r)
+        const theta = angle - Math.PI / 2;
+        obj.position.set(Math.cos(theta) * r, Math.sin(theta) * r, zPos);
+        // סיבוב האובייקט כך שה-"למעלה" שלו יצביע פנימה למרכז הגליל
+        obj.rotation.z = angle;
+    }
+
+    // ==========================================
+    // אתחול סצנת התלת-מימד (Three.js) - מנהרת גליל
+    // ==========================================
+    function initThree() {
+        if (typeof THREE === 'undefined') {
+            console.error("Three.js failed to load.");
+            return;
+        }
+        const container = document.getElementById('game-container');
+
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x050510);
+        scene.fog = new THREE.FogExp2(0x050510, 0.015);
+
+        camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 200);
+        camera.position.set(0, -3.5, cameraOffset.z);
+        camera.lookAt(0, -2, -15);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.appendChild(renderer.domElement);
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0x00f3ff, 1.2);
+        dirLight.position.set(0, 0, 15);
+        scene.add(dirLight);
+
+        const pointLight = new THREE.PointLight(0xff00ea, 1.8, 40);
+        pointLight.position.set(0, 0, 2);
+        scene.add(pointLight);
+
+        createCylinderTunnel();
+        createStarfield();
+        createPlayerShip();
+
+        window.addEventListener('resize', onWindowResize);
+        setupInputs();
+    }
+
+    function createCylinderTunnel() {
+        // טבעות רשת לאורך הגליל
+        const ringCount = 26;
+        const ringGeo = new THREE.RingGeometry(tunnelRadius - 0.06, tunnelRadius + 0.06, 36);
+        const ringMat = new THREE.MeshBasicMaterial({
+            color: 0x00f3ff,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.45
+        });
+
+        for (let i = 0; i < ringCount; i++) {
+            const ring = new THREE.Mesh(ringGeo, ringMat);
+            ring.position.z = 15 - i * 6;
+            scene.add(ring);
+            tunnelRings.push(ring);
+        }
+
+        // קווי אורך סביב היקף הצינור לתחושת גליל מובהקת
+        const lineCount = 16;
+        const lineGeo = new THREE.BoxGeometry(0.06, 0.06, 160);
+        const lineMat = new THREE.MeshBasicMaterial({
+            color: 0x1e2255,
+            transparent: true,
+            opacity: 0.7
+        });
+
+        for (let i = 0; i < lineCount; i++) {
+            const angle = (i / lineCount) * Math.PI * 2;
+            const line = new THREE.Mesh(lineGeo, lineMat);
+            line.position.set(
+                Math.cos(angle) * tunnelRadius,
+                Math.sin(angle) * tunnelRadius,
+                -60
+            );
+            scene.add(line);
+            tunnelLines.push(line);
+        }
+    }
+
+    function createStarfield() {
+        const starGeometry = new THREE.BufferGeometry();
+        const starCount = 700;
+        const posArray = new Float32Array(starCount * 3);
+
+        for (let i = 0; i < starCount * 3; i += 3) {
+            const r = Math.random() * (tunnelRadius - 1.2);
+            const theta = Math.random() * Math.PI * 2;
+            posArray[i] = Math.cos(theta) * r;
+            posArray[i + 1] = Math.sin(theta) * r;
+            posArray[i + 2] = (Math.random() - 0.85) * 180;
+        }
+
+        starGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+        const starMaterial = new THREE.PointsMaterial({
+            size: 0.25,
+            color: 0x88f3ff,
+            transparent: true,
+            opacity: 0.75
+        });
+
+        stars = new THREE.Points(starGeometry, starMaterial);
+        scene.add(stars);
+    }
+
+    function createPlayerShip() {
+        playerShip = new THREE.Group();
+
+        const bodyGeo = new THREE.ConeGeometry(0.65, 2.5, 6);
+        bodyGeo.rotateX(-Math.PI / 2);
+        const bodyMat = new THREE.MeshStandardMaterial({
+            color: 0x00f3ff,
+            emissive: 0x005577,
+            roughness: 0.2,
+            metalness: 0.8
+        });
+        const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+        playerShip.add(bodyMesh);
+
+        const wingGeo = new THREE.BoxGeometry(2.4, 0.12, 0.85);
+        const wingMat = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            emissive: 0x222244,
+            metalness: 0.7
+        });
+        const wings = new THREE.Mesh(wingGeo, wingMat);
+        wings.position.set(0, 0, 0.4);
+        playerShip.add(wings);
+
+        const glowGeo = new THREE.SphereGeometry(0.32, 16, 16);
+        const glowMat = new THREE.MeshBasicMaterial({ color: 0xff00ea });
+        engineGlow = new THREE.Mesh(glowGeo, glowMat);
+        engineGlow.position.set(0, 0, 1.3);
+        playerShip.add(engineGlow);
+
+        const shieldGeo = new THREE.SphereGeometry(1.65, 24, 24);
+        const shieldMat = new THREE.MeshBasicMaterial({
+            color: 0x00aaff,
+            transparent: true,
+            opacity: 0.28,
+            wireframe: true
+        });
+        shieldSphere = new THREE.Mesh(shieldGeo, shieldMat);
+        shieldSphere.visible = false;
+        playerShip.add(shieldSphere);
+
+        // רחפן קרב מלווה (Wingman Drone)
+        wingmanDrone = new THREE.Group();
+        const dBody = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.35, 0),
+            new THREE.MeshStandardMaterial({ color: 0x14f0c8, emissive: 0x008866 })
+        );
+        const dRing = new THREE.Mesh(
+            new THREE.TorusGeometry(0.5, 0.05, 8, 16),
+            new THREE.MeshBasicMaterial({ color: 0xffffff })
+        );
+        dRing.rotation.x = Math.PI / 2;
+        wingmanDrone.add(dBody, dRing);
+        wingmanDrone.visible = false;
+        scene.add(wingmanDrone);
+
+        setCylinderTransform(playerShip, 0, 0.95, 2);
+        scene.add(playerShip);
+    }
+
+    function updateShipAppearance() {
+        if (!playerShip) return;
+        const bodyMesh = playerShip.children[0];
+        if (selectedShipType === 'viper') {
+            bodyMesh.material.color.setHex(0x00f3ff);
+            bodyMesh.material.emissive.setHex(0x005577);
+            playerShip.scale.set(1, 1, 1);
+        } else if (selectedShipType === 'phantom') {
+            bodyMesh.material.color.setHex(0xd400ff);
+            bodyMesh.material.emissive.setHex(0x550077);
+            playerShip.scale.set(0.85, 0.85, 1.15);
+        } else if (selectedShipType === 'titan') {
+            bodyMesh.material.color.setHex(0xff6600);
+            bodyMesh.material.emissive.setHex(0x772200);
+            playerShip.scale.set(1.25, 1.1, 0.95);
+        }
+    }
+
+    // ==========================================
+    // קפיצה, ירי, האטת זמן וגל הלם EMP
+    // ==========================================
+    function toggleSlowMo(forceState) {
+        if (gameState !== 'PLAYING') return;
+        if (typeof forceState === 'boolean') {
+            isSlowMo = forceState && specialEnergy > 5;
+        } else {
+            isSlowMo = !isSlowMo && specialEnergy > 10;
+        }
+        if (isSlowMo) {
+            slowmoBadge.classList.remove('hidden');
+        } else {
+            slowmoBadge.classList.add('hidden');
+        }
+    }
+
+    function triggerEmpShockwave() {
+        if (gameState !== 'PLAYING' || specialEnergy < 100) return;
+        specialEnergy = 0;
+        updateEnergyUI();
+        playEmpSound();
+        screenShake = 0.7;
+
+        // יצירת טבעת פלזמה מתרחבת לאורך המנהרה
+        const waveGeo = new THREE.TorusGeometry(tunnelRadius - 0.5, 0.35, 16, 36);
+        const waveMat = new THREE.MeshBasicMaterial({
+            color: 0x00ff88,
+            transparent: true,
+            opacity: 0.9
+        });
+        const wave = new THREE.Mesh(waveGeo, waveMat);
+        wave.position.set(0, 0, playerShip.position.z - 2);
+        scene.add(wave);
+        shockwaves.push(wave);
+
+        // השמדת כל המכשולים בטווח 90 יחידות קדימה!
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+            const obs = obstacles[i];
+            if (obs.position.z > -95) {
+                score += 100 * combo;
+                createExplosion(obs.position, 0x00ff88, 22);
+                scene.remove(obs);
+                obstacles.splice(i, 1);
+            }
+        }
+    }
+
+    function updateEnergyUI() {
+        energyDisplay.innerText = Math.floor(specialEnergy) + '%';
+        energyDisplay.style.color = specialEnergy >= 100 ? '#00ff88' : '#ffffff';
+    }
+
+    function jumpShip() {
+        if (gameState !== 'PLAYING' || !isGrounded) return;
+        velocityRadial = jumpForce;
+        isGrounded = false;
+        jumpSpin = Math.PI * 2;
+        playJumpSound();
+        createExplosion(playerShip.position, 0x00f3ff, 10);
+    }
+
+    function fireLaser() {
+        if (gameState !== 'PLAYING' || ammo <= 0) return;
+        ammo--;
+        updateAmmoUI();
+        playLaserSound();
+        screenShake = 0.15;
+
+        const angleOffsets = tripleShotTimer > 0 ? [-0.15, 0, 0.15] : [0];
+
+        angleOffsets.forEach((angOffset) => {
+            const laserGeo = new THREE.BoxGeometry(0.25, 0.25, 3.2);
+            const laserMat = new THREE.MeshBasicMaterial({ 
+                color: tripleShotTimer > 0 ? 0xffaa00 : 0x00ffff 
+            });
+            const laser = new THREE.Mesh(laserGeo, laserMat);
+            const fireAngle = playerAngle + angOffset;
+            setCylinderTransform(laser, fireAngle, radialHeight, playerShip.position.z - 1.5);
+            laser.userData = { 
+                angle: fireAngle, 
+                height: radialHeight,
+                angularVel: angOffset * 0.08
+            };
+            scene.add(laser);
+            lasers.push(laser);
+        });
+    }
+
+    function fireDroneLaser() {
+        if (!wingmanDrone || !wingmanDrone.visible) return;
+        const laserGeo = new THREE.BoxGeometry(0.18, 0.18, 2.5);
+        const laserMat = new THREE.MeshBasicMaterial({ color: 0x14f0c8 });
+        const laser = new THREE.Mesh(laserGeo, laserMat);
+        const fireAngle = playerAngle + 0.16;
+        setCylinderTransform(laser, fireAngle, radialHeight + 0.4, playerShip.position.z - 1.2);
+        laser.userData = { angle: fireAngle, height: radialHeight + 0.4, angularVel: 0 };
+        scene.add(laser);
+        lasers.push(laser);
+    }
+
+    function updateAmmoUI() {
+        ammoDisplay.innerText = '⚡ ' + ammo;
+    }
+
+    // ==========================================
+    // יצירת מכשולים, גבישים, בלוקים מתפוצצים ופורטלים
+    // ==========================================
+    function spawnRandomEntity() {
+        const spawnZ = -125;
+        const randomAngle = Math.random() * Math.PI * 2;
+        const roll = Math.random();
+
+        if (roll < 0.56) {
+            const shapeType = Math.floor(Math.random() * 6);
+            let geo;
+            let heightFromWall = 1.0;
+            let angularSpeed = 0;
+            let isExplosiveBarrel = false;
+            let isLaserGate = false;
+
+            if (shapeType === 0) {
+                geo = new THREE.BoxGeometry(2.3, 1.35, 1.8);
+                heightFromWall = 0.68;
+            } else if (shapeType === 1) {
+                geo = new THREE.CylinderGeometry(0.65, 0.85, 4.2, 8);
+                heightFromWall = 2.1;
+            } else if (shapeType === 2) {
+                geo = new THREE.OctahedronGeometry(1.25, 0);
+                heightFromWall = 1.3;
+            } else if (shapeType === 3) {
+                geo = new THREE.BoxGeometry(2.5, 1.4, 1.2);
+                heightFromWall = 0.7;
+                angularSpeed = (Math.random() < 0.5 ? 1 : -1) * (0.015 + Math.random() * 0.015);
+            } else if (shapeType === 4) {
+                // חבית נפץ אדומה! ירי בה מפוצץ את כל המכשולים שבסביבתה
+                geo = new THREE.CylinderGeometry(0.85, 0.85, 1.8, 12);
+                heightFromWall = 0.9;
+                isExplosiveBarrel = true;
+            } else {
+                // שער לייזר חצי-היקפי מסתובב (דורש מעבר בצד הפנוי)
+                geo = new THREE.TorusGeometry(tunnelRadius - 0.8, 0.35, 8, 24, Math.PI * 1.15);
+                heightFromWall = tunnelRadius;
+                angularSpeed = (Math.random() < 0.5 ? 1 : -1) * 0.018;
+                isLaserGate = true;
+            }
+
+            const colors = [0xff2a55, 0xff5500, 0xff0055, 0xff0099];
+            const chosenColor = isExplosiveBarrel ? 0xff1100 : (isLaserGate ? 0xff00cc : colors[Math.floor(Math.random() * colors.length)]);
+
+            const mat = new THREE.MeshStandardMaterial({
+                color: chosenColor,
+                emissive: chosenColor,
+                emissiveIntensity: isExplosiveBarrel ? 0.8 : 0.45,
+                roughness: 0.3
+            });
+
+            const obstacle = new THREE.Mesh(geo, mat);
+            if (isLaserGate) {
+                obstacle.position.set(0, 0, spawnZ);
+                obstacle.rotation.z = randomAngle;
+            } else {
+                setCylinderTransform(obstacle, randomAngle, heightFromWall, spawnZ);
+            }
+            
+            const edges = new THREE.EdgesGeometry(geo);
+            const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: isExplosiveBarrel ? 0xffff00 : 0xffffff }));
+            obstacle.add(line);
+
+            obstacle.userData = {
+                angle: randomAngle,
+                heightFromWall: heightFromWall,
+                angularSpeed: angularSpeed,
+                rotSpeed: (Math.random() - 0.5) * 0.06,
+                isRotating: shapeType === 2,
+                isExplosiveBarrel: isExplosiveBarrel,
+                isLaserGate: isLaserGate,
+                color: chosenColor
+            };
+
+            scene.add(obstacle);
+            obstacles.push(obstacle);
+
+        } else if (roll < 0.80) {
+            // גביש ניקוד
+            const isHighGem = Math.random() < 0.35;
+            const gemHeight = isHighGem ? 2.9 : 1.15;
+            const gemGeo = new THREE.OctahedronGeometry(0.85, 0);
+            const gemMat = new THREE.MeshStandardMaterial({
+                color: isHighGem ? 0xffd700 : 0x00ff88,
+                emissive: isHighGem ? 0xaa7700 : 0x00aa44,
+                emissiveIntensity: 0.7,
+                metalness: 0.9,
+                roughness: 0.1
+            });
+
+            const gem = new THREE.Mesh(gemGeo, gemMat);
+            setCylinderTransform(gem, randomAngle, gemHeight, spawnZ);
+            gem.userData = { isSuperGem: isHighGem, angle: randomAngle, height: gemHeight };
+            scene.add(gem);
+            collectibles.push(gem);
+
+        } else if (roll < 0.90) {
+            // כוחות-על (מגן, מגנט, ירי משולש, או רחפן קרב!)
+            const puRoll = Math.random();
+            let type = 'SHIELD';
+            let puColor = 0x00aaff;
+            if (puRoll < 0.25) {
+                type = 'SHIELD';
+                puColor = 0x00aaff;
+            } else if (puRoll < 0.50) {
+                type = 'MAGNET';
+                puColor = 0xd400ff;
+            } else if (puRoll < 0.75) {
+                type = 'TRIPLE';
+                puColor = 0xff6600;
+            } else {
+                type = 'DRONE';
+                puColor = 0x14f0c8;
+            }
+
+            const puGeo = new THREE.TorusGeometry(0.75, 0.22, 12, 24);
+            const puMat = new THREE.MeshStandardMaterial({
+                color: puColor,
+                emissive: puColor,
+                emissiveIntensity: 0.85
+            });
+            const pu = new THREE.Mesh(puGeo, puMat);
+            setCylinderTransform(pu, randomAngle, 1.25, spawnZ);
+            pu.userData = { type: type };
+            scene.add(pu);
+            powerUps.push(pu);
+
+        } else if (roll < 0.96) {
+            // משטח טורבו צמוד לדופן הגליל
+            const padGeo = new THREE.BoxGeometry(2.6, 0.12, 4.5);
+            const padMat = new THREE.MeshBasicMaterial({ color: 0xffdd00 });
+            const pad = new THREE.Mesh(padGeo, padMat);
+            setCylinderTransform(pad, randomAngle, 0.08, spawnZ);
+            scene.add(pad);
+            boostPads.push(pad);
+
+        } else {
+            // פורטל שיגור (Warp Portal) - מעבר דרכו נותן טורבו, 500 נקודות ואנרגיה מלאה!
+            const portalGeo = new THREE.TorusGeometry(1.5, 0.18, 12, 28);
+            const portalMat = new THREE.MeshBasicMaterial({ color: 0xff00ea });
+            const portal = new THREE.Mesh(portalGeo, portalMat);
+            setCylinderTransform(portal, randomAngle, 1.8, spawnZ);
+            scene.add(portal);
+            warpPortals.push(portal);
+        }
+    }
+
+    function createExplosion(position, color, count = 20) {
+        const geo = new THREE.BoxGeometry(0.25, 0.25, 0.25);
+        const mat = new THREE.MeshBasicMaterial({ color: color });
+
+        for (let i = 0; i < count; i++) {
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.copy(position);
+            mesh.userData = {
+                vel: new THREE.Vector3(
+                    (Math.random() - 0.5) * 0.65,
+                    Math.random() * 0.55 + 0.1,
+                    (Math.random() - 0.5) * 0.65
+                ),
+                life: 1.0
+            };
+            scene.add(mesh);
+            particles.push(mesh);
+        }
+    }
+
+    // ==========================================
+    // ניהול לוגיקת המשחק והתנגשויות
+    // ==========================================
+    function clearEntities() {
+        obstacles.forEach(o => scene.remove(o));
+        collectibles.forEach(c => scene.remove(c));
+        powerUps.forEach(p => scene.remove(p));
+        boostPads.forEach(b => scene.remove(b));
+        warpPortals.forEach(w => scene.remove(w));
+        lasers.forEach(l => scene.remove(l));
+        shockwaves.forEach(s => scene.remove(s));
+        particles.forEach(p => scene.remove(p));
+        obstacles = [];
+        collectibles = [];
+        powerUps = [];
+        boostPads = [];
+        warpPortals = [];
+        lasers = [];
+        shockwaves = [];
+        particles = [];
+    }
+
+    function goHome() {
+        gameState = 'MENU';
+        isSlowMo = false;
+        turboTimer = 0;
+        feverTimer = 0;
+        magnetTimer = 0;
+        tripleShotTimer = 0;
+        droneTimer = 0;
+        hasShield = false;
+        shieldSphere.visible = false;
+        wingmanDrone.visible = false;
+        playerShip.visible = true;
+        playerAngle = 0;
+        targetAngle = 0;
+        smoothedCamAngle = 0;
+        radialHeight = 0.95;
+        setCylinderTransform(playerShip, 0, 0.95, 2);
+        playerShip.rotation.x = 0;
+        playerShip.rotation.z = 0;
+
+        clearEntities();
+
+        comboBadge.classList.add('hidden');
+        feverBadge.classList.add('hidden');
+        slowmoBadge.classList.add('hidden');
+        droneBadge.classList.add('hidden');
+        shieldBadge.classList.add('hidden');
+        magnetBadge.classList.add('hidden');
+        tripleBadge.classList.add('hidden');
+
+        homeBtn.classList.add('hidden');
+        gameoverScreen.classList.add('hidden');
+        startScreen.classList.remove('hidden');
+    }
+
+    function startGame() {
+        initAudio();
+        gameState = 'PLAYING';
+        score = 0;
+        baseSpeed = (difficulty === 'easy') ? 0.52 : 0.85;
+        currentSpeed = baseSpeed;
+        playerAngle = 0;
+        targetAngle = 0;
+        smoothedCamAngle = 0;
+        radialHeight = 0.95;
+        velocityRadial = 0;
+        isGrounded = true;
+        jumpSpin = 0;
+        setCylinderTransform(playerShip, 0, 0.95, 2);
+        playerShip.rotation.x = 0;
+        playerShip.rotation.y = 0;
+        playerShip.visible = true;
+        updateShipAppearance();
+
+        // התאמת נתונים לפי החללית שנבחרה בהאנגר
+        if (selectedShipType === 'viper') {
+            maxAmmo = 6;
+            ammo = 5;
+            jumpForce = 0.52;
+            angularMoveSpeed = 0.046;
+            hasShield = false;
+        } else if (selectedShipType === 'phantom') {
+            maxAmmo = 6;
+            ammo = 4;
+            jumpForce = 0.46;
+            angularMoveSpeed = 0.062;
+            hasShield = false;
+        } else if (selectedShipType === 'titan') {
+            maxAmmo = 8;
+            ammo = 8;
+            jumpForce = 0.44;
+            angularMoveSpeed = 0.042;
+            hasShield = true;
+        }
+
+        // במצב קל מקבלים מגן התחלתי בונוס!
+        if (difficulty === 'easy') {
+            hasShield = true;
+        }
+
+        ammoRegenTimer = 0;
+        specialEnergy = 100;
+        isSlowMo = false;
+        droneTimer = 0;
+        combo = 1;
+        comboTimer = 0;
+        magnetTimer = 0;
+        tripleShotTimer = 0;
+        turboTimer = 0;
+        feverTimer = 0;
+        screenShake = 0;
+        shieldSphere.visible = hasShield;
+        wingmanDrone.visible = false;
+
+        updateAmmoUI();
+        updateEnergyUI();
+        comboBadge.classList.add('hidden');
+        feverBadge.classList.add('hidden');
+        slowmoBadge.classList.add('hidden');
+        droneBadge.classList.add('hidden');
+        magnetBadge.classList.add('hidden');
+        tripleBadge.classList.add('hidden');
+        if (hasShield) shieldBadge.classList.remove('hidden');
+        else shieldBadge.classList.add('hidden');
+
+        clearEntities();
+
+        scoreDisplay.innerText = '0';
+        startScreen.classList.add('hidden');
+        gameoverScreen.classList.add('hidden');
+        homeBtn.classList.remove('hidden');
+    }
+
+    function gameOver() {
+        gameState = 'GAMEOVER';
+        isSlowMo = false;
+        wingmanDrone.visible = false;
+        playCrashSound();
+        screenShake = 0.85;
+        createExplosion(playerShip.position, 0x00f3ff, 45);
+        playerShip.visible = false;
+
+        const finalVal = Math.floor(score);
+        finalScoreDisplay.innerText = finalVal;
+
+        if (finalVal > highScore) {
+            highScore = finalVal;
+            localStorage.setItem('cyberRunnerHighScore', highScore);
+            highScoreDisplay.innerText = highScore;
+        }
+
+        setTimeout(() => {
+            gameoverScreen.classList.remove('hidden');
+        }, 650);
+    }
+
+    function updateGame() {
+        const isInvincible = hasShield || turboTimer > 0 || feverTimer > 0;
+        const slowMoFactor = isSlowMo ? 0.35 : 1.0;
+        const speedMultiplier = ((feverTimer > 0) ? 1.45 : (turboTimer > 0 ? 1.65 : 1.0)) * slowMoFactor;
+        const activeSpeed = (gameState === 'PLAYING') ? currentSpeed * speedMultiplier : 0.25;
+
+        // עדכון קצב מוזיקה לפי מהירות המשחק
+        if (audioInitialized) {
+            Tone.Transport.bpm.value = isSlowMo ? 75 : Math.min(165, 125 + activeSpeed * 25);
+        }
+
+        const targetFov = isSlowMo ? 58 : ((turboTimer > 0 || feverTimer > 0) ? 84 : 68);
+        camera.fov += (targetFov - camera.fov) * 0.1;
+        camera.updateProjectionMatrix();
+
+        // צבע טבעות הגליל משתנה במצב סופר-נובה או האטת זמן!
+        const ringColorHex = isSlowMo ? 0x38bdf8 : (feverTimer > 0 ? 0xffd700 : 0x00f3ff);
+        tunnelRings.forEach(ring => {
+            ring.material.color.setHex(ringColorHex);
+            ring.position.z += activeSpeed;
+            if (ring.position.z > 15) {
+                ring.position.z -= 26 * 6;
+            }
+        });
+
+        const starPositions = stars.geometry.attributes.position.array;
+        for (let i = 2; i < starPositions.length; i += 3) {
+            starPositions[i] += activeSpeed * 1.5;
+            if (starPositions[i] > 18) {
+                starPositions[i] = -160;
+            }
+        }
+        stars.geometry.attributes.position.needsUpdate = true;
+
+        // עדכון גלי הלם EMP
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+            const wave = shockwaves[i];
+            wave.position.z -= 3.2;
+            wave.material.opacity -= 0.025;
+            if (wave.material.opacity <= 0 || wave.position.z < -120) {
+                scene.remove(wave);
+                shockwaves.splice(i, 1);
+            }
+        }
+
+        // עדכון חלקיקי פיצוץ
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.position.add(p.userData.vel);
+            p.userData.life -= 0.035;
+            p.scale.setScalar(Math.max(0.01, p.userData.life));
+            if (p.userData.life <= 0) {
+                scene.remove(p);
+                particles.splice(i, 1);
+            }
+        }
+
+        if (gameState !== 'PLAYING') {
+            playerShip.rotation.y += 0.01;
+            return;
+        }
+
+        // יצירת מכשולים ופרסים אקראיים לאורך המסלול
+        frameCount++;
+        const baseSpawn = (difficulty === 'easy') ? 38 : 22;
+        const minSpawn = (difficulty === 'easy') ? 18 : 11;
+        const spawnInterval = Math.max(minSpawn, Math.floor(baseSpawn - currentSpeed * 10));
+        if (frameCount % spawnInterval === 0) {
+            spawnRandomEntity();
+        }
+
+        // טעינת תחמושת לייזר ואנרגיית על
+        if (ammo < maxAmmo) {
+            ammoRegenTimer++;
+            if (ammoRegenTimer >= 135) {
+                ammo++;
+                ammoRegenTimer = 0;
+                updateAmmoUI();
+            }
+        }
+
+        if (isSlowMo) {
+            specialEnergy -= 0.45;
+            if (specialEnergy <= 0) {
+                specialEnergy = 0;
+                toggleSlowMo(false);
+            }
+            updateEnergyUI();
+        } else if (specialEnergy < 100) {
+            const regenRate = selectedShipType === 'phantom' ? 0.18 : 0.11;
+            specialEnergy = Math.min(100, specialEnergy + regenRate);
+            updateEnergyUI();
+        }
+
+        // עדכון רחפן קרב מלווה (Wingman Drone)
+        if (droneTimer > 0) {
+            droneTimer--;
+            wingmanDrone.visible = true;
+            setCylinderTransform(wingmanDrone, playerAngle + 0.16, radialHeight + 0.45, playerShip.position.z - 0.3);
+            wingmanDrone.children[0].rotation.y += 0.1;
+
+            droneFireCooldown--;
+            if (droneFireCooldown <= 0) {
+                fireDroneLaser();
+                droneFireCooldown = 28;
+            }
+            if (droneTimer <= 0) {
+                wingmanDrone.visible = false;
+                droneBadge.classList.add('hidden');
+            }
+        }
+
+        // טיימרים
+        if (combo > 1) {
+            comboTimer--;
+            if (comboTimer <= 0) {
+                combo = 1;
+                comboBadge.classList.add('hidden');
+            }
+        }
+
+        if (feverTimer > 0) {
+            feverTimer--;
+            score += 2.5;
+            if (feverTimer <= 0) feverBadge.classList.add('hidden');
+        }
+
+        if (magnetTimer > 0) {
+            magnetTimer--;
+            if (magnetTimer <= 0) magnetBadge.classList.add('hidden');
+        }
+
+        if (tripleShotTimer > 0) {
+            tripleShotTimer--;
+            if (tripleShotTimer <= 0) tripleBadge.classList.add('hidden');
+        }
+
+        if (turboTimer > 0) {
+            turboTimer--;
+            score += 1.5;
+        }
+
+        const accelRate = (difficulty === 'easy') ? 0.00014 : 0.00042;
+        const scoreMult = (difficulty === 'hard') ? 1.5 : 1.0;
+        currentSpeed += accelRate;
+        score += activeSpeed * 0.25 * scoreMult * (feverTimer > 0 ? 2 : 1);
+        scoreDisplay.innerText = Math.floor(score);
+
+        // תנועת השחקן סביב היקף הגליל (360 מעלות חופשיות!)
+        if (keys.left) targetAngle -= angularMoveSpeed;
+        if (keys.right) targetAngle += angularMoveSpeed;
+
+        const prevAngle = playerAngle;
+        playerAngle += (targetAngle - playerAngle) * 0.22;
+        const angularDelta = playerAngle - prevAngle;
+
+        // פיזיקת קפיצה רדיאלית לכיוון מרכז הגליל
+        if (!isGrounded) {
+            radialHeight += velocityRadial * slowMoFactor;
+            velocityRadial += gravity * slowMoFactor;
+            if (radialHeight <= 0.95) {
+                radialHeight = 0.95;
+                velocityRadial = 0;
+                isGrounded = true;
+                jumpSpin = 0;
+            }
+        }
+
+        setCylinderTransform(playerShip, playerAngle, radialHeight, 2);
+
+        // הטיית כנפיים בסיבוב וסלטה אווירית בקפיצה
+        playerShip.rotation.z += -angularDelta * 4.5;
+        if (jumpSpin > 0) {
+            const spinStep = 0.24 * slowMoFactor;
+            jumpSpin = Math.max(0, jumpSpin - spinStep);
+            playerShip.rotation.x = jumpSpin;
+        } else {
+            playerShip.rotation.x = 0;
+        }
+
+        // אנימציית מנוע ומגן
+        engineGlow.scale.setScalar(0.85 + Math.random() * 0.45);
+        engineGlow.material.color.setHex(feverTimer > 0 ? 0xffd700 : (turboTimer > 0 ? 0xffaa00 : 0xff00ea));
+
+        shieldSphere.visible = isInvincible;
+        if (isInvincible) {
+            shieldSphere.rotation.y += 0.06;
+            shieldSphere.material.color.setHex(feverTimer > 0 ? 0xffd700 : (turboTimer > 0 ? 0xffaa00 : 0x00aaff));
+        }
+
+        const playerBox = new THREE.Box3().setFromObject(playerShip);
+        playerBox.expandByScalar(-0.2);
+
+        // עדכון טילי לייזר במרחב הגליל (כולל פיצוץ שרשרת לחביות נפץ!)
+        for (let i = lasers.length - 1; i >= 0; i--) {
+            const laser = lasers[i];
+            laser.userData.angle += laser.userData.angularVel || 0;
+            setCylinderTransform(laser, laser.userData.angle, laser.userData.height, laser.position.z - 2.6);
+            const laserBox = new THREE.Box3().setFromObject(laser);
+            let hit = false;
+
+            for (let j = obstacles.length - 1; j >= 0; j--) {
+                const obs = obstacles[j];
+                if (obs.userData.isLaserGate) continue; // שערי לייזר חסינים לירי רגיל
+                const obsBox = new THREE.Box3().setFromObject(obs);
+                if (laserBox.intersectsBox(obsBox)) {
+                    playExplosionSound();
+                    screenShake = obs.userData.isExplosiveBarrel ? 0.65 : 0.35;
+                    score += (obs.userData.isExplosiveBarrel ? 200 : 80) * combo;
+                    const hitPos = obs.position.clone();
+                    const wasBarrel = obs.userData.isExplosiveBarrel;
+
+                    createExplosion(hitPos, obs.userData.color, wasBarrel ? 40 : 25);
+                    scene.remove(obs);
+                    obstacles.splice(j, 1);
+
+                    // פיצוץ שרשרת סביב חבית נפץ!
+                    if (wasBarrel) {
+                        for (let k = obstacles.length - 1; k >= 0; k--) {
+                            if (obstacles[k].position.distanceTo(hitPos) < 16) {
+                                createExplosion(obstacles[k].position, 0xffaa00, 20);
+                                scene.remove(obstacles[k]);
+                                obstacles.splice(k, 1);
+                                score += 100;
+                            }
+                        }
+                    }
+
+                    hit = true;
+                    break;
+                }
+            }
+
+            if (hit || laser.position.z < -130) {
+                scene.remove(laser);
+                lasers.splice(i, 1);
+            }
+        }
+
+        // עדכון מכשולים
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+            const obs = obstacles[i];
+            obs.position.z += activeSpeed;
+
+            if (obs.userData.isRotating) {
+                obs.rotation.y += obs.userData.rotSpeed * slowMoFactor;
+            }
+
+            // תזוזה סיבובית סביב הגליל למכשולים נעים ושערי לייזר
+            if (obs.userData.angularSpeed !== 0) {
+                obs.userData.angle += obs.userData.angularSpeed * slowMoFactor;
+                if (obs.userData.isLaserGate) {
+                    obs.rotation.z = obs.userData.angle;
+                } else {
+                    setCylinderTransform(obs, obs.userData.angle, obs.userData.heightFromWall, obs.position.z);
+                }
+            }
+
+            let collided = false;
+            if (obs.userData.isLaserGate) {
+                // בדיקת התנגשות מדויקת לשער לייזר חצי-היקפי
+                if (Math.abs(obs.position.z - playerShip.position.z) < 0.7 && radialHeight < 2.2) {
+                    const normPlayer = ((playerAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+                    const normGate = ((obs.userData.angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+                    let diff = normPlayer - normGate;
+                    if (diff < 0) diff += Math.PI * 2;
+                    if (diff < Math.PI * 1.15) {
+                        collided = true;
+                    }
+                }
+            } else {
+                const obsBox = new THREE.Box3().setFromObject(obs);
+                obsBox.expandByScalar(-0.15);
+                collided = playerBox.intersectsBox(obsBox);
+            }
+
+            if (collided) {
+                if (isInvincible) {
+                    playExplosionSound();
+                    screenShake = 0.45;
+                    score += 120;
+                    createExplosion(obs.position, feverTimer > 0 ? 0xffd700 : 0x00aaff, 30);
+                    scene.remove(obs);
+                    obstacles.splice(i, 1);
+
+                    if (hasShield && turboTimer <= 0 && feverTimer <= 0) {
+                        hasShield = false;
+                        shieldBadge.classList.add('hidden');
+                    }
+                    continue;
+                } else {
+                    gameOver();
+                    return;
+                }
+            }
+
+            if (obs.position.z > 15) {
+                scene.remove(obs);
+                obstacles.splice(i, 1);
+            }
+        }
+
+        // עדכון גבישי אנרגיה
+        for (let i = collectibles.length - 1; i >= 0; i--) {
+            const gem = collectibles[i];
+            gem.position.z += activeSpeed;
+            gem.rotation.y += 0.06;
+
+            if ((magnetTimer > 0 || feverTimer > 0) && gem.position.z > -50 && gem.position.z < 6) {
+                gem.position.x += (playerShip.position.x - gem.position.x) * 0.16;
+                gem.position.y += (playerShip.position.y - gem.position.y) * 0.16;
+            }
+
+            const gemBox = new THREE.Box3().setFromObject(gem);
+            if (playerBox.intersectsBox(gemBox)) {
+                const gemPoints = gem.userData.isSuperGem ? 150 : 50;
+                score += gemPoints * combo;
+                specialEnergy = Math.min(100, specialEnergy + 12);
+                updateEnergyUI();
+                playCollectSound(combo);
+                
+                combo = Math.min(8, combo + 1);
+                comboTimer = 175;
+                comboBadge.innerText = `קומבו x${combo}!`;
+                comboBadge.classList.remove('hidden');
+
+                if (combo === 8 && feverTimer <= 0) {
+                    feverTimer = 360;
+                    feverBadge.classList.remove('hidden');
+                    playPowerUpSound();
+                    screenShake = 0.4;
+                }
+
+                createExplosion(gem.position, gem.userData.isSuperGem ? 0xffd700 : 0x00ff88, 14);
+                scene.remove(gem);
+                collectibles.splice(i, 1);
+                continue;
+            }
+
+            if (gem.position.z > 15) {
+                scene.remove(gem);
+                collectibles.splice(i, 1);
+            }
+        }
+
+        // עדכון כוחות-על
+        for (let i = powerUps.length - 1; i >= 0; i--) {
+            const pu = powerUps[i];
+            pu.position.z += activeSpeed;
+            pu.rotation.y += 0.05;
+
+            const puBox = new THREE.Box3().setFromObject(pu);
+            if (playerBox.intersectsBox(puBox)) {
+                playPowerUpSound();
+                score += 100;
+                if (pu.userData.type === 'SHIELD') {
+                    hasShield = true;
+                    shieldBadge.classList.remove('hidden');
+                    createExplosion(pu.position, 0x00aaff, 18);
+                } else if (pu.userData.type === 'MAGNET') {
+                    magnetTimer = 420;
+                    magnetBadge.classList.remove('hidden');
+                    createExplosion(pu.position, 0xd400ff, 18);
+                } else if (pu.userData.type === 'TRIPLE') {
+                    tripleShotTimer = 450;
+                    ammo = maxAmmo;
+                    updateAmmoUI();
+                    tripleBadge.classList.remove('hidden');
+                    createExplosion(pu.position, 0xff6600, 18);
+                } else if (pu.userData.type === 'DRONE') {
+                    droneTimer = 500;
+                    droneBadge.classList.remove('hidden');
+                    createExplosion(pu.position, 0x14f0c8, 18);
+                }
+                scene.remove(pu);
+                powerUps.splice(i, 1);
+                continue;
+            }
+
+            if (pu.position.z > 15) {
+                scene.remove(pu);
+                powerUps.splice(i, 1);
+            }
+        }
+
+        // עדכון משטחי טורבו
+        for (let i = boostPads.length - 1; i >= 0; i--) {
+            const pad = boostPads[i];
+            pad.position.z += activeSpeed;
+
+            const padBox = new THREE.Box3().setFromObject(pad);
+            padBox.expandByScalar(0.5);
+            if (playerBox.intersectsBox(padBox) && isGrounded) {
+                playPowerUpSound();
+                turboTimer = 95;
+                screenShake = 0.25;
+                score += 150;
+                createExplosion(playerShip.position, 0xffdd00, 15);
+                scene.remove(pad);
+                boostPads.splice(i, 1);
+                continue;
+            }
+
+            if (pad.position.z > 15) {
+                scene.remove(pad);
+                boostPads.splice(i, 1);
+            }
+        }
+
+        // עדכון פורטלי שיגור (Warp Portals)
+        for (let i = warpPortals.length - 1; i >= 0; i--) {
+            const portal = warpPortals[i];
+            portal.position.z += activeSpeed;
+            portal.rotation.z += 0.08;
+
+            if (portal.position.distanceTo(playerShip.position) < 2.2) {
+                playEmpSound();
+                turboTimer = 140;
+                specialEnergy = 100;
+                updateEnergyUI();
+                score += 500 * combo;
+                screenShake = 0.5;
+                createExplosion(portal.position, 0xff00ea, 35);
+                scene.remove(portal);
+                warpPortals.splice(i, 1);
+                continue;
+            }
+
+            if (portal.position.z > 15) {
+                scene.remove(portal);
+                warpPortals.splice(i, 1);
+            }
+        }
+
+        // עדכון מצלמה עוקבת ומתהפכת יחד עם השחקן בגליל (360 מעלות!)
+        let shakeX = 0, shakeY = 0;
+        if (screenShake > 0) {
+            shakeX = (Math.random() - 0.5) * screenShake;
+            shakeY = (Math.random() - 0.5) * screenShake;
+            screenShake *= 0.88;
+            if (screenShake < 0.01) screenShake = 0;
+        }
+
+        smoothedCamAngle += (playerAngle - smoothedCamAngle) * 0.14;
+        const camDistFromCenter = tunnelRadius - 4.2 - (radialHeight - 0.95) * 0.35;
+        const camTheta = smoothedCamAngle - Math.PI / 2;
+
+        const targetCamX = Math.cos(camTheta) * camDistFromCenter + cameraOffset.x;
+        const targetCamY = Math.sin(camTheta) * camDistFromCenter + cameraOffset.y;
+
+        camera.position.x += (targetCamX - camera.position.x) * 0.18 + shakeX;
+        camera.position.y += (targetCamY - camera.position.y) * 0.18 + shakeY;
+        camera.position.z = cameraOffset.z;
+
+        // כיוון ה-"למעלה" של המצלמה מצביע תמיד למרכז הצינור!
+        camera.up.set(-Math.cos(camTheta), -Math.sin(camTheta), 0);
+
+        const lookRadius = tunnelRadius - 2.2;
+        camera.lookAt(
+            Math.cos(camTheta) * lookRadius,
+            Math.sin(camTheta) * lookRadius,
+            -14
+        );
+    }
+
+    // ==========================================
+    // קלטים (מקלדת, עכבר, ומגע)
+    // ==========================================
+    function setupInputs() {
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
+            if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+                e.preventDefault();
+                fireLaser();
+            }
+            if (e.key === 'Shift') {
+                e.preventDefault();
+                toggleSlowMo();
+            }
+            if (e.key === 'e' || e.key === 'E' || e.key === 'ק') {
+                e.preventDefault();
+                triggerEmpShockwave();
+            }
+            if (e.code === 'Space') {
+                e.preventDefault();
+                if (gameState === 'PLAYING') {
+                    jumpShip();
+                } else {
+                    startGame();
+                }
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+        });
+
+        const btnLeft = document.getElementById('btn-left');
+        const btnRight = document.getElementById('btn-right');
+        const btnFire = document.getElementById('btn-fire');
+        const btnJump = document.getElementById('btn-jump');
+        const btnSlowmo = document.getElementById('btn-slowmo');
+        const btnEmp = document.getElementById('btn-emp');
+
+        const bindControlBtn = (btn, dir) => {
+            btn.addEventListener('mousedown', () => keys[dir] = true);
+            btn.addEventListener('mouseup', () => keys[dir] = false);
+            btn.addEventListener('mouseleave', () => keys[dir] = false);
+            btn.addEventListener('touchstart', (e) => { e.preventDefault(); keys[dir] = true; }, { passive: false });
+            btn.addEventListener('touchend', (e) => { e.preventDefault(); keys[dir] = false; });
+        };
+
+        bindControlBtn(btnLeft, 'left');
+        bindControlBtn(btnRight, 'right');
+
+        btnFire.addEventListener('mousedown', (e) => { e.preventDefault(); fireLaser(); });
+        btnFire.addEventListener('touchstart', (e) => { e.preventDefault(); fireLaser(); }, { passive: false });
+
+        btnJump.addEventListener('mousedown', (e) => { e.preventDefault(); jumpShip(); });
+        btnJump.addEventListener('touchstart', (e) => { e.preventDefault(); jumpShip(); }, { passive: false });
+
+        btnSlowmo.addEventListener('mousedown', (e) => { e.preventDefault(); toggleSlowMo(); });
+        btnSlowmo.addEventListener('touchstart', (e) => { e.preventDefault(); toggleSlowMo(); }, { passive: false });
+
+        btnEmp.addEventListener('mousedown', (e) => { e.preventDefault(); triggerEmpShockwave(); });
+        btnEmp.addEventListener('touchstart', (e) => { e.preventDefault(); triggerEmpShockwave(); }, { passive: false });
+
+        const domEl = renderer.domElement;
+        domEl.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            previousMousePosition = { x: e.clientX, y: e.clientY };
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            const deltaX = e.clientX - previousMousePosition.x;
+            const deltaY = e.clientY - previousMousePosition.y;
+
+            cameraOffset.x = Math.max(-6, Math.min(6, cameraOffset.x - deltaX * 0.02));
+            cameraOffset.y = Math.max(2, Math.min(10, cameraOffset.y + deltaY * 0.02));
+
+            previousMousePosition = { x: e.clientX, y: e.clientY };
+        });
+
+        window.addEventListener('mouseup', () => {
+            isDragging = false;
+        });
+
+        // החלקה במסכי מגע (החלקה לצדדים לתנועה, החלקה למעלה לקפיצה)
+        let touchStartX = 0;
+        let touchStartY = 0;
+        domEl.addEventListener('touchstart', (e) => {
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+        }, { passive: true });
+
+        domEl.addEventListener('touchmove', (e) => {
+            if (gameState !== 'PLAYING') return;
+            const touchX = e.touches[0].clientX;
+            const touchY = e.touches[0].clientY;
+            const diffX = touchX - touchStartX;
+            const diffY = touchStartY - touchY;
+
+            if (diffY > 35) {
+                jumpShip();
+                touchStartY = touchY;
+            }
+            targetAngle += diffX * 0.008;
+            touchStartX = touchX;
+        }, { passive: true });
+
+        if (startBtn) startBtn.addEventListener('click', startGame);
+        if (restartBtn) restartBtn.addEventListener('click', startGame);
+        if (homeBtn) homeBtn.addEventListener('click', goHome);
+        if (gameoverHomeBtn) gameoverHomeBtn.addEventListener('click', goHome);
+    }
+
+    function onWindowResize() {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    function animate() {
+        requestAnimationFrame(animate);
+        if (renderer && scene && camera) {
+            updateGame();
+            renderer.render(scene, camera);
+        }
+    }
+
+    window.onload = function () {
+        initThree();
+        animate();
+    };
+</script>
+</body>
+</html>

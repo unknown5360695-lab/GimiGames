@@ -1,0 +1,2205 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>מיינקראפט 2D - עולם הבלוקים</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: 'Rubik', sans-serif;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #1a1a1a;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+            cursor: crosshair;
+        }
+        /* עיצוב בסגנון מיינקראפט */
+        .mc-panel {
+            background: rgba(34, 34, 34, 0.88);
+            border: 3px solid #555;
+            box-shadow: inset 0 0 0 2px #111, 0 6px 16px rgba(0,0,0,0.6);
+            backdrop-filter: blur(4px);
+        }
+        .mc-btn {
+            background: linear-gradient(180deg, #6e6e6e 0%, #4a4a4a 100%);
+            border: 2px solid #1e1e1e;
+            box-shadow: inset 2px 2px 0 rgba(255,255,255,0.25), inset -2px -2px 0 rgba(0,0,0,0.4);
+            color: #fff;
+            text-shadow: 1px 1px 0 #000;
+            transition: transform 0.08s, filter 0.1s;
+        }
+        .mc-btn:hover {
+            filter: brightness(1.15);
+        }
+        .mc-btn:active {
+            transform: translateY(2px);
+        }
+        .mc-btn-green {
+            background: linear-gradient(180deg, #56b849 0%, #3a8730 100%);
+        }
+        .mc-btn-amber {
+            background: linear-gradient(180deg, #e09f24 0%, #b57910 100%);
+        }
+        .mc-btn-red {
+            background: linear-gradient(180deg, #d94343 0%, #9e2626 100%);
+        }
+        .hotbar-slot {
+            width: 52px;
+            height: 52px;
+            background: rgba(45, 45, 45, 0.85);
+            border: 3px solid #373737;
+            box-shadow: inset 2px 2px 0 #1b1b1b, inset -2px -2px 0 #666;
+            position: relative;
+            transition: transform 0.1s;
+        }
+        .hotbar-slot.active {
+            border-color: #ffffff;
+            background: rgba(90, 90, 90, 0.9);
+            transform: scale(1.08);
+            z-index: 10;
+            box-shadow: 0 0 12px rgba(255,255,255,0.5), inset 0 0 6px rgba(255,255,255,0.3);
+        }
+        /* גלילה מעוצבת לתפריט יצירה */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1f1f1f;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #666;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- קנבס ראשי של המשחק -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- סרגל עליון (HUD) -->
+    <div id="topHud" class="fixed top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none z-20">
+        <!-- צד ימין: לבבות, רעב, מצב משחק וניקוד -->
+        <div class="flex items-center gap-3 pointer-events-auto">
+            <div class="mc-panel rounded-xl px-3 py-2 flex items-center gap-3">
+                <div id="heartsContainer" class="flex items-center gap-0.5 text-lg" title="חיים"></div>
+                <div class="h-5 w-0.5 bg-gray-600"></div>
+                <div class="text-white font-bold text-sm flex items-center gap-1.5">
+                    <span>⭐</span>
+                    <span id="scoreDisplay">0</span>
+                </div>
+                <div class="h-5 w-0.5 bg-gray-600"></div>
+                <div id="timeIndicator" class="text-yellow-300 font-bold text-sm flex items-center gap-1">
+                    <span>☀️</span>
+                    <span id="timeLabel">יום</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- צד שמאל: כפתורי פעולה מהירים -->
+        <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+            <button id="btnCraft" class="mc-btn mc-btn-amber rounded-xl px-3 py-2 font-bold text-sm flex items-center gap-1.5 cursor-pointer" title="יצירה (C)">
+                <span>⚒️</span>
+                <span>יצירה [C]</span>
+            </button>
+            <button id="btnMode" class="mc-btn mc-btn-green rounded-xl px-3 py-2 font-bold text-sm flex items-center gap-1.5 cursor-pointer" title="החלף בין הישרדות ליצירתי">
+                <span id="modeIcon">⚔️</span>
+                <span id="modeText">הישרדות</span>
+            </button>
+            <button id="btnTimeToggle" class="mc-btn rounded-xl px-3 py-2 font-bold text-sm flex items-center gap-1 cursor-pointer" title="החלף יום / לילה">
+                <span>🌓</span>
+                <span class="hidden sm:inline">יום/לילה</span>
+            </button>
+            <button id="btnSpawnMob" class="mc-btn rounded-xl px-3 py-2 font-bold text-sm flex items-center gap-1 cursor-pointer" title="זמן יצור אקראי">
+                <span>🐑</span>
+                <span class="hidden sm:inline">זמן יצור</span>
+            </button>
+            <button id="btnNewWorld" class="mc-btn rounded-xl px-3 py-2 font-bold text-sm flex items-center gap-1 cursor-pointer" title="צור עולם חדש">
+                <span>🌍</span>
+                <span class="hidden md:inline">עולם חדש</span>
+            </button>
+            <button id="btnSound" class="mc-btn rounded-xl px-2.5 py-2 font-bold text-sm cursor-pointer" title="השתק / הפעל סאונד">
+                🔊
+            </button>
+        </div>
+    </div>
+
+    <!-- הודעות קופצות במרכז העליון -->
+    <div id="toastBanner" class="fixed top-16 left-1/2 -translate-x-1/2 bg-black/80 text-white border-2 border-yellow-400/70 px-4 py-1.5 rounded-full text-sm font-bold shadow-lg opacity-0 transition-opacity duration-300 pointer-events-none z-30">
+        הודעה
+    </div>
+
+    <!-- בקרי מגע למובייל / טאבלט (מופיעים אוטומטית במסכים קטנים או בלחיצה) -->
+    <div id="mobileControls" class="fixed bottom-24 left-3 right-3 flex justify-between items-end pointer-events-none sm:hidden z-20">
+        <div class="flex gap-2 pointer-events-auto">
+            <button id="mobRight" class="mc-btn w-14 h-14 rounded-2xl text-2xl font-black active:scale-95">▶</button>
+            <button id="mobLeft" class="mc-btn w-14 h-14 rounded-2xl text-2xl font-black active:scale-95">◀</button>
+        </div>
+        <div class="flex gap-2 pointer-events-auto">
+            <button id="mobActionMode" class="mc-btn mc-btn-amber px-3 h-14 rounded-2xl text-sm font-bold">⛏️ חציבה</button>
+            <button id="mobIgnite" class="mc-btn mc-btn-red w-14 h-14 rounded-2xl text-xl font-bold">🧨</button>
+            <button id="mobJump" class="mc-btn mc-btn-green w-14 h-14 rounded-2xl text-2xl font-black">▲</button>
+        </div>
+    </div>
+
+    <!-- סרגל כלים תחתון (Hotbar 1-9) -->
+    <div class="fixed bottom-3 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5 z-20 pointer-events-none">
+        <!-- שם הפריט הנבחר -->
+        <div id="selectedItemName" class="bg-black/70 text-white px-3 py-0.5 rounded-md text-xs font-bold tracking-wide shadow">
+            מכוש יהלום
+        </div>
+        <!-- 9 משבצות -->
+        <div id="hotbarContainer" class="mc-panel rounded-xl p-1.5 flex items-center gap-1.5 pointer-events-auto">
+            <!-- מתמלא דינמית ב-JS -->
+        </div>
+        <!-- שורת מקשים מקוצרת -->
+        <div class="hidden md:flex items-center gap-3 text-[11px] text-white/85 bg-black/55 px-3 py-0.5 rounded-full">
+            <span><b>A/D</b> תנועה</span>
+            <span>•</span>
+            <span><b>Space</b> קפיצה (פעמיים ביצירתי: תעופה)</span>
+            <span>•</span>
+            <span><b>קליק שמאלי</b> חציבה/תקיפה</span>
+            <span>•</span>
+            <span><b>קליק ימני / Shift+קליק</b> הנחת בלוק</span>
+            <span>•</span>
+            <span><b>E</b> הפעלת TNT</span>
+            <span>•</span>
+            <span><b>C</b> יצירה</span>
+        </div>
+    </div>
+
+    <!-- חלון יצירה (Crafting Modal) -->
+    <div id="craftingModal" class="fixed inset-0 bg-black/70 hidden items-center justify-center p-4 z-40">
+        <div class="mc-panel rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-3.5 border-b-2 border-gray-600 bg-neutral-800">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl">⚒️</span>
+                    <h2 class="text-xl font-black text-white">שולחן יצירה מהירה (Crafting)</h2>
+                </div>
+                <button id="closeCraftBtn" class="mc-btn mc-btn-red rounded-lg px-3 py-1 font-bold text-sm cursor-pointer">✕ סגור [C]</button>
+            </div>
+            <div class="p-4 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-3" id="recipesGrid">
+                <!-- מתכונים מתמלאים דינמית -->
+            </div>
+        </div>
+    </div>
+
+    <!-- מסך פתיחה / עזרה קצרה -->
+    <div id="welcomeOverlay" class="fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-50">
+        <div class="mc-panel rounded-2xl max-w-lg w-full p-6 text-center text-white space-y-4">
+            <div class="inline-block bg-green-600/30 border-2 border-green-400 rounded-2xl px-4 py-1 text-green-300 font-bold text-xs">
+                מהדורת 2D מלאה בעברית
+            </div>
+            <h1 class="text-3xl sm:text-4xl font-black tracking-tight text-amber-300 drop-shadow">
+                ⛏️ מיינקראפט 2D
+            </h1>
+            <p class="text-gray-200 text-sm leading-relaxed">
+                חקור עולם אינסופי של בלוקים, חפור מערות עמוקות, מצא יהלומים, בנה טירות, האר את החשיכה בלפידים ופוצץ בלוקי TNT!
+            </p>
+            <div class="grid grid-cols-2 gap-2 text-right bg-black/40 p-3 rounded-xl text-xs text-gray-200 border border-gray-700">
+                <div>🚶 <b>A / D / חיצים:</b> תנועה</div>
+                <div>🦘 <b>Space / W:</b> קפיצה (x2 תעופה ביצירתי)</div>
+                <div>⛏️ <b>קליק שמאלי:</b> חציבה ותקיפת מפלצות</div>
+                <div>🧱 <b>קליק ימני (או Shift+קליק):</b> בנייה</div>
+                <div>🧨 <b>מקש E:</b> הדלקת TNT קרוב</div>
+                <div>⚒️ <b>מקש C:</b> תפריט יצירת כלים ובלוקים</div>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-3 pt-2">
+                <button id="startSurvivalBtn" class="mc-btn mc-btn-green flex-1 py-3 rounded-xl font-black text-lg cursor-pointer">
+                    ⚔️ התחל בהישרדות
+                </button>
+                <button id="startCreativeBtn" class="mc-btn mc-btn-amber flex-1 py-3 rounded-xl font-black text-lg cursor-pointer">
+                    ✨ מצב יצירתי (הכל פתוח)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- מסך פסילה (Game Over) -->
+    <div id="gameOverModal" class="fixed inset-0 bg-red-950/80 hidden items-center justify-center p-4 z-50">
+        <div class="mc-panel rounded-2xl max-w-md w-full p-6 text-center text-white space-y-4 border-red-500">
+            <div class="text-5xl">💀</div>
+            <h2 class="text-3xl font-black text-red-400">נפסלת!</h2>
+            <p class="text-gray-200 text-sm">המפלצות או הלבה הכריעו אותך, אבל העולם מחכה לך!</p>
+            <div class="text-lg font-bold text-amber-300">ניקוד: <span id="finalScore">0</span></div>
+            <div class="flex gap-3 pt-2">
+                <button id="respawnBtn" class="mc-btn mc-btn-green flex-1 py-3 rounded-xl font-black cursor-pointer">
+                    🔄 חזור לחיים באותו עולם
+                </button>
+                <button id="restartWorldBtn" class="mc-btn flex-1 py-3 rounded-xl font-bold cursor-pointer">
+                    🌍 עולם חדש
+                </button>
+            </div>
+        </div>
+    </div>
+
+<script>
+/**
+ * ============================================================================
+ * מיינקראפט דו-מימדי (Minecraft 2D Sandbox)
+ * מנוע משחק מלא בקובץ יחיד: עולם פרוצדורלי, תאורה דינמית, יצירה, TNT, יצורים וסאונד
+ * ============================================================================
+ */
+
+// --- קבועי עולם ---
+const TILE_SIZE = 36;
+const WORLD_WIDTH = 160;   // רוחב העולם בבלוקים
+const WORLD_HEIGHT = 84;   // גובה העולם בבלוקים
+const GRAVITY = 1650;
+const JUMP_VELOCITY = -560;
+const MOVE_SPEED = 240;
+const REACH_DISTANCE = 5.5; // טווח הגעה בבלוקים
+
+// --- הגדרת סוגי בלוקים ופריטים ---
+const ITEMS = {
+    AIR:        { id: 0,  name: 'אוויר',         solid: false, breakable: false, hardness: 0 },
+    GRASS:      { id: 1,  name: 'בלוק דשא',      solid: true,  breakable: true,  hardness: 0.45, drop: 2, placeable: true },
+    DIRT:       { id: 2,  name: 'אדמה',          solid: true,  breakable: true,  hardness: 0.4,  drop: 2, placeable: true },
+    STONE:      { id: 3,  name: 'אבן',           solid: true,  breakable: true,  hardness: 1.1,  drop: 3, placeable: true, needsPick: true },
+    WOOD:       { id: 4,  name: 'גזע עץ',       solid: true,  breakable: true,  hardness: 0.75, drop: 4, placeable: true },
+    LEAVES:     { id: 5,  name: 'עלים',          solid: false, breakable: true,  hardness: 0.2,  drop: 5, placeable: true, transparent: true },
+    PLANKS:     { id: 6,  name: 'קרשי עץ',       solid: true,  breakable: true,  hardness: 0.65, drop: 6, placeable: true },
+    COAL_ORE:   { id: 7,  name: 'עפרת פחם',      solid: true,  breakable: true,  hardness: 1.3,  drop: 16, placeable: true, needsPick: true },
+    IRON_ORE:   { id: 8,  name: 'עפרת ברזל',     solid: true,  breakable: true,  hardness: 1.6,  drop: 8,  placeable: true, needsPick: true },
+    GOLD_ORE:   { id: 9,  name: 'עפרת זהב',      solid: true,  breakable: true,  hardness: 1.8,  drop: 9,  placeable: true, needsPick: true },
+    DIAMOND_ORE:{ id: 10, name: 'עפרת יהלום',    solid: true,  breakable: true,  hardness: 2.3,  drop: 17, placeable: true, needsPick: true },
+    BEDROCK:    { id: 11, name: 'סלע יסוד',      solid: true,  breakable: false, hardness: 999, placeable: false },
+    BRICKS:     { id: 12, name: 'לבנים אדומות',  solid: true,  breakable: true,  hardness: 1.2,  drop: 12, placeable: true },
+    GLASS:      { id: 13, name: 'זכוכית',        solid: true,  breakable: true,  hardness: 0.3,  drop: 13, placeable: true, transparent: true },
+    TORCH:      { id: 14, name: 'לפיד מאיר',     solid: false, breakable: true,  hardness: 0.1,  drop: 14, placeable: true, light: 11, transparent: true },
+    TNT:        { id: 15, name: 'בלוק TNT 🧨',   solid: true,  breakable: true,  hardness: 0.25, drop: 15, placeable: true },
+    COAL:       { id: 16, name: 'פחם',           solid: false, placeable: false },
+    DIAMOND:    { id: 17, name: 'יהלום נוצץ 💎',  solid: false, placeable: false },
+    STICK:      { id: 18, name: 'מקל עץ',        solid: false, placeable: false },
+    LAVA:       { id: 19, name: 'לבה רותחת',     solid: false, breakable: false, hardness: 999, light: 9, liquid: true },
+    WOOD_PICK:  { id: 20, name: 'מכוש עץ',       tool: 'pick', miningPower: 2.2, damage: 3 },
+    STONE_PICK: { id: 21, name: 'מכוש אבן',      tool: 'pick', miningPower: 3.8, damage: 4 },
+    DIAMOND_PICK:{id: 22, name: 'מכוש יהלום',    tool: 'pick', miningPower: 7.5, damage: 6 },
+    DIAMOND_SWORD:{id:23, name: 'חרב יהלום ⚔️',  tool: 'sword', miningPower: 1.5, damage: 11 },
+    APPLE:      { id: 24, name: 'תפוח מרפא 🍎',  food: 4 }
+};
+
+// מיפוי ID לאובייקט
+const ITEM_BY_ID = {};
+Object.values(ITEMS).forEach(item => { ITEM_BY_ID[item.id] = item; });
+
+// מתכוני יצירה (Crafting Recipes)
+const RECIPES = [
+    { out: 6,  count: 4, req: [{ id: 4, count: 1 }],  desc: 'בסיס לבנייה וכלים' },
+    { out: 18, count: 4, req: [{ id: 6, count: 2 }],  desc: 'משמש לידיות של כלים ולפידים' },
+    { out: 14, count: 4, req: [{ id: 16, count: 1 }, { id: 18, count: 1 }], desc: 'מאיר מערות חשוכות ואת הלילה' },
+    { out: 20, count: 1, req: [{ id: 6, count: 3 }, { id: 18, count: 2 }], desc: 'חוצב אבן ופחם במהירות' },
+    { out: 21, count: 1, req: [{ id: 3, count: 3 }, { id: 18, count: 2 }], desc: 'חוצב ברזל, זהב ויהלומים' },
+    { out: 22, count: 1, req: [{ id: 17, count: 3 }, { id: 18, count: 2 }], desc: 'המכוש המהיר ביותר במשחק!' },
+    { out: 23, count: 1, req: [{ id: 17, count: 2 }, { id: 18, count: 1 }], desc: 'מחסלת זומבים וקריפרים ב-2 מכות' },
+    { out: 12, count: 4, req: [{ id: 3, count: 2 }, { id: 2, count: 2 }],  desc: 'בלוק בנייה מעוצב וחזק' },
+    { out: 13, count: 4, req: [{ id: 2, count: 2 }, { id: 16, count: 1 }], desc: 'חלונות שקופים לבית שלך' },
+    { out: 15, count: 2, req: [{ id: 16, count: 2 }, { id: 2, count: 2 }],  desc: 'פיצוץ אדיר בלחיצה על E!' },
+    { out: 24, count: 2, req: [{ id: 5, count: 3 }],  desc: 'מחזיר 2 לבבות חיים' }
+];
+
+// --- מערכת סאונד פרוצדורלית (Web Audio API) ---
+class SoundFX {
+    constructor() {
+        this.ctx = null;
+        this.muted = false;
+    }
+    init() {
+        if (!this.ctx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioContext();
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+    playTone(freq, type, duration, vol = 0.15, slideFreq = null) {
+        if (this.muted) return;
+        try {
+            this.init();
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            if (slideFreq) {
+                osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideFreq), now + duration);
+            }
+            gain.gain.setValueAtTime(vol, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration);
+        } catch (e) {}
+    }
+    mineHit() {
+        this.playTone(160 + Math.random() * 60, 'triangle', 0.08, 0.12, 80);
+    }
+    blockBreak() {
+        this.playTone(220, 'square', 0.12, 0.16, 65);
+    }
+    blockPlace() {
+        this.playTone(300, 'sine', 0.09, 0.16, 440);
+    }
+    jump() {
+        this.playTone(190, 'sine', 0.14, 0.12, 390);
+    }
+    pickup() {
+        this.playTone(580, 'sine', 0.09, 0.12, 880);
+    }
+    hurt() {
+        this.playTone(140, 'sawtooth', 0.22, 0.2, 55);
+    }
+    fuse() {
+        this.playTone(750, 'sawtooth', 0.15, 0.1, 1100);
+    }
+    explosion() {
+        if (this.muted) return;
+        try {
+            this.init();
+            const duration = 0.65;
+            const bufferSize = this.ctx.sampleRate * duration;
+            const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.22));
+            }
+            const noise = this.ctx.createBufferSource();
+            noise.buffer = buffer;
+
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(480, this.ctx.currentTime);
+            filter.frequency.exponentialRampToValueAtTime(60, this.ctx.currentTime + duration);
+
+            const gain = this.ctx.createGain();
+            gain.gain.setValueAtTime(0.45, this.ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration);
+
+            noise.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.ctx.destination);
+            noise.start();
+        } catch (e) {}
+    }
+}
+const sfx = new SoundFX();
+
+// --- מחולל טקסטורות פיקסל-ארט פרוצדורליות ---
+const blockTextures = {};
+function generateTextures() {
+    const size = 16;
+    function makeTex(id, drawFn) {
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        const ctx = c.getContext('2d');
+        drawFn(ctx, size);
+        blockTextures[id] = c;
+    }
+
+    // 1. דשא (GRASS)
+    makeTex(1, (ctx, s) => {
+        ctx.fillStyle = '#79553a';
+        ctx.fillRect(0, 0, s, s);
+        for (let i = 0; i < 28; i++) {
+            ctx.fillStyle = i % 2 === 0 ? '#5c402b' : '#8f6748';
+            ctx.fillRect((i * 7) % s, (i * 11) % s, 2, 2);
+        }
+        ctx.fillStyle = '#4da83b';
+        ctx.fillRect(0, 0, s, 5);
+        for (let x = 0; x < s; x += 2) {
+            ctx.fillStyle = x % 4 === 0 ? '#3d8c2d' : '#63c44f';
+            ctx.fillRect(x, 4, 2, (x % 3) + 2);
+        }
+    });
+
+    // 2. אדמה (DIRT)
+    makeTex(2, (ctx, s) => {
+        ctx.fillStyle = '#79553a';
+        ctx.fillRect(0, 0, s, s);
+        for (let i = 0; i < 36; i++) {
+            ctx.fillStyle = i % 3 === 0 ? '#593d28' : (i % 2 === 0 ? '#916849' : '#6b4a32');
+            ctx.fillRect((i * 5) % s, (i * 13) % s, 2, 2);
+        }
+    });
+
+    // 3. אבן (STONE)
+    makeTex(3, (ctx, s) => {
+        ctx.fillStyle = '#7d7d7d';
+        ctx.fillRect(0, 0, s, s);
+        for (let i = 0; i < 40; i++) {
+            ctx.fillStyle = i % 3 === 0 ? '#636363' : (i % 2 === 0 ? '#969696' : '#707070');
+            ctx.fillRect((i * 7) % s, (i * 9) % s, 3, 2);
+        }
+    });
+
+    // 4. גזע עץ (WOOD)
+    makeTex(4, (ctx, s) => {
+        ctx.fillStyle = '#694726';
+        ctx.fillRect(0, 0, s, s);
+        ctx.fillStyle = '#4f341a';
+        for (let x = 2; x < s; x += 4) {
+            ctx.fillRect(x, 0, 2, s);
+        }
+        ctx.fillStyle = '#805832';
+        ctx.fillRect(4, 3, 2, 6);
+        ctx.fillRect(11, 7, 2, 7);
+    });
+
+    // 5. עלים (LEAVES)
+    makeTex(5, (ctx, s) => {
+        ctx.fillStyle = '#2f7d24';
+        ctx.fillRect(0, 0, s, s);
+        for (let i = 0; i < 35; i++) {
+            ctx.fillStyle = i % 3 === 0 ? '#1f5917' : '#45a138';
+            ctx.fillRect((i * 5) % s, (i * 7) % s, 2, 2);
+        }
+    });
+
+    // 6. קרשי עץ (PLANKS)
+    makeTex(6, (ctx, s) => {
+        ctx.fillStyle = '#b88b4a';
+        ctx.fillRect(0, 0, s, s);
+        ctx.fillStyle = '#8f6934';
+        ctx.fillRect(0, 3, s, 1);
+        ctx.fillRect(0, 7, s, 1);
+        ctx.fillRect(0, 11, s, 1);
+        ctx.fillRect(0, 15, s, 1);
+        ctx.fillRect(7, 0, 1, 4);
+        ctx.fillRect(12, 4, 1, 4);
+        ctx.fillRect(4, 8, 1, 4);
+        ctx.fillRect(10, 12, 1, 4);
+    });
+
+    // עפרות על בסיס אבן (7 פחם, 8 ברזל, 9 זהב, 10 יהלום)
+    const oreConfigs = [
+        { id: 7,  c1: '#1c1c1c', c2: '#333333' },
+        { id: 8,  c1: '#d8af93', c2: '#a87d62' },
+        { id: 9,  c1: '#fcee4b', c2: '#d4af17' },
+        { id: 10, c1: '#4aedf9', c2: '#1fb6c4' }
+    ];
+    oreConfigs.forEach(o => {
+        makeTex(o.id, (ctx, s) => {
+            ctx.drawImage(blockTextures[3], 0, 0);
+            const spots = [[3,3],[10,2],[6,7],[12,10],[2,11],[8,12]];
+            spots.forEach(([x, y], idx) => {
+                ctx.fillStyle = idx % 2 === 0 ? o.c1 : o.c2;
+                ctx.fillRect(x, y, 3, 2);
+                ctx.fillRect(x+1, y-1, 2, 3);
+            });
+        });
+    });
+
+    // 11. סלע יסוד (BEDROCK)
+    makeTex(11, (ctx, s) => {
+        ctx.fillStyle = '#292929';
+        ctx.fillRect(0, 0, s, s);
+        for (let i = 0; i < 45; i++) {
+            ctx.fillStyle = i % 2 === 0 ? '#121212' : '#4a4a4a';
+            ctx.fillRect((i * 7) % s, (i * 11) % s, 3, 2);
+        }
+    });
+
+    // 12. לבנים (BRICKS)
+    makeTex(12, (ctx, s) => {
+        ctx.fillStyle = '#b5b5b5';
+        ctx.fillRect(0, 0, s, s);
+        ctx.fillStyle = '#9c4338';
+        ctx.fillRect(0, 0, 7, 3);
+        ctx.fillRect(8, 0, 8, 3);
+        ctx.fillRect(0, 4, 3, 3);
+        ctx.fillRect(4, 4, 7, 3);
+        ctx.fillRect(12, 4, 4, 3);
+        ctx.fillRect(0, 8, 7, 3);
+        ctx.fillRect(8, 8, 8, 3);
+        ctx.fillRect(0, 12, 3, 3);
+        ctx.fillRect(4, 12, 7, 3);
+        ctx.fillRect(12, 12, 4, 3);
+    });
+
+    // 13. זכוכית (GLASS)
+    makeTex(13, (ctx, s) => {
+        ctx.fillStyle = 'rgba(200, 240, 255, 0.25)';
+        ctx.fillRect(0, 0, s, s);
+        ctx.strokeStyle = '#d4f4ff';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(0.5, 0.5, s - 1, s - 1);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(3, 3, 3, 1);
+        ctx.fillRect(3, 4, 1, 2);
+        ctx.fillRect(11, 11, 2, 1);
+    });
+
+    // 14. לפיד (TORCH)
+    makeTex(14, (ctx, s) => {
+        ctx.fillStyle = '#754d29';
+        ctx.fillRect(7, 6, 2, 10);
+        ctx.fillStyle = '#ff9d00';
+        ctx.fillRect(6, 3, 4, 4);
+        ctx.fillStyle = '#fff275';
+        ctx.fillRect(7, 2, 2, 3);
+    });
+
+    // 15. TNT
+    makeTex(15, (ctx, s) => {
+        ctx.fillStyle = '#db3226';
+        ctx.fillRect(0, 0, s, s);
+        ctx.fillStyle = '#ab2016';
+        ctx.fillRect(2, 0, 2, s);
+        ctx.fillRect(12, 0, 2, s);
+        ctx.fillStyle = '#f2f2f2';
+        ctx.fillRect(0, 5, s, 6);
+        ctx.fillStyle = '#111111';
+        // כיתוב TNT קטן
+        ctx.fillRect(2, 6, 3, 1); ctx.fillRect(3, 7, 1, 3);
+        ctx.fillRect(6, 6, 1, 4); ctx.fillRect(7, 7, 1, 1); ctx.fillRect(8, 6, 1, 4);
+        ctx.fillRect(11, 6, 3, 1); ctx.fillRect(12, 7, 1, 3);
+    });
+
+    // 19. לבה (LAVA)
+    makeTex(19, (ctx, s) => {
+        ctx.fillStyle = '#e84a10';
+        ctx.fillRect(0, 0, s, s);
+        ctx.fillStyle = '#ff9e17';
+        ctx.fillRect(2, 2, 5, 3);
+        ctx.fillRect(9, 8, 5, 4);
+        ctx.fillStyle = '#fff066';
+        ctx.fillRect(4, 11, 3, 2);
+        ctx.fillRect(11, 3, 3, 2);
+    });
+}
+
+// --- מצב המשחק הגלובלי ---
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let world = [];        // מערך דו-מימדי [y][x] של מזהי בלוקים
+let lightMap = [];     // מערך דו-מימדי [y][x] של עוצמת אור (0 עד 15)
+let particles = [];    // חלקיקים מתעופפים
+let droppedItems = []; // פריטים זרוקים על הקרקע לאיסוף
+let activeTNTs = [];   // בלוקי TNT דולקים
+let mobs = [];         // יצורים ומפלצות
+let clouds = [];       // עננים בשמיים
+
+let gameMode = 'survival'; // 'survival' | 'creative'
+let isPaused = true;
+let score = 0;
+let worldTime = 0.22; // 0..1 (0.25 = צהריים, 0.75 = חצות)
+let dayDuration = 150; // שניות למחזור יום-לילה מלא
+
+// שחקן
+const player = {
+    x: (WORLD_WIDTH / 2) * TILE_SIZE,
+    y: 10 * TILE_SIZE,
+    w: 22,
+    h: 32,
+    vx: 0,
+    vy: 0,
+    onGround: false,
+    facing: 1, // 1 ימין, -1 שמאל
+    hp: 20,
+    maxHp: 20,
+    invulnTimer: 0,
+    walkAnim: 0,
+    swingAnim: 0,
+    isFlying: false,
+    lastJumpPress: 0,
+    selectedSlot: 0,
+    hotbar: [
+        { id: 22, count: 1 },  // מכוש יהלום
+        { id: 23, count: 1 },  // חרב יהלום
+        { id: 14, count: 16 }, // לפידים
+        { id: 6,  count: 32 }, // קרשים
+        { id: 3,  count: 32 }, // אבן
+        { id: 12, count: 16 }, // לבנים
+        { id: 13, count: 16 }, // זכוכית
+        { id: 15, count: 8 },  // TNT
+        { id: 24, count: 5 }   // תפוחים
+    ],
+    bag: {} // אחסון נוסף לכל המשאבים שנאספים
+};
+
+// מצלמה וקלט
+const camera = { x: 0, y: 0 };
+const keys = {};
+const mouse = {
+    x: 0, y: 0,
+    worldX: 0, worldY: 0,
+    tileX: 0, tileY: 0,
+    leftDown: false,
+    rightDown: false
+};
+let mobileAction = 'mine'; // 'mine' | 'place' במובייל
+
+// מצב חציבה נוכחי
+const miningState = {
+    tx: -1,
+    ty: -1,
+    progress: 0,
+    required: 1
+};
+
+// --- יצירת עולם פרוצדורלי ---
+function generateWorld() {
+    world = Array.from({ length: WORLD_HEIGHT }, () => Array(WORLD_WIDTH).fill(0));
+    lightMap = Array.from({ length: WORLD_HEIGHT }, () => Array(WORLD_WIDTH).fill(0));
+    particles = [];
+    droppedItems = [];
+    activeTNTs = [];
+    mobs = [];
+
+    // פרמטרים אקראיים לגבעות ומערות
+    const seed1 = Math.random() * 100;
+    const seed2 = Math.random() * 100;
+    const surfaceHeights = [];
+
+    for (let x = 0; x < WORLD_WIDTH; x++) {
+        // גובה פני הקרקע (גבעות ועמקים טבעיים)
+        const h = Math.floor(
+            24 +
+            Math.sin((x + seed1) * 0.08) * 5 +
+            Math.cos((x + seed2) * 0.19) * 2.5
+        );
+        surfaceHeights[x] = h;
+
+        for (let y = 0; y < WORLD_HEIGHT; y++) {
+            if (y >= WORLD_HEIGHT - 2) {
+                world[y][x] = ITEMS.BEDROCK.id;
+            } else if (y < h) {
+                world[y][x] = ITEMS.AIR.id;
+            } else if (y === h) {
+                world[y][x] = ITEMS.GRASS.id;
+            } else if (y < h + 4) {
+                world[y][x] = ITEMS.DIRT.id;
+            } else {
+                // שכבת אבן ועפרות
+                let block = ITEMS.STONE.id;
+                const r = Math.random();
+                if (y > h + 6 && r < 0.045) block = ITEMS.COAL_ORE.id;
+                else if (y > h + 12 && r < 0.028) block = ITEMS.IRON_ORE.id;
+                else if (y > h + 24 && r < 0.016) block = ITEMS.GOLD_ORE.id;
+                else if (y > h + 34 && r < 0.011) block = ITEMS.DIAMOND_ORE.id;
+                world[y][x] = block;
+            }
+        }
+    }
+
+    // חפירת מערות תת-קרקעיות ובריכות לבה בעומק
+    for (let c = 0; c < 38; c++) {
+        let cx = Math.floor(Math.random() * (WORLD_WIDTH - 10)) + 5;
+        let cy = Math.floor(Math.random() * (WORLD_HEIGHT - 34)) + 29;
+        let len = Math.floor(Math.random() * 18) + 10;
+        let angle = Math.random() * Math.PI * 2;
+        for (let step = 0; step < len; step++) {
+            const rad = 2 + Math.floor(Math.random() * 2);
+            for (let dy = -rad; dy <= rad; dy++) {
+                for (let dx = -rad; dx <= rad; dx++) {
+                    if (dx * dx + dy * dy <= rad * rad) {
+                        const nx = Math.floor(cx + dx);
+                        const ny = Math.floor(cy + dy);
+                        if (nx > 1 && nx < WORLD_WIDTH - 2 && ny > surfaceHeights[nx] + 3 && ny < WORLD_HEIGHT - 3) {
+                            world[ny][nx] = ny > WORLD_HEIGHT - 8 ? ITEMS.LAVA.id : ITEMS.AIR.id;
+                        }
+                    }
+                }
+            }
+            angle += (Math.random() - 0.5) * 0.9;
+            cx += Math.cos(angle) * 1.8;
+            cy += Math.sin(angle) * 1.2;
+        }
+    }
+
+    // שתילת עצים על פני השטח
+    for (let x = 6; x < WORLD_WIDTH - 6; x++) {
+        if (Math.random() < 0.14) {
+            const sy = surfaceHeights[x];
+            if (world[sy][x] === ITEMS.GRASS.id) {
+                const trunkH = 4 + Math.floor(Math.random() * 2);
+                for (let ty = 1; ty <= trunkH; ty++) {
+                    if (sy - ty > 1) world[sy - ty][x] = ITEMS.WOOD.id;
+                }
+                // צמרת עלים
+                const topY = sy - trunkH;
+                for (let ly = topY - 2; ly <= topY + 1; ly++) {
+                    for (let lx = x - 2; lx <= x + 2; lx++) {
+                        if (Math.abs(lx - x) === 2 && ly === topY - 2) continue;
+                        if (world[ly] && world[ly][lx] === ITEMS.AIR.id) {
+                            world[ly][lx] = ITEMS.LEAVES.id;
+                        }
+                    }
+                }
+                x += 4; // רווח בין עצים
+            }
+        }
+    }
+
+    // מיקום השחקן במרכז העולם מעל הקרקע
+    const spawnX = Math.floor(WORLD_WIDTH / 2);
+    const spawnY = surfaceHeights[spawnX] - 3;
+    player.x = spawnX * TILE_SIZE + 6;
+    player.y = spawnY * TILE_SIZE;
+    player.vx = 0;
+    player.vy = 0;
+    player.hp = player.maxHp;
+    player.isFlying = false;
+
+    // יצירת עננים
+    clouds = [];
+    for (let i = 0; i < 18; i++) {
+        clouds.push({
+            x: Math.random() * WORLD_WIDTH * TILE_SIZE,
+            y: (3 + Math.random() * 10) * TILE_SIZE,
+            w: 90 + Math.random() * 90,
+            h: 24 + Math.random() * 14,
+            speed: 8 + Math.random() * 10
+        });
+    }
+
+    // זימון יצורים ראשוניים
+    for (let i = 0; i < 12; i++) {
+        spawnMob(i % 2 === 0 ? 'sheep' : 'pig');
+    }
+
+    updateLighting();
+    renderHotbar();
+    updateHeartsUI();
+}
+
+// --- חישוב תאורה דינמית (שמש + לפידים + לבה) ---
+function getSkyLightLevel() {
+    // מחזיר ערך אור שמיים בין 3 (לילה חשוך) ל-15 (צהריים)
+    const sunAngle = worldTime * Math.PI * 2;
+    const dayFactor = Math.sin(sunAngle); // 1 בצהריים, -1 בחצות
+    if (dayFactor > 0.2) return 15;
+    if (dayFactor < -0.2) return 4;
+    return Math.round(4 + ((dayFactor + 0.2) / 0.4) * 11);
+}
+
+function updateLighting() {
+    const skyLight = getSkyLightLevel();
+    const queue = [];
+
+    for (let y = 0; y < WORLD_HEIGHT; y++) {
+        for (let x = 0; x < WORLD_WIDTH; x++) {
+            lightMap[y][x] = 0;
+        }
+    }
+
+    // 1. אור שמיים מלמעלה עד הבלוק האטום הראשון
+    for (let x = 0; x < WORLD_WIDTH; x++) {
+        let currentSky = skyLight;
+        for (let y = 0; y < WORLD_HEIGHT; y++) {
+            const block = ITEM_BY_ID[world[y][x]];
+            if (!block || block.id === 0 || block.transparent) {
+                lightMap[y][x] = currentSky;
+                if (currentSky > 1) queue.push({ x, y, l: currentSky });
+            } else {
+                // הבלוק הראשון של פני הקרקע מקבל אור, ומתחתיו חשוך
+                lightMap[y][x] = Math.max(1, currentSky - 2);
+                break;
+            }
+        }
+    }
+
+    // 2. מקורות אור פנימיים (לפידים ולבה)
+    for (let y = 0; y < WORLD_HEIGHT; y++) {
+        for (let x = 0; x < WORLD_WIDTH; x++) {
+            const b = ITEM_BY_ID[world[y][x]];
+            if (b && b.light) {
+                if (b.light > lightMap[y][x]) {
+                    lightMap[y][x] = b.light;
+                    queue.push({ x, y, l: b.light });
+                }
+            }
+        }
+    }
+
+    // 3. הפצת אור (BFS)
+    let head = 0;
+    const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+    while (head < queue.length) {
+        const { x, y, l } = queue[head++];
+        if (l <= 1) continue;
+        for (const [dx, dy] of dirs) {
+            const nx = x + dx;
+            const ny = y + dy;
+            if (nx >= 0 && nx < WORLD_WIDTH && ny >= 0 && ny < WORLD_HEIGHT) {
+                const nb = ITEM_BY_ID[world[ny][nx]];
+                const drop = (nb && nb.solid && !nb.transparent) ? 3 : 1;
+                const nextL = l - drop;
+                if (nextL > lightMap[ny][nx]) {
+                    lightMap[ny][nx] = nextL;
+                    queue.push({ x: nx, y: ny, l: nextL });
+                }
+            }
+        }
+    }
+}
+
+// --- ניהול מלאי (Hotbar & Bag) ---
+function addItemToInventory(itemId, amount = 1) {
+    // חפש משבצת קיימת ב-Hotbar
+    for (let i = 0; i < player.hotbar.length; i++) {
+        if (player.hotbar[i] && player.hotbar[i].id === itemId && !ITEM_BY_ID[itemId].tool) {
+            player.hotbar[i].count += amount;
+            renderHotbar();
+            return;
+        }
+    }
+    // חפש משבצת ריקה ב-Hotbar
+    for (let i = 0; i < player.hotbar.length; i++) {
+        if (!player.hotbar[i]) {
+            player.hotbar[i] = { id: itemId, count: amount };
+            renderHotbar();
+            return;
+        }
+    }
+    // אחרת שמור בתיק הכללי
+    player.bag[itemId] = (player.bag[itemId] || 0) + amount;
+}
+
+function getTotalItemCount(itemId) {
+    if (gameMode === 'creative') return 999;
+    let total = player.bag[itemId] || 0;
+    for (const slot of player.hotbar) {
+        if (slot && slot.id === itemId) total += slot.count;
+    }
+    return total;
+}
+
+function consumeItem(itemId, amount = 1) {
+    if (gameMode === 'creative') return true;
+    if (getTotalItemCount(itemId) < amount) return false;
+
+    let rem = amount;
+    // קודם מהתיק
+    if (player.bag[itemId]) {
+        const take = Math.min(player.bag[itemId], rem);
+        player.bag[itemId] -= take;
+        rem -= take;
+    }
+    // אח"כ מה-Hotbar
+    for (let i = 0; i < player.hotbar.length && rem > 0; i++) {
+        const slot = player.hotbar[i];
+        if (slot && slot.id === itemId) {
+            const take = Math.min(slot.count, rem);
+            slot.count -= take;
+            rem -= take;
+            if (slot.count <= 0) player.hotbar[i] = null;
+        }
+    }
+    renderHotbar();
+    return true;
+}
+
+function getSelectedSlotItem() {
+    const slot = player.hotbar[player.selectedSlot];
+    return slot ? ITEM_BY_ID[slot.id] : null;
+}
+
+// --- פיצוצים ו-TNT ---
+function igniteTNT(tx, ty) {
+    if (world[ty] && world[ty][tx] === ITEMS.TNT.id) {
+        world[ty][tx] = ITEMS.AIR.id;
+        activeTNTs.push({
+            x: tx * TILE_SIZE + TILE_SIZE / 2,
+            y: ty * TILE_SIZE + TILE_SIZE / 2,
+            vx: (Math.random() - 0.5) * 90,
+            vy: -180,
+            timer: 2.2
+        });
+        sfx.fuse();
+        updateLighting();
+    }
+}
+
+function explodeAt(wx, wy, radiusBlocks = 4.2, damagePlayer = true) {
+    sfx.explosion();
+    const ctxTileX = Math.floor(wx / TILE_SIZE);
+    const ctxTileY = Math.floor(wy / TILE_SIZE);
+    const rCeil = Math.ceil(radiusBlocks);
+
+    for (let dy = -rCeil; dy <= rCeil; dy++) {
+        for (let dx = -rCeil; dx <= rCeil; dx++) {
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist <= radiusBlocks + (Math.random() * 0.6 - 0.3)) {
+                const nx = ctxTileX + dx;
+                const ny = ctxTileY + dy;
+                if (nx >= 0 && nx < WORLD_WIDTH && ny >= 0 && ny < WORLD_HEIGHT) {
+                    const bid = world[ny][nx];
+                    if (bid === ITEMS.TNT.id) {
+                        // תגובת שרשרת!
+                        igniteTNT(nx, ny);
+                    } else if (bid !== ITEMS.AIR.id && bid !== ITEMS.BEDROCK.id && bid !== ITEMS.LAVA.id) {
+                        const itemDef = ITEM_BY_ID[bid];
+                        world[ny][nx] = ITEMS.AIR.id;
+                        if (itemDef && itemDef.drop && Math.random() < 0.45) {
+                            spawnDroppedItem(nx * TILE_SIZE + 18, ny * TILE_SIZE + 18, itemDef.drop);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // חלקיקי פיצוץ
+    for (let i = 0; i < 45; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 80 + Math.random() * 340;
+        particles.push({
+            x: wx,
+            y: wy,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 80,
+            size: 5 + Math.random() * 7,
+            color: i % 3 === 0 ? '#ff5500' : (i % 2 === 0 ? '#ffdd33' : '#555555'),
+            life: 0.5 + Math.random() * 0.45
+        });
+    }
+
+    // פגיעה במפלצות והשחקן
+    mobs.forEach(m => {
+        const d = Math.hypot((m.x + m.w/2) - wx, (m.y + m.h/2) - wy);
+        if (d < radiusBlocks * TILE_SIZE * 1.3) {
+            damageMob(m, 25, (m.x - wx) > 0 ? 1 : -1);
+        }
+    });
+
+    if (damagePlayer && gameMode === 'survival') {
+        const pd = Math.hypot((player.x + player.w/2) - wx, (player.y + player.h/2) - wy);
+        if (pd < radiusBlocks * TILE_SIZE * 1.15) {
+            const dmg = Math.max(2, Math.round((1 - pd / (radiusBlocks * TILE_SIZE * 1.15)) * 12));
+            damagePlayerHp(dmg);
+        }
+    }
+
+    updateLighting();
+}
+
+// --- פריטים זרוקים וחלקיקים ---
+function spawnDroppedItem(x, y, itemId) {
+    droppedItems.push({
+        x, y,
+        vx: (Math.random() - 0.5) * 140,
+        vy: -170 - Math.random() * 80,
+        itemId,
+        bob: Math.random() * Math.PI * 2,
+        pickupDelay: 0.25
+    });
+}
+
+function spawnBlockParticles(tx, ty, blockId, count = 8) {
+    const colors = {
+        1: '#4da83b', 2: '#79553a', 3: '#888888', 4: '#694726',
+        5: '#2f7d24', 6: '#b88b4a', 7: '#222222', 8: '#d8af93',
+        9: '#fcee4b', 10: '#4aedf9', 12: '#9c4338', 13: '#d4f4ff',
+        14: '#ffaa00', 15: '#db3226'
+    };
+    const col = colors[blockId] || '#aaaaaa';
+    for (let i = 0; i < count; i++) {
+        particles.push({
+            x: (tx + 0.5) * TILE_SIZE + (Math.random() - 0.5) * 16,
+            y: (ty + 0.5) * TILE_SIZE + (Math.random() - 0.5) * 16,
+            vx: (Math.random() - 0.5) * 160,
+            vy: -80 - Math.random() * 140,
+            size: 3 + Math.random() * 4,
+            color: col,
+            life: 0.35 + Math.random() * 0.25
+        });
+    }
+}
+
+// --- יצורים ומפלצות (Mobs) ---
+function spawnMob(forceType = null) {
+    const isNight = getSkyLightLevel() <= 8;
+    const types = forceType ? [forceType] : (isNight ? ['zombie', 'creeper', 'zombie'] : ['sheep', 'pig']);
+    const type = types[Math.floor(Math.random() * types.length)];
+
+    // מצא מיקום בטוח במרחק סביר מהשחקן
+    const offsetTiles = (Math.random() < 0.5 ? -1 : 1) * (10 + Math.floor(Math.random() * 16));
+    const tx = Math.max(4, Math.min(WORLD_WIDTH - 5, Math.floor(player.x / TILE_SIZE) + offsetTiles));
+    let ty = 5;
+    while (ty < WORLD_HEIGHT - 4 && !ITEM_BY_ID[world[ty][tx]].solid) {
+        ty++;
+    }
+    if (ty >= WORLD_HEIGHT - 4) return;
+
+    const specs = {
+        sheep:   { w: 28, h: 22, hp: 8,  hostile: false, speed: 55,  color: '#f5f5f5', score: 25 },
+        pig:     { w: 26, h: 20, hp: 8,  hostile: false, speed: 65,  color: '#f29cb7', score: 25 },
+        zombie:  { w: 22, h: 32, hp: 16, hostile: true,  speed: 88,  color: '#3c8527', score: 60 },
+        creeper: { w: 22, h: 32, hp: 14, hostile: true,  speed: 82,  color: '#2eb82e', score: 80 }
+    };
+    const s = specs[type];
+    mobs.push({
+        type,
+        x: tx * TILE_SIZE,
+        y: (ty - 2) * TILE_SIZE,
+        w: s.w,
+        h: s.h,
+        vx: 0,
+        vy: 0,
+        hp: s.hp,
+        maxHp: s.hp,
+        hostile: s.hostile,
+        speed: s.speed,
+        color: s.color,
+        score: s.score,
+        dir: Math.random() < 0.5 ? 1 : -1,
+        aiTimer: 1 + Math.random() * 2,
+        onGround: false,
+        hurtTimer: 0,
+        fuseTimer: 0
+    });
+}
+
+function damageMob(mob, amount, knockDir) {
+    mob.hp -= amount;
+    mob.hurtTimer = 0.22;
+    mob.vx = knockDir * 220;
+    mob.vy = -210;
+    sfx.hurt();
+
+    if (mob.hp <= 0) {
+        score += mob.score;
+        document.getElementById('scoreDisplay').textContent = score;
+        // הפלת שלל
+        if (mob.type === 'sheep' || mob.type === 'pig') {
+            spawnDroppedItem(mob.x + 10, mob.y + 10, ITEMS.APPLE.id);
+        } else if (mob.type === 'creeper') {
+            spawnDroppedItem(mob.x + 10, mob.y + 10, ITEMS.TNT.id);
+        } else {
+            spawnDroppedItem(mob.x + 10, mob.y + 10, ITEMS.COAL.id);
+        }
+        mobs = mobs.filter(m => m !== mob);
+    }
+}
+
+function damagePlayerHp(amount) {
+    if (gameMode === 'creative' || player.invulnTimer > 0) return;
+    player.hp = Math.max(0, player.hp - amount);
+    player.invulnTimer = 0.85;
+    sfx.hurt();
+    updateHeartsUI();
+    if (player.hp <= 0) {
+        isPaused = true;
+        document.getElementById('finalScore').textContent = score;
+        document.getElementById('gameOverModal').classList.remove('hidden');
+        document.getElementById('gameOverModal').classList.add('flex');
+    }
+}
+
+// --- התנגשויות פיזיקה עם העולם ---
+function rectCollidesWorld(x, y, w, h) {
+    const left = Math.floor(x / TILE_SIZE);
+    const right = Math.floor((x + w - 0.01) / TILE_SIZE);
+    const top = Math.floor(y / TILE_SIZE);
+    const bottom = Math.floor((y + h - 0.01) / TILE_SIZE);
+
+    for (let ty = top; ty <= bottom; ty++) {
+        for (let tx = left; tx <= right; tx++) {
+            if (tx < 0 || tx >= WORLD_WIDTH || ty < 0 || ty >= WORLD_HEIGHT) return true;
+            const block = ITEM_BY_ID[world[ty][tx]];
+            if (block && block.solid) return true;
+        }
+    }
+    return false;
+}
+
+function moveEntityWithPhysics(ent, dt, applyGravity = true) {
+    if (applyGravity) {
+        ent.vy += GRAVITY * dt;
+        if (ent.vy > 900) ent.vy = 900;
+    }
+
+    // תנועה אופקית
+    ent.x += ent.vx * dt;
+    if (rectCollidesWorld(ent.x, ent.y, ent.w, ent.h)) {
+        // ניסיון לעלות מדרגה של חצי בלוק או להיעצר
+        ent.x -= ent.vx * dt;
+        ent.vx = 0;
+    }
+
+    // תנועה אנכית
+    ent.onGround = false;
+    ent.y += ent.vy * dt;
+    if (rectCollidesWorld(ent.x, ent.y, ent.w, ent.h)) {
+        if (ent.vy > 0) ent.onGround = true;
+        ent.y -= ent.vy * dt;
+        ent.vy = 0;
+    }
+}
+
+// --- לוגיקת עדכון ראשית (Update) ---
+function update(dt) {
+    if (isPaused) return;
+
+    // מחזור יום ולילה
+    const prevSky = getSkyLightLevel();
+    worldTime = (worldTime + dt / dayDuration) % 1;
+    const newSky = getSkyLightLevel();
+    if (newSky !== prevSky) {
+        updateLighting();
+    }
+    const isDay = newSky > 8;
+    document.getElementById('timeIndicator').innerHTML = isDay
+        ? '<span>☀️</span><span>יום</span>'
+        : '<span>🌙</span><span>לילה</span>';
+
+    // עננים
+    clouds.forEach(c => {
+        c.x += c.speed * dt;
+        if (c.x > WORLD_WIDTH * TILE_SIZE) c.x = -c.w;
+    });
+
+    // טיימר חסינות שחקן ואנימציית יד
+    if (player.invulnTimer > 0) player.invulnTimer -= dt;
+    if (player.swingAnim > 0) player.swingAnim = Math.max(0, player.swingAnim - dt * 5);
+
+    // תנועת שחקן
+    let moveDir = 0;
+    if (keys['KeyA'] || keys['ArrowLeft']) moveDir -= 1;
+    if (keys['KeyD'] || keys['ArrowRight']) moveDir += 1;
+
+    player.vx = moveDir * MOVE_SPEED * (player.isFlying ? 1.45 : 1);
+    if (moveDir !== 0) {
+        player.facing = moveDir;
+        player.walkAnim += dt * 10;
+    } else {
+        player.walkAnim = 0;
+    }
+
+    // תעופה במצב יצירתי
+    if (player.isFlying) {
+        let flyY = 0;
+        if (keys['Space'] || keys['KeyW'] || keys['ArrowUp']) flyY -= 1;
+        if (keys['ShiftLeft'] || keys['KeyS'] || keys['ArrowDown']) flyY += 1;
+        player.vy = flyY * MOVE_SPEED * 1.4;
+        moveEntityWithPhysics(player, dt, false);
+    } else {
+        if ((keys['Space'] || keys['KeyW'] || keys['ArrowUp']) && player.onGround) {
+            player.vy = JUMP_VELOCITY;
+            player.onGround = false;
+            sfx.jump();
+        }
+        moveEntityWithPhysics(player, dt, true);
+    }
+
+    // בדיקת מגע בלבה
+    const pTileX = Math.floor((player.x + player.w / 2) / TILE_SIZE);
+    const pTileY = Math.floor((player.y + player.h / 2) / TILE_SIZE);
+    if (world[pTileY] && world[pTileY][pTileX] === ITEMS.LAVA.id) {
+        damagePlayerHp(4);
+    }
+
+    // עדכון מיקום עכבר בעולם
+    mouse.worldX = mouse.x + camera.x;
+    mouse.worldY = mouse.y + camera.y;
+    mouse.tileX = Math.floor(mouse.worldX / TILE_SIZE);
+    mouse.tileY = Math.floor(mouse.worldY / TILE_SIZE);
+
+    // חציבה רציפה בהחזקת קליק שמאלי
+    if (mouse.leftDown) {
+        handleMining(dt);
+    } else {
+        miningState.progress = 0;
+        miningState.tx = -1;
+    }
+
+    // עדכון TNT דולק
+    for (let i = activeTNTs.length - 1; i >= 0; i--) {
+        const t = activeTNTs[i];
+        t.vy += GRAVITY * dt;
+        t.x += t.vx * dt;
+        t.y += t.vy * dt;
+        const btx = Math.floor(t.x / TILE_SIZE);
+        const bty = Math.floor((t.y + 14) / TILE_SIZE);
+        if (world[bty] && ITEM_BY_ID[world[bty][btx]]?.solid) {
+            t.y = bty * TILE_SIZE - 14;
+            t.vy = 0;
+            t.vx *= 0.7;
+        }
+        t.timer -= dt;
+        if (t.timer <= 0) {
+            activeTNTs.splice(i, 1);
+            explodeAt(t.x, t.y, 4.5, true);
+        }
+    }
+
+    // עדכון פריטים זרוקים ואיסוף ע"י השחקן
+    for (let i = droppedItems.length - 1; i >= 0; i--) {
+        const d = droppedItems[i];
+        d.bob += dt * 4;
+        if (d.pickupDelay > 0) d.pickupDelay -= dt;
+
+        d.vy += GRAVITY * 0.75 * dt;
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
+
+        const dtx = Math.floor(d.x / TILE_SIZE);
+        const dty = Math.floor((d.y + 8) / TILE_SIZE);
+        if (world[dty] && ITEM_BY_ID[world[dty][dtx]]?.solid) {
+            d.y = dty * TILE_SIZE - 8;
+            d.vy = 0;
+            d.vx *= 0.8;
+        }
+
+        // מגנט משיכה קרוב לשחקן
+        const dist = Math.hypot((player.x + player.w / 2) - d.x, (player.y + player.h / 2) - d.y);
+        if (d.pickupDelay <= 0 && dist < 56) {
+            d.x += ((player.x + player.w / 2) - d.x) * 8 * dt;
+            d.y += ((player.y + player.h / 2) - d.y) * 8 * dt;
+        }
+        if (d.pickupDelay <= 0 && dist < 24) {
+            addItemToInventory(d.itemId, 1);
+            sfx.pickup();
+            droppedItems.splice(i, 1);
+        }
+    }
+
+    // עדכון חלקיקים
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.vy += GRAVITY * 0.6 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    // זימון אוטומטי של יצורים ומפלצות
+    if (mobs.length < 14 && Math.random() < dt * 0.35) {
+        spawnMob();
+    }
+
+    // עדכון AI של יצורים ומפלצות
+    for (let i = mobs.length - 1; i >= 0; i--) {
+        const m = mobs[i];
+        if (m.hurtTimer > 0) m.hurtTimer -= dt;
+
+        const distToPlayer = Math.hypot((player.x - m.x), (player.y - m.y));
+        if (m.hostile && distToPlayer < 11 * TILE_SIZE) {
+            m.dir = player.x > m.x ? 1 : -1;
+            m.vx = m.dir * m.speed;
+
+            // קריפר מתנפח ומתפוצץ
+            if (m.type === 'creeper' && distToPlayer < 2.2 * TILE_SIZE) {
+                m.fuseTimer += dt;
+                m.vx = 0;
+                if (m.fuseTimer >= 1.3) {
+                    mobs.splice(i, 1);
+                    explodeAt(m.x + m.w / 2, m.y + m.h / 2, 3.6, true);
+                    continue;
+                }
+            } else {
+                m.fuseTimer = Math.max(0, m.fuseTimer - dt);
+            }
+
+            // זומבי תוקף במגע
+            if (m.type === 'zombie' && distToPlayer < 30) {
+                damagePlayerHp(3);
+            }
+        } else {
+            // שוטטות אקראית
+            m.aiTimer -= dt;
+            if (m.aiTimer <= 0) {
+                m.aiTimer = 1.5 + Math.random() * 3;
+                const r = Math.random();
+                m.dir = r < 0.35 ? -1 : (r < 0.7 ? 1 : 0);
+            }
+            m.vx = m.dir * m.speed * 0.6;
+        }
+
+        // קפיצה מעל מכשול של בלוק 1
+        const frontX = Math.floor((m.x + (m.dir > 0 ? m.w + 4 : -4)) / TILE_SIZE);
+        const footY = Math.floor((m.y + m.h - 4) / TILE_SIZE);
+        if (m.onGround && m.dir !== 0 && world[footY] && ITEM_BY_ID[world[footY][frontX]]?.solid) {
+            m.vy = -420;
+        }
+
+        moveEntityWithPhysics(m, dt, true);
+    }
+
+    // מעקב מצלמה חלק אחרי השחקן
+    const targetCamX = player.x + player.w / 2 - canvas.width / 2;
+    const targetCamY = player.y + player.h / 2 - canvas.height / 2;
+    camera.x += (targetCamX - camera.x) * Math.min(1, dt * 10);
+    camera.y += (targetCamY - camera.y) * Math.min(1, dt * 10);
+    camera.x = Math.max(0, Math.min(WORLD_WIDTH * TILE_SIZE - canvas.width, camera.x));
+    camera.y = Math.max(0, Math.min(WORLD_HEIGHT * TILE_SIZE - canvas.height, camera.y));
+}
+
+// --- חציבה ובנייה ---
+function isWithinReach(tx, ty) {
+    const px = (player.x + player.w / 2) / TILE_SIZE;
+    const py = (player.y + player.h / 2) / TILE_SIZE;
+    return Math.hypot((tx + 0.5) - px, (ty + 0.5) - py) <= REACH_DISTANCE;
+}
+
+function handleMining(dt) {
+    player.swingAnim = 1;
+    const tx = mouse.tileX;
+    const ty = mouse.tileY;
+
+    if (tx < 0 || tx >= WORLD_WIDTH || ty < 0 || ty >= WORLD_HEIGHT) return;
+    if (!isWithinReach(tx, ty)) {
+        miningState.progress = 0;
+        return;
+    }
+
+    const blockId = world[ty][tx];
+    const block = ITEM_BY_ID[blockId];
+    if (!block || !block.breakable) {
+        miningState.progress = 0;
+        return;
+    }
+
+    if (miningState.tx !== tx || miningState.ty !== ty) {
+        miningState.tx = tx;
+        miningState.ty = ty;
+        miningState.progress = 0;
+    }
+
+    // חישוב מהירות חציבה לפי הכלי ביד
+    const held = getSelectedSlotItem();
+    let power = 1.0;
+    if (held && held.miningPower) power = held.miningPower;
+    if (gameMode === 'creative') power = 999;
+
+    miningState.required = block.hardness;
+    miningState.progress += dt * power;
+
+    if (Math.random() < dt * 8) {
+        sfx.mineHit();
+        spawnBlockParticles(tx, ty, blockId, 2);
+    }
+
+    if (miningState.progress >= miningState.required) {
+        // הבלוק נשבר!
+        world[ty][tx] = ITEMS.AIR.id;
+        sfx.blockBreak();
+        spawnBlockParticles(tx, ty, blockId, 12);
+        score += 5;
+        document.getElementById('scoreDisplay').textContent = score;
+
+        if (block.drop && gameMode === 'survival') {
+            spawnDroppedItem((tx + 0.5) * TILE_SIZE, (ty + 0.5) * TILE_SIZE, block.drop);
+        }
+        miningState.progress = 0;
+        updateLighting();
+    }
+}
+
+function handleAttackOrClick() {
+    player.swingAnim = 1;
+    // בדיקה אם לוחצים על מפלצת/יצור
+    const held = getSelectedSlotItem();
+    const dmg = (held && held.damage) ? held.damage : 2;
+
+    for (const m of mobs) {
+        if (
+            mouse.worldX >= m.x - 8 && mouse.worldX <= m.x + m.w + 8 &&
+            mouse.worldY >= m.y - 8 && mouse.worldY <= m.y + m.h + 8
+        ) {
+            const dist = Math.hypot((player.x - m.x), (player.y - m.y));
+            if (dist <= REACH_DISTANCE * TILE_SIZE) {
+                damageMob(m, dmg, m.x > player.x ? 1 : -1);
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+function handleRightClickAction() {
+    player.swingAnim = 1;
+    const held = getSelectedSlotItem();
+    if (!held) return;
+
+    // אכילת תפוח מרפא
+    if (held.food) {
+        if (player.hp < player.maxHp || gameMode === 'creative') {
+            player.hp = Math.min(player.maxHp, player.hp + held.food);
+            consumeItem(held.id, 1);
+            updateHeartsUI();
+            sfx.pickup();
+            showToast('🍎 אכלת תפוח! +2 לבבות');
+        }
+        return;
+    }
+
+    const tx = mouse.tileX;
+    const ty = mouse.tileY;
+    if (tx < 0 || tx >= WORLD_WIDTH || ty < 0 || ty >= WORLD_HEIGHT) return;
+    if (!isWithinReach(tx, ty)) return;
+
+    // אם לוחצים על TNT קיים בעולם -> הפעל אותו!
+    if (world[ty][tx] === ITEMS.TNT.id) {
+        igniteTNT(tx, ty);
+        return;
+    }
+
+    // הנחת בלוק חדש
+    if (!held.placeable) return;
+    if (world[ty][tx] !== ITEMS.AIR.id && world[ty][tx] !== ITEMS.LAVA.id) return;
+
+    // מניעת חסימת השחקן עצמו עם בלוק מוצק
+    if (held.solid) {
+        const bx = tx * TILE_SIZE;
+        const by = ty * TILE_SIZE;
+        const overlap = !(
+            player.x + player.w <= bx ||
+            player.x >= bx + TILE_SIZE ||
+            player.y + player.h <= by ||
+            player.y >= by + TILE_SIZE
+        );
+        if (overlap) return;
+    }
+
+    if (consumeItem(held.id, 1)) {
+        world[ty][tx] = held.id;
+        sfx.blockPlace();
+        updateLighting();
+    }
+}
+
+// --- ציור העולם והגרפיקה (Render) ---
+function drawSkyAndBackdrop() {
+    const skyLevel = getSkyLightLevel();
+    const ratio = (skyLevel - 4) / 11; // 0 בלילה, 1 ביום
+
+    // גרדיאנט שמיים
+    const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    const rTop = Math.round(12 + ratio * 95);
+    const gTop = Math.round(18 + ratio * 165);
+    const bTop = Math.round(45 + ratio * 210);
+    const rBot = Math.round(25 + ratio * 155);
+    const gBot = Math.round(35 + ratio * 190);
+    const bBot = Math.round(70 + ratio * 185);
+
+    grad.addColorStop(0, `rgb(${rTop},${gTop},${bTop})`);
+    grad.addColorStop(1, `rgb(${rBot},${gBot},${bBot})`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // כוכבים בלילה
+    if (ratio < 0.5) {
+        ctx.fillStyle = `rgba(255,255,255,${(0.5 - ratio) * 1.6})`;
+        for (let i = 0; i < 60; i++) {
+            const sx = (i * 197) % canvas.width;
+            const sy = (i * 89) % (canvas.height * 0.55);
+            ctx.fillRect(sx, sy, (i % 2) + 1.5, (i % 2) + 1.5);
+        }
+    }
+
+    // שמש וירח מסתובבים בקשת
+    const angle = worldTime * Math.PI * 2;
+    const cx = canvas.width / 2 + Math.cos(angle - Math.PI / 2) * (canvas.width * 0.42);
+    const cy = canvas.height * 0.65 - Math.sin(angle) * (canvas.height * 0.52);
+
+    if (Math.sin(angle) >= -0.15) {
+        // שמש ריבועית בסגנון מיינקראפט
+        ctx.fillStyle = '#fff59d';
+        ctx.shadowColor = '#ffd54f';
+        ctx.shadowBlur = 25;
+        ctx.fillRect(cx - 24, cy - 24, 48, 48);
+        ctx.shadowBlur = 0;
+    } else {
+        // ירח ריבועי
+        const mx = canvas.width / 2 - Math.cos(angle - Math.PI / 2) * (canvas.width * 0.42);
+        const my = canvas.height * 0.65 + Math.sin(angle) * (canvas.height * 0.52);
+        ctx.fillStyle = '#e8f1ff';
+        ctx.shadowColor = '#90caf9';
+        ctx.shadowBlur = 18;
+        ctx.fillRect(mx - 20, my - 20, 40, 40);
+        ctx.shadowBlur = 0;
+    }
+
+    // עננים פיקסליים
+    ctx.fillStyle = `rgba(255, 255, 255, ${0.25 + ratio * 0.55})`;
+    clouds.forEach(c => {
+        const sx = c.x - camera.x * 0.45;
+        const sy = c.y - camera.y * 0.25;
+        ctx.fillRect(sx, sy, c.w, c.h);
+        ctx.fillRect(sx + 16, sy - 10, c.w - 32, 12);
+    });
+}
+
+function render() {
+    drawSkyAndBackdrop();
+
+    const startCol = Math.max(0, Math.floor(camera.x / TILE_SIZE));
+    const endCol = Math.min(WORLD_WIDTH - 1, Math.ceil((camera.x + canvas.width) / TILE_SIZE));
+    const startRow = Math.max(0, Math.floor(camera.y / TILE_SIZE));
+    const endRow = Math.min(WORLD_HEIGHT - 1, Math.ceil((camera.y + canvas.height) / TILE_SIZE));
+
+    // ציור בלוקים ותאורה
+    for (let y = startRow; y <= endRow; y++) {
+        for (let x = startCol; x <= endCol; x++) {
+            const bid = world[y][x];
+            const light = lightMap[y][x];
+            const sx = Math.floor(x * TILE_SIZE - camera.x);
+            const sy = Math.floor(y * TILE_SIZE - camera.y);
+
+            if (bid !== ITEMS.AIR.id) {
+                const tex = blockTextures[bid];
+                if (tex) {
+                    ctx.drawImage(tex, sx, sy, TILE_SIZE, TILE_SIZE);
+                }
+                // אפקט להבה מרצדת על לפיד
+                if (bid === ITEMS.TORCH.id) {
+                    const flicker = Math.sin(performance.now() * 0.015 + x) * 3;
+                    const g = ctx.createRadialGradient(sx + 18, sy + 10, 2, sx + 18, sy + 10, 36 + flicker);
+                    g.addColorStop(0, 'rgba(255, 210, 80, 0.55)');
+                    g.addColorStop(1, 'rgba(255, 140, 0, 0)');
+                    ctx.fillStyle = g;
+                    ctx.fillRect(sx - 20, sy - 20, TILE_SIZE + 40, TILE_SIZE + 40);
+                }
+            } else if (y > 26) {
+                // קיר רקע תת-קרקעי כהה במערות
+                ctx.fillStyle = 'rgba(32, 24, 18, 0.65)';
+                ctx.fillRect(sx, sy, TILE_SIZE, TILE_SIZE);
+            }
+
+            // שכבת הצללה לפי רמת האור (0..15)
+            if (light < 15 && (bid !== ITEMS.AIR.id || y > 25)) {
+                const darkness = Math.min(0.92, (15 - light) / 15 * 0.94);
+                ctx.fillStyle = `rgba(0, 0, 0, ${darkness})`;
+                ctx.fillRect(sx, sy, TILE_SIZE, TILE_SIZE);
+            }
+        }
+    }
+
+    // אנימציית סדקים בזמן חציבה
+    if (miningState.progress > 0 && miningState.tx >= 0) {
+        const sx = Math.floor(miningState.tx * TILE_SIZE - camera.x);
+        const sy = Math.floor(miningState.ty * TILE_SIZE - camera.y);
+        const ratio = Math.min(1, miningState.progress / miningState.required);
+        ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        const cx = sx + TILE_SIZE / 2;
+        const cy = sy + TILE_SIZE / 2;
+        const cracks = Math.ceil(ratio * 6);
+        for (let i = 0; i < cracks; i++) {
+            const ang = (i / 6) * Math.PI * 2 + 0.4;
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(cx + Math.cos(ang) * TILE_SIZE * 0.45 * ratio, cy + Math.sin(ang) * TILE_SIZE * 0.45 * ratio);
+        }
+        ctx.stroke();
+    }
+
+    // ציור פריטים זרוקים על הרצפה
+    droppedItems.forEach(d => {
+        const sx = d.x - camera.x;
+        const sy = d.y - camera.y + Math.sin(d.bob) * 3;
+        drawItemIcon(ctx, d.itemId, sx - 9, sy - 9, 18);
+    });
+
+    // ציור TNT דולק ומהבהב
+    activeTNTs.forEach(t => {
+        const sx = t.x - camera.x - TILE_SIZE / 2;
+        const sy = t.y - camera.y - TILE_SIZE / 2;
+        ctx.drawImage(blockTextures[ITEMS.TNT.id], sx, sy, TILE_SIZE, TILE_SIZE);
+        if (Math.floor(t.timer * 10) % 2 === 0) {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+            ctx.fillRect(sx, sy, TILE_SIZE, TILE_SIZE);
+        }
+    });
+
+    // ציור יצורים ומפלצות
+    mobs.forEach(m => drawMob(m));
+
+    // ציור השחקן (סטיב!)
+    drawPlayer();
+
+    // ציור חלקיקים
+    particles.forEach(p => {
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x - camera.x, p.y - camera.y, p.size, p.size);
+    });
+
+    // מסגרת בחירה על הבלוק שתחת העכבר
+    if (
+        mouse.tileX >= 0 && mouse.tileX < WORLD_WIDTH &&
+        mouse.tileY >= 0 && mouse.tileY < WORLD_HEIGHT &&
+        isWithinReach(mouse.tileX, mouse.tileY)
+    ) {
+        const sx = Math.floor(mouse.tileX * TILE_SIZE - camera.x);
+        const sy = Math.floor(mouse.tileY * TILE_SIZE - camera.y);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(sx + 1, sy + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+    }
+}
+
+function drawPlayer() {
+    if (player.invulnTimer > 0 && Math.floor(player.invulnTimer * 16) % 2 === 0) return;
+
+    const sx = Math.floor(player.x - camera.x);
+    const sy = Math.floor(player.y - camera.y);
+    const legSwing = Math.sin(player.walkAnim) * 4;
+
+    // רגליים (מכנסיים כחולים)
+    ctx.fillStyle = '#2d3b9e';
+    ctx.fillRect(sx + 5, sy + 20 + legSwing * 0.4, 5, 12 - legSwing * 0.4);
+    ctx.fillRect(sx + 12, sy + 20 - legSwing * 0.4, 5, 12 + legSwing * 0.4);
+
+    // גוף (חולצת טורקיז של סטיב)
+    ctx.fillStyle = '#00a8a8';
+    ctx.fillRect(sx + 4, sy + 10, 14, 11);
+
+    // ראש
+    ctx.fillStyle = '#d9a077';
+    ctx.fillRect(sx + 4, sy, 14, 10);
+    // שיער חום
+    ctx.fillStyle = '#4a2e16';
+    ctx.fillRect(sx + 4, sy, 14, 3);
+    // עין
+    ctx.fillStyle = '#ffffff';
+    const eyeX = player.facing === 1 ? sx + 13 : sx + 6;
+    ctx.fillRect(eyeX, sy + 4, 3, 2);
+    ctx.fillStyle = '#3b28cc';
+    ctx.fillRect(player.facing === 1 ? eyeX + 1 : eyeX, sy + 4, 2, 2);
+
+    // יד + הכלי המוחזק
+    ctx.save();
+    const armX = sx + 11;
+    const armY = sy + 12;
+    ctx.translate(armX, armY);
+    const swingAngle = player.facing * (0.3 - player.swingAnim * 1.4);
+    ctx.rotate(swingAngle);
+    ctx.fillStyle = '#d9a077';
+    ctx.fillRect(-2, 0, 4, 9);
+
+    const held = getSelectedSlotItem();
+    if (held) {
+        drawItemIcon(ctx, held.id, player.facing === 1 ? 1 : -15, 4, 15);
+    }
+    ctx.restore();
+}
+
+function drawMob(m) {
+    const sx = Math.floor(m.x - camera.x);
+    const sy = Math.floor(m.y - camera.y);
+
+    ctx.save();
+    if (m.hurtTimer > 0) {
+        ctx.filter = 'brightness(2) sepia(1) hue-rotate(-50deg)';
+    }
+    if (m.type === 'creeper' && m.fuseTimer > 0 && Math.floor(m.fuseTimer * 12) % 2 === 0) {
+        ctx.filter = 'brightness(3)';
+    }
+
+    if (m.type === 'sheep' || m.type === 'pig') {
+        // גוף אופקי
+        ctx.fillStyle = m.color;
+        ctx.fillRect(sx + 2, sy + 4, m.w - 4, m.h - 9);
+        // רגליים
+        ctx.fillStyle = m.type === 'sheep' ? '#8c6d53' : '#d67a97';
+        ctx.fillRect(sx + 4, sy + m.h - 5, 4, 5);
+        ctx.fillRect(sx + m.w - 8, sy + m.h - 5, 4, 5);
+        // ראש
+        const hx = m.dir >= 0 ? sx + m.w - 9 : sx;
+        ctx.fillStyle = m.type === 'sheep' ? '#e8c4a2' : '#f29cb7';
+        ctx.fillRect(hx, sy + 2, 9, 9);
+        ctx.fillStyle = '#111';
+        ctx.fillRect(m.dir >= 0 ? hx + 5 : hx + 2, sy + 4, 2, 2);
+    } else {
+        // זומבי או קריפר (עומדים)
+        ctx.fillStyle = m.color;
+        ctx.fillRect(sx + 4, sy, 14, 10); // ראש
+        ctx.fillStyle = m.type === 'zombie' ? '#2c7a7b' : m.color;
+        ctx.fillRect(sx + 4, sy + 10, 14, 12); // גוף
+        ctx.fillStyle = m.type === 'zombie' ? '#2d3b9e' : '#249424';
+        ctx.fillRect(sx + 5, sy + 22, 5, 10);
+        ctx.fillRect(sx + 12, sy + 22, 5, 10);
+
+        // פנים
+        ctx.fillStyle = '#111';
+        ctx.fillRect(sx + 6, sy + 3, 3, 3);
+        ctx.fillRect(sx + 13, sy + 3, 3, 3);
+        if (m.type === 'creeper') {
+            ctx.fillRect(sx + 9, sy + 6, 4, 3);
+        }
+    }
+    ctx.restore();
+}
+
+// ציור אייקון של כל פריט (בלוק או כלי וקטורי)
+function drawItemIcon(targetCtx, itemId, x, y, size) {
+    if (blockTextures[itemId]) {
+        targetCtx.drawImage(blockTextures[itemId], x, y, size, size);
+        return;
+    }
+    targetCtx.save();
+    targetCtx.translate(x, y);
+    const s = size / 16;
+    targetCtx.scale(s, s);
+
+    if (itemId === 16) { // פחם
+        targetCtx.fillStyle = '#222';
+        targetCtx.fillRect(4, 4, 8, 8);
+        targetCtx.fillStyle = '#444';
+        targetCtx.fillRect(5, 5, 3, 3);
+    } else if (itemId === 17) { // יהלום
+        targetCtx.fillStyle = '#38e8f5';
+        targetCtx.beginPath();
+        targetCtx.moveTo(8, 2); targetCtx.lineTo(14, 7); targetCtx.lineTo(8, 14); targetCtx.lineTo(2, 7);
+        targetCtx.fill();
+        targetCtx.fillStyle = '#b8fbff';
+        targetCtx.fillRect(6, 5, 3, 3);
+    } else if (itemId === 18) { // מקל עץ
+        targetCtx.strokeStyle = '#754d29';
+        targetCtx.lineWidth = 2.5;
+        targetCtx.beginPath();
+        targetCtx.moveTo(3, 13); targetCtx.lineTo(13, 3);
+        targetCtx.stroke();
+    } else if (itemId === 20 || itemId === 21 || itemId === 22) { // מכושי חציבה
+        const headCol = itemId === 20 ? '#b88b4a' : (itemId === 21 ? '#999999' : '#38e8f5');
+        targetCtx.strokeStyle = '#754d29';
+        targetCtx.lineWidth = 2;
+        targetCtx.beginPath();
+        targetCtx.moveTo(3, 13); targetCtx.lineTo(12, 4);
+        targetCtx.stroke();
+        targetCtx.strokeStyle = headCol;
+        targetCtx.lineWidth = 3;
+        targetCtx.beginPath();
+        targetCtx.moveTo(6, 2); targetCtx.lineTo(13, 3); targetCtx.lineTo(14, 10);
+        targetCtx.stroke();
+    } else if (itemId === 23) { // חרב יהלום
+        targetCtx.strokeStyle = '#38e8f5';
+        targetCtx.lineWidth = 3;
+        targetCtx.beginPath();
+        targetCtx.moveTo(5, 11); targetCtx.lineTo(14, 2);
+        targetCtx.stroke();
+        targetCtx.strokeStyle = '#754d29';
+        targetCtx.lineWidth = 2.5;
+        targetCtx.beginPath();
+        targetCtx.moveTo(2, 14); targetCtx.lineTo(6, 10);
+        targetCtx.stroke();
+    } else if (itemId === 24) { // תפוח
+        targetCtx.fillStyle = '#e52525';
+        targetCtx.beginPath();
+        targetCtx.arc(8, 9, 5, 0, Math.PI * 2);
+        targetCtx.fill();
+        targetCtx.fillStyle = '#4da83b';
+        targetCtx.fillRect(8, 2, 3, 2);
+    }
+    targetCtx.restore();
+}
+
+// --- ממשק משתמש (Hotbar, Hearts, Crafting) ---
+function renderHotbar() {
+    const container = document.getElementById('hotbarContainer');
+    container.innerHTML = '';
+
+    for (let i = 0; i < 9; i++) {
+        const slot = player.hotbar[i];
+        const div = document.createElement('div');
+        div.className = `hotbar-slot rounded-lg flex items-center justify-center cursor-pointer ${player.selectedSlot === i ? 'active' : ''}`;
+        div.onclick = () => selectSlot(i);
+
+        // מספר משבצת קטן
+        const num = document.createElement('span');
+        num.className = 'absolute top-0.5 right-1 text-[10px] text-gray-300 font-bold';
+        num.textContent = i + 1;
+        div.appendChild(num);
+
+        if (slot) {
+            const iconCanvas = document.createElement('canvas');
+            iconCanvas.width = 32;
+            iconCanvas.height = 32;
+            const ictx = iconCanvas.getContext('2d');
+            ictx.imageSmoothingEnabled = false;
+            drawItemIcon(ictx, slot.id, 2, 2, 28);
+            div.appendChild(iconCanvas);
+
+            const itemDef = ITEM_BY_ID[slot.id];
+            if (!itemDef.tool) {
+                const cnt = document.createElement('span');
+                cnt.className = 'absolute bottom-0.5 left-1 text-xs font-black text-white drop-shadow-[0_1px_1px_rgba(0,0,0,1)]';
+                cnt.textContent = gameMode === 'creative' ? '∞' : slot.count;
+                div.appendChild(cnt);
+            }
+        }
+        container.appendChild(div);
+    }
+
+    const sel = getSelectedSlotItem();
+    document.getElementById('selectedItemName').textContent = sel ? sel.name : 'יד ריקה';
+}
+
+function selectSlot(idx) {
+    player.selectedSlot = ((idx % 9) + 9) % 9;
+    renderHotbar();
+}
+
+function updateHeartsUI() {
+    const container = document.getElementById('heartsContainer');
+    if (gameMode === 'creative') {
+        container.innerHTML = '<span class="text-amber-300 font-black text-xs">✨ בלתי פגיע (יצירתי)</span>';
+        return;
+    }
+    const fullHearts = Math.ceil(player.hp / 2);
+    let html = '';
+    for (let i = 0; i < 10; i++) {
+        html += i < fullHearts ? '<span>❤️</span>' : '<span class="opacity-30">🖤</span>';
+    }
+    container.innerHTML = html;
+}
+
+function renderCraftingMenu() {
+    const grid = document.getElementById('recipesGrid');
+    grid.innerHTML = '';
+
+    RECIPES.forEach(rec => {
+        const outItem = ITEM_BY_ID[rec.out];
+        const canCraft = rec.req.every(r => getTotalItemCount(r.id) >= r.count);
+
+        const card = document.createElement('div');
+        card.className = `p-3 rounded-xl border-2 flex items-center justify-between gap-3 ${canCraft ? 'bg-neutral-700/80 border-green-500/70' : 'bg-neutral-800/70 border-gray-700 opacity-75'}`;
+
+        // צד ימין: אייקון ופרטים
+        const infoDiv = document.createElement('div');
+        infoDiv.className = 'flex items-center gap-3';
+
+        const c = document.createElement('canvas');
+        c.width = 36; c.height = 36;
+        const cctx = c.getContext('2d');
+        cctx.imageSmoothingEnabled = false;
+        drawItemIcon(cctx, rec.out, 2, 2, 32);
+
+        const textDiv = document.createElement('div');
+        const reqText = rec.req.map(r => `${ITEM_BY_ID[r.id].name} (${getTotalItemCount(r.id)}/${r.count})`).join(' + ');
+        textDiv.innerHTML = `
+            <div class="font-bold text-white text-sm">${outItem.name} <span class="text-amber-300">x${rec.count}</span></div>
+            <div class="text-[11px] text-gray-300">${rec.desc}</div>
+            <div class="text-[11px] text-cyan-300 mt-0.5">דרוש: ${reqText}</div>
+        `;
+
+        infoDiv.appendChild(c);
+        infoDiv.appendChild(textDiv);
+
+        const btn = document.createElement('button');
+        btn.className = `mc-btn ${canCraft ? 'mc-btn-green cursor-pointer' : 'opacity-40 cursor-not-allowed'} px-3 py-2 rounded-lg font-bold text-xs shrink-0`;
+        btn.textContent = 'צור ⚒️';
+        btn.disabled = !canCraft;
+        btn.onclick = () => {
+            if (rec.req.every(r => consumeItem(r.id, r.count))) {
+                addItemToInventory(rec.out, rec.count);
+                sfx.pickup();
+                showToast(`יצרת: ${outItem.name} x${rec.count}!`);
+                renderCraftingMenu();
+            }
+        };
+
+        card.appendChild(infoDiv);
+        card.appendChild(btn);
+        grid.appendChild(card);
+    });
+}
+
+function toggleCraftingModal(forceState = null) {
+    const modal = document.getElementById('craftingModal');
+    const isHidden = modal.classList.contains('hidden');
+    const shouldOpen = forceState !== null ? forceState : isHidden;
+
+    if (shouldOpen) {
+        renderCraftingMenu();
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+    } else {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+}
+
+function setGameMode(mode) {
+    gameMode = mode;
+    const icon = document.getElementById('modeIcon');
+    const text = document.getElementById('modeText');
+    if (mode === 'creative') {
+        icon.textContent = '✨';
+        text.textContent = 'יצירתי';
+        player.hp = player.maxHp;
+        // מילוי הבר בכל הבלוקים והכלים המגניבים
+        player.hotbar = [
+            { id: 22, count: 1 },
+            { id: 23, count: 1 },
+            { id: 15, count: 64 }, // TNT
+            { id: 14, count: 64 }, // לפיד
+            { id: 1,  count: 64 }, // דשא
+            { id: 3,  count: 64 }, // אבן
+            { id: 6,  count: 64 }, // קרשים
+            { id: 12, count: 64 }, // לבנים
+            { id: 13, count: 64 }  // זכוכית
+        ];
+        showToast('✨ מצב יצירתי פעיל! לחץ פעמיים על Space לתעופה');
+    } else {
+        icon.textContent = '⚔️';
+        text.textContent = 'הישרדות';
+        player.isFlying = false;
+        showToast('⚔️ מצב הישרדות פעיל!');
+    }
+    updateHeartsUI();
+    renderHotbar();
+}
+
+let toastTimeout;
+function showToast(msg) {
+    const el = document.getElementById('toastBanner');
+    el.textContent = msg;
+    el.classList.remove('opacity-0');
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => el.classList.add('opacity-0'), 2400);
+}
+
+// --- אירועי מקלדת, עכבר ומגע ---
+window.addEventListener('resize', () => {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+});
+
+window.addEventListener('keydown', e => {
+    keys[e.code] = true;
+
+    // בחירת משבצת 1-9
+    if (e.code >= 'Digit1' && e.code <= 'Digit9') {
+        selectSlot(parseInt(e.code.replace('Digit', '')) - 1);
+    }
+    // קפיצה כפולה לתעופה במצב יצירתי
+    if (e.code === 'Space' && !e.repeat && gameMode === 'creative') {
+        const now = performance.now();
+        if (now - player.lastJumpPress < 300) {
+            player.isFlying = !player.isFlying;
+            player.vy = 0;
+            showToast(player.isFlying ? '🕊️ תעופה הופעלה!' : '🚶 תעופה כובתה');
+        }
+        player.lastJumpPress = now;
+    }
+    // תפריט יצירה
+    if (e.code === 'KeyC') {
+        toggleCraftingModal();
+    }
+    // הפעלת TNT קרוב או שמתחת לעכבר
+    if (e.code === 'KeyE') {
+        if (world[mouse.tileY] && world[mouse.tileY][mouse.tileX] === ITEMS.TNT.id) {
+            igniteTNT(mouse.tileX, mouse.tileY);
+        } else {
+            // חפש TNT ברדיוס 4 בלוקים מהשחקן
+            const px = Math.floor((player.x + player.w / 2) / TILE_SIZE);
+            const py = Math.floor((player.y + player.h / 2) / TILE_SIZE);
+            for (let dy = -4; dy <= 4; dy++) {
+                for (let dx = -4; dx <= 4; dx++) {
+                    if (world[py + dy] && world[py + dy][px + dx] === ITEMS.TNT.id) {
+                        igniteTNT(px + dx, py + dy);
+                    }
+                }
+            }
+        }
+    }
+});
+
+window.addEventListener('keyup', e => {
+    keys[e.code] = false;
+});
+
+canvas.addEventListener('mousemove', e => {
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+});
+
+canvas.addEventListener('mousedown', e => {
+    if (isPaused) return;
+    sfx.init();
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+    mouse.worldX = mouse.x + camera.x;
+    mouse.worldY = mouse.y + camera.y;
+    mouse.tileX = Math.floor(mouse.worldX / TILE_SIZE);
+    mouse.tileY = Math.floor(mouse.worldY / TILE_SIZE);
+
+    if (e.button === 2 || e.shiftKey) {
+        mouse.rightDown = true;
+        handleRightClickAction();
+    } else if (e.button === 0) {
+        const hitMob = handleAttackOrClick();
+        if (!hitMob) {
+            mouse.leftDown = true;
+        }
+    }
+});
+
+window.addEventListener('mouseup', e => {
+    if (e.button === 0) mouse.leftDown = false;
+    if (e.button === 2) mouse.rightDown = false;
+});
+
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+canvas.addEventListener('wheel', e => {
+    selectSlot(player.selectedSlot + (e.deltaY > 0 ? 1 : -1));
+});
+
+// תמיכה במגע במסך (מובייל / טאבלט)
+canvas.addEventListener('touchstart', e => {
+    if (isPaused) return;
+    sfx.init();
+    const t = e.touches[0];
+    mouse.x = t.clientX;
+    mouse.y = t.clientY;
+    mouse.worldX = mouse.x + camera.x;
+    mouse.worldY = mouse.y + camera.y;
+    mouse.tileX = Math.floor(mouse.worldX / TILE_SIZE);
+    mouse.tileY = Math.floor(mouse.worldY / TILE_SIZE);
+
+    if (mobileAction === 'place') {
+        handleRightClickAction();
+    } else {
+        const hitMob = handleAttackOrClick();
+        if (!hitMob) mouse.leftDown = true;
+    }
+}, { passive: true });
+
+canvas.addEventListener('touchmove', e => {
+    const t = e.touches[0];
+    mouse.x = t.clientX;
+    mouse.y = t.clientY;
+}, { passive: true });
+
+canvas.addEventListener('touchend', () => {
+    mouse.leftDown = false;
+});
+
+// חיבור כפתורי הממשק
+document.getElementById('startSurvivalBtn').onclick = () => {
+    sfx.init();
+    document.getElementById('welcomeOverlay').classList.add('hidden');
+    setGameMode('survival');
+    isPaused = false;
+};
+
+document.getElementById('startCreativeBtn').onclick = () => {
+    sfx.init();
+    document.getElementById('welcomeOverlay').classList.add('hidden');
+    setGameMode('creative');
+    isPaused = false;
+};
+
+document.getElementById('btnCraft').onclick = () => toggleCraftingModal();
+document.getElementById('closeCraftBtn').onclick = () => toggleCraftingModal(false);
+
+document.getElementById('btnMode').onclick = () => {
+    setGameMode(gameMode === 'survival' ? 'creative' : 'survival');
+};
+
+document.getElementById('btnTimeToggle').onclick = () => {
+    const isDay = getSkyLightLevel() > 8;
+    worldTime = isDay ? 0.75 : 0.25;
+    updateLighting();
+    showToast(isDay ? '🌙 הועבר ללילה — היזהר מזומבים וקריפרים!' : '☀️ בוקר טוב!');
+};
+
+document.getElementById('btnSpawnMob').onclick = () => {
+    const list = ['sheep', 'pig', 'zombie', 'creeper'];
+    const chosen = list[Math.floor(Math.random() * list.length)];
+    spawnMob(chosen);
+    const names = { sheep: 'כבשה 🐑', pig: 'חזיר 🐖', zombie: 'זומבי 🧟', creeper: 'קריפר ירוק 💥' };
+    showToast(`זומן: ${names[chosen]}`);
+};
+
+document.getElementById('btnNewWorld').onclick = () => {
+    generateWorld();
+    showToast('🌍 נוצר עולם פרוצדורלי חדש!');
+};
+
+document.getElementById('btnSound').onclick = (e) => {
+    sfx.muted = !sfx.muted;
+    e.currentTarget.textContent = sfx.muted ? '🔇' : '🔊';
+};
+
+document.getElementById('respawnBtn').onclick = () => {
+    player.hp = player.maxHp;
+    player.y = 6 * TILE_SIZE;
+    player.vy = 0;
+    updateHeartsUI();
+    document.getElementById('gameOverModal').classList.add('hidden');
+    document.getElementById('gameOverModal').classList.remove('flex');
+    isPaused = false;
+};
+
+document.getElementById('restartWorldBtn').onclick = () => {
+    generateWorld();
+    document.getElementById('gameOverModal').classList.add('hidden');
+    document.getElementById('gameOverModal').classList.remove('flex');
+    isPaused = false;
+};
+
+// חיבור בקרי מובייל
+function bindHoldBtn(id, keyCode) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('touchstart', e => { e.preventDefault(); keys[keyCode] = true; });
+    el.addEventListener('touchend', e => { e.preventDefault(); keys[keyCode] = false; });
+}
+bindHoldBtn('mobLeft', 'KeyA');
+bindHoldBtn('mobRight', 'KeyD');
+bindHoldBtn('mobJump', 'Space');
+
+document.getElementById('mobActionMode').onclick = (e) => {
+    mobileAction = mobileAction === 'mine' ? 'place' : 'mine';
+    e.currentTarget.textContent = mobileAction === 'mine' ? '⛏️ חציבה' : '🧱 בנייה';
+};
+
+document.getElementById('mobIgnite').onclick = () => {
+    const px = Math.floor((player.x + player.w / 2) / TILE_SIZE);
+    const py = Math.floor((player.y + player.h / 2) / TILE_SIZE);
+    for (let dy = -4; dy <= 4; dy++) {
+        for (let dx = -4; dx <= 4; dx++) {
+            if (world[py + dy] && world[py + dy][px + dx] === ITEMS.TNT.id) {
+                igniteTNT(px + dx, py + dy);
+            }
+        }
+    }
+};
+
+// --- לולאת המשחק הראשית (60 FPS) ---
+let lastTime = 0;
+function gameLoop(timestamp) {
+    const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+    lastTime = timestamp;
+
+    update(dt);
+    render();
+
+    requestAnimationFrame(gameLoop);
+}
+
+window.onload = () => {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    generateTextures();
+    generateWorld();
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>

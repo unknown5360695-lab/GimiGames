@@ -1,0 +1,2320 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>חתול-על 3D: כאוס בעיר</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,400;0,600;0,800;0,900;1,900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Rubik', sans-serif;
+            background-color: #090518;
+            color: #ffffff;
+        }
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+        }
+        .ui-layer {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            pointer-events: none;
+        }
+        .interactive {
+            pointer-events: auto;
+        }
+        .glass-panel {
+            background: rgba(16, 10, 36, 0.84);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 2px solid rgba(255, 255, 255, 0.16);
+            box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+        }
+        .cat-btn {
+            background: linear-gradient(135deg, #f97316 0%, #ec4899 55%, #8b5cf6 100%);
+            box-shadow: 0 5px 0 #701a75, 0 10px 22px rgba(236, 72, 153, 0.45);
+            transition: transform 0.1s ease, filter 0.15s ease;
+        }
+        .cat-btn:hover {
+            filter: brightness(1.12);
+            transform: translateY(-2px);
+        }
+        .cat-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #701a75;
+        }
+        .gold-btn {
+            background: linear-gradient(135deg, #fde047 0%, #f59e0b 60%, #d97706 100%);
+            box-shadow: 0 4px 0 #78350f, 0 8px 18px rgba(245, 158, 11, 0.38);
+            color: #1f1000;
+        }
+        .gold-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #78350f;
+        }
+        .power-btn {
+            transition: transform 0.1s ease, filter 0.12s ease, box-shadow 0.15s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .power-btn:active {
+            transform: scale(0.93);
+        }
+        .power-active-glow {
+            box-shadow: 0 0 22px rgba(250, 204, 21, 0.85), inset 0 0 14px rgba(255, 255, 255, 0.45) !important;
+            border-color: #fde047 !important;
+        }
+        .rainbow-fill {
+            background: linear-gradient(90deg, #f43f5e, #f59e0b, #10b981, #38bdf8, #a855f7);
+            background-size: 200% 100%;
+            animation: shiftGrad 1.4s linear infinite;
+        }
+        @keyframes shiftGrad {
+            0% { background-position: 0% 50%; }
+            100% { background-position: 200% 50%; }
+        }
+        @keyframes popFloat {
+            0% { opacity: 1; transform: translate(-50%, 0) scale(0.75) rotate(-4deg); }
+            25% { opacity: 1; transform: translate(-50%, -18px) scale(1.22) rotate(3deg); }
+            100% { opacity: 0; transform: translate(-50%, -80px) scale(0.95) rotate(0deg); }
+        }
+        .callout-popup {
+            position: fixed;
+            left: 50%;
+            top: 28%;
+            transform: translateX(-50%);
+            font-weight: 900;
+            pointer-events: none;
+            z-index: 30;
+            animation: popFloat 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            text-shadow: 0 4px 12px rgba(0, 0, 0, 0.92);
+            white-space: nowrap;
+        }
+        @keyframes meowPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.09); }
+        }
+        .meowzilla-active {
+            animation: meowPulse 0.42s infinite ease-in-out;
+            border-color: #fde047 !important;
+            box-shadow: 0 0 28px rgba(250, 204, 21, 0.78) !important;
+        }
+        #joystick-zone {
+            width: 124px;
+            height: 124px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.09);
+            border: 2px solid rgba(255, 255, 255, 0.25);
+            position: relative;
+        }
+        #joystick-knob {
+            width: 48px;
+            height: 48px;
+            border-radius: 999px;
+            background: radial-gradient(circle at 35% 35%, #fb923c, #db2777);
+            border: 2px solid #ffffff;
+            position: absolute;
+            top: 36px;
+            left: 36px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+            pointer-events: none;
+        }
+        .shop-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .shop-scroll::-webkit-scrollbar-thumb {
+            background: rgba(249, 115, 22, 0.65);
+            border-radius: 999px;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="game-canvas"></canvas>
+
+    <!-- ממשק משחק חי (HUD) -->
+    <div id="hud-layer" class="ui-layer hidden flex flex-col justify-between p-2.5 sm:p-4">
+        <!-- סרגל עליון -->
+        <div class="flex flex-wrap items-start justify-between gap-2 w-full max-w-7xl mx-auto">
+            <!-- ניקוד כאוס, דגים/מטבעות וגודל החתול -->
+            <div class="flex flex-col gap-1.5">
+                <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-3 sm:gap-4">
+                    <div>
+                        <div class="text-[10px] text-orange-300 font-bold">מד כאוס</div>
+                        <div id="hud-score" class="text-xl sm:text-3xl font-black text-white leading-none">0</div>
+                    </div>
+                    <div class="h-7 w-[1px] bg-white/15"></div>
+                    <div>
+                        <div class="text-[10px] text-amber-300 font-bold">דגים ופרסים</div>
+                        <div class="flex items-center gap-1 text-lg sm:text-2xl font-black text-amber-400 leading-none">
+                            <span>🐟</span>
+                            <span id="hud-coins">0</span>
+                        </div>
+                    </div>
+                    <div class="h-7 w-[1px] bg-white/15"></div>
+                    <div>
+                        <div class="text-[10px] text-cyan-300 font-bold">גודל חתול</div>
+                        <div id="hud-size" class="text-lg sm:text-2xl font-black text-cyan-300 leading-none">x1.3</div>
+                    </div>
+                </div>
+
+                <!-- סטטוס תושבים/ניידות בעיר -->
+                <div class="glass-panel rounded-xl px-3 py-1 flex items-center gap-2 text-[11px] sm:text-xs w-fit">
+                    <span class="text-pink-300 font-bold">🏃 תושבים: <b id="hud-citizens" class="text-white">0</b></span>
+                    <span class="text-white/30">|</span>
+                    <span class="text-sky-300 font-bold">🚓 משטרה וטנקים: <b id="hud-vehicles" class="text-white">0</b></span>
+                </div>
+            </div>
+
+            <!-- מד קומבו ו-MEOW-ZILLA מרכזי -->
+            <div id="combo-card" class="glass-panel rounded-2xl px-4 py-2 text-center min-w-[145px] sm:min-w-[190px] transition-transform duration-100">
+                <div class="text-[11px] font-bold text-pink-300">קומבו טירוף (עד x30)</div>
+                <div id="hud-combo" class="text-2xl sm:text-4xl font-black text-yellow-300 leading-none">x1</div>
+                <div class="w-full h-2.5 bg-black/50 rounded-full overflow-hidden mt-1.5 border border-white/15">
+                    <div id="frenzy-bar" class="h-full rainbow-fill transition-all duration-100" style="width: 5%;"></div>
+                </div>
+                <div id="frenzy-label" class="text-[10px] font-bold text-amber-200 mt-0.5">העף הכל לשמיים ל-MEOW-ZILLA!</div>
+            </div>
+
+            <!-- כפתורי חנות, סאונד, בנייה מחדש ובית -->
+            <div class="flex flex-wrap items-center gap-1.5 interactive">
+                <button id="btn-open-shop-hud" class="gold-btn px-3.5 py-2 rounded-2xl font-black text-xs sm:text-sm cursor-pointer">
+                    🛒 חנות וסקינים
+                </button>
+                <button id="btn-respawn-city" title="זמן מחדש את כל העיר והתושבים!" class="glass-panel px-3 py-2 rounded-2xl font-bold text-xs sm:text-sm hover:bg-white/15 active:scale-95 transition">
+                    🏙️ חידוש עיר
+                </button>
+                <button id="btn-mute" title="השתק / הפעל סאונד" class="glass-panel w-10 h-10 rounded-2xl flex items-center justify-center text-lg hover:bg-white/15">
+                    🔊
+                </button>
+                <button id="btn-home-hud" title="מסך פתיחה" class="glass-panel w-10 h-10 rounded-2xl flex items-center justify-center text-lg hover:bg-white/15">
+                    🏠
+                </button>
+            </div>
+        </div>
+
+        <!-- הודעות קופצות -->
+        <div id="callouts-container" class="fixed inset-0 pointer-events-none"></div>
+
+        <!-- שליטה תחתונה: ג'ויסטיק + קפיצה + 4 כוחות על מטורפים -->
+        <div class="w-full max-w-7xl mx-auto flex items-end justify-between gap-2 pb-1">
+            <!-- ג'ויסטיק וירטואלי -->
+            <div class="interactive flex flex-col items-center gap-1 shrink-0">
+                <div id="joystick-zone">
+                    <div id="joystick-knob"></div>
+                </div>
+                <span class="text-[10px] text-white/75 font-bold hidden sm:inline">WASD / חיצים / ג'ויסטיק</span>
+            </div>
+
+            <!-- סרגל כוחות-על וקפיצה -->
+            <div class="grid grid-cols-3 sm:grid-cols-5 gap-1.5 sm:gap-2 interactive">
+                <button id="act-jump" class="power-btn glass-panel px-2.5 sm:px-3.5 py-2.5 sm:py-3 rounded-2xl border-emerald-400/70 bg-emerald-500/25 flex flex-col items-center justify-center shadow-lg">
+                    <span class="text-xl sm:text-2xl">🦘</span>
+                    <span class="text-[11px] sm:text-xs font-black">קפיצה/מחץ</span>
+                    <span class="text-[9px] text-emerald-200">Space (x2)</span>
+                </button>
+
+                <button id="act-paw" class="power-btn glass-panel px-2.5 sm:px-3.5 py-2.5 sm:py-3 rounded-2xl border-orange-400/70 bg-orange-500/25 flex flex-col items-center justify-center shadow-lg">
+                    <span class="text-xl sm:text-2xl">🐾</span>
+                    <span class="text-[11px] sm:text-xs font-black">כפת מחץ</span>
+                    <span class="text-[9px] text-orange-200">E / קליק</span>
+                </button>
+
+                <button id="act-kirby" class="power-btn glass-panel px-2.5 sm:px-3.5 py-2.5 sm:py-3 rounded-2xl border-pink-400/70 bg-pink-500/30 flex flex-col items-center justify-center shadow-lg">
+                    <span class="text-xl sm:text-2xl">🌪️🔥</span>
+                    <span id="lbl-kirby" class="text-[11px] sm:text-xs font-black">שאיבת קירבי</span>
+                    <span class="text-[9px] text-pink-200">Z / ימני</span>
+                </button>
+
+                <button id="act-tornado" class="power-btn glass-panel px-2.5 sm:px-3.5 py-2.5 sm:py-3 rounded-2xl border-cyan-400/70 bg-cyan-500/25 flex flex-col items-center justify-center shadow-lg">
+                    <span class="text-xl sm:text-2xl">🌀</span>
+                    <span id="lbl-tornado" class="text-[11px] sm:text-xs font-black">טורנדו חתול</span>
+                    <span class="text-[9px] text-cyan-200">X</span>
+                </button>
+
+                <button id="act-saturn" class="power-btn glass-panel px-2.5 sm:px-3.5 py-2.5 sm:py-3 rounded-2xl border-purple-400/70 bg-purple-500/30 flex flex-col items-center justify-center shadow-lg col-span-2 sm:col-span-1">
+                    <span class="text-xl sm:text-2xl">🪐🐙</span>
+                    <span id="lbl-saturn" class="text-[11px] sm:text-xs font-black">שבתאי-תמנון</span>
+                    <span class="text-[9px] text-purple-200">C</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- מסך פתיחה (Start Screen) -->
+    <div id="start-screen" class="ui-layer interactive flex items-center justify-center p-4 bg-gradient-to-b from-black/50 via-purple-950/45 to-black/75">
+        <div class="glass-panel rounded-3xl p-6 sm:p-8 max-w-lg w-full text-center">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-orange-500/20 border border-orange-400/40 text-orange-300 text-xs font-bold mb-3">
+                <span>🏙️ עיר חיה + כוחות על משוגעים</span>
+                <span>•</span>
+                <span>בלי להפסיד!</span>
+            </div>
+
+            <h1 class="text-4xl sm:text-5xl font-black tracking-tight bg-gradient-to-r from-amber-300 via-orange-400 to-pink-400 bg-clip-text text-transparent mb-1">
+                חתול-על 3D
+            </h1>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-purple-200 mb-4">
+                כאוס בעיר! 🐾🌪️🪐
+            </h2>
+
+            <!-- קופת דגים וסקין נבחר -->
+            <div class="grid grid-cols-2 gap-3 mb-5">
+                <div class="bg-black/40 rounded-2xl p-3 border border-amber-400/25">
+                    <div class="text-xs text-amber-300">🐟 קופת דגים ופרסים</div>
+                    <div id="start-coins" class="text-2xl font-black text-amber-400">150</div>
+                </div>
+                <div class="bg-black/40 rounded-2xl p-3 border border-pink-400/25">
+                    <div class="text-xs text-pink-300">🎭 סקין פעיל</div>
+                    <div id="start-skin-name" class="text-sm sm:text-base font-black text-white mt-1">חתול ג'ינג'י קלאסי 🧡</div>
+                </div>
+            </div>
+
+            <!-- מדריך מקשים וכוחות -->
+            <div class="bg-white/5 rounded-2xl p-3.5 mb-6 text-right text-xs sm:text-sm space-y-1.5 border border-white/10">
+                <div class="flex justify-between">
+                    <span class="text-gray-300">כפת מחץ + נחיתת מחץ:</span>
+                    <span class="font-bold text-orange-300">E / קליק שמאלי / Space x2</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-300">שאיבת קירבי + יריקת אש:</span>
+                    <span class="font-bold text-pink-300">Z / קליק ימני (🌪️🔥)</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-300">טורנדו חתולים ענק:</span>
+                    <span class="font-bold text-cyan-300">X (🌀 מרים חצי עיר!)</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-300">טבעות שבתאי + זרועות תמנון:</span>
+                    <span class="font-bold text-purple-300">C (🪐🐙 מוחץ הכל סביבך!)</span>
+                </div>
+                <div class="text-[11px] text-amber-300 pt-1 border-t border-white/10 text-center">
+                    🏃 העף תושבי-לגו מבוהלים, ניידות משטרה מהבהבות וטנקים קטנים לשמיים!
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button id="btn-start-game" class="cat-btn flex-1 py-4 px-6 rounded-2xl text-xl font-black text-white cursor-pointer">
+                    יאללה כאוס! 🐾
+                </button>
+                <button id="btn-open-shop-start" class="gold-btn py-4 px-6 rounded-2xl text-lg font-black cursor-pointer">
+                    🛒 חנות וסקינים
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- מודאל חנות שדרוגים וסקינים -->
+    <div id="shop-modal" class="ui-layer interactive hidden flex items-center justify-center p-4 bg-black/80 z-30">
+        <div class="glass-panel rounded-3xl p-5 sm:p-6 max-w-xl w-full max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between border-b border-white/15 pb-3 mb-3">
+                <div>
+                    <h3 class="text-2xl font-black text-amber-300">🛒 חנות הכאוס וסקינים</h3>
+                    <p class="text-xs text-gray-300">כל השדרוגים והסקינים נשמרים אוטומטית!</p>
+                </div>
+                <div class="bg-amber-500/20 border border-amber-400/40 px-3.5 py-1.5 rounded-2xl text-lg font-black text-amber-300">
+                    🐟 <span id="shop-coins">0</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 mb-3">
+                <button id="tab-upgrades" class="py-2 rounded-xl bg-orange-500 text-slate-950 font-black text-sm">⚡ שדרוגי כוח</button>
+                <button id="tab-skins" class="py-2 rounded-xl bg-white/10 text-white font-bold text-sm hover:bg-white/20">🎭 סקינים לחתול</button>
+            </div>
+
+            <div id="shop-content" class="space-y-2.5 overflow-y-auto shop-scroll pr-1 flex-1">
+                <!-- מתמלא דינמית -->
+            </div>
+
+            <button id="btn-close-shop" class="mt-4 w-full py-3 rounded-2xl bg-white/15 hover:bg-white/25 font-black text-base transition cursor-pointer">
+                ✔️ חזור לעיר
+            </button>
+        </div>
+    </div>
+
+    <script>
+    (function() {
+        'use strict';
+
+        // ==========================================
+        // 1. מערכת שמירה, סקינים ושדרוגים
+        // ==========================================
+        const SAVE_KEY = 'super_bad_cat_3d_city_chaos_v1';
+
+        const CAT_SKINS = [
+            {
+                id: 'classic',
+                name: 'חתול ג\'ינג\'י קלאסי 🧡',
+                desc: 'החתול הרע האגדי עם פסים כתומים וגבות כועסות.',
+                cost: 0,
+                bodyColor: 0xf97316,
+                stripeColor: 0xc2410c,
+                bellyColor: 0xffedd5,
+                eyeColor: 0x22c55e,
+                isSaturnSkin: false,
+                isDiscoSkin: false
+            },
+            {
+                id: 'kirby',
+                name: 'חתול קירבי ורוד 🌸',
+                desc: 'חתול ורוד מתוק-קטלני ששואב חצי רחוב בביס אחד!',
+                cost: 120,
+                bodyColor: 0xf472b6,
+                stripeColor: 0xdb2777,
+                bellyColor: 0xfce7f3,
+                eyeColor: 0x2563eb,
+                isSaturnSkin: false,
+                isDiscoSkin: false
+            },
+            {
+                id: 'saturn',
+                name: 'שבתאי-חתול קוסמי 🪐',
+                desc: 'כוכב לכת חתולי ענק עם טבעות ניאון מסתובבות באופן קבוע!',
+                cost: 280,
+                bodyColor: 0xfbbf24,
+                stripeColor: 0xd97706,
+                bellyColor: 0xfef3c7,
+                eyeColor: 0xec4899,
+                isSaturnSkin: true,
+                isDiscoSkin: false
+            },
+            {
+                id: 'disco',
+                name: 'חתול ניאון-דיסקו 🪩',
+                desc: 'מחליף צבעי קשת מסנוורים ומפזר קונפטי בכל צעד בעיר!',
+                cost: 450,
+                bodyColor: 0x38bdf8,
+                stripeColor: 0xe879f9,
+                bellyColor: 0xffffff,
+                eyeColor: 0xfacc15,
+                isSaturnSkin: false,
+                isDiscoSkin: true
+            }
+        ];
+
+        const UPGRADES_CONFIG = [
+            {
+                id: 'catSpeed',
+                title: '⚡ מהירות ספרינט של חתול',
+                desc: 'מגדיל את מהירות הריצה והזינוק של החתול ברחובות העיר.',
+                maxLevel: 5,
+                baseCost: 70,
+                costStep: 80,
+                effectText: (lvl) => `מהירות +${lvl * 18}%`
+            },
+            {
+                id: 'smashRadius',
+                title: '🐾 רדיוס כפה, שאיבה וטורנדו',
+                desc: 'מרחיב את טווח השאיבה של קירבי, כפת המחץ וסופת הטורנדו.',
+                maxLevel: 5,
+                baseCost: 85,
+                costStep: 95,
+                effectText: (lvl) => `רדיוס כאוס +${lvl * 25}%`
+            },
+            {
+                id: 'cooldownPower',
+                title: '⏱️ טעינת כוחות-על מהירה',
+                desc: 'מקצר את זמן ההמתנה בין שאיבת קירבי, טורנדו ושבתאי-תמנון.',
+                maxLevel: 5,
+                baseCost: 90,
+                costStep: 100,
+                effectText: (lvl) => `טעינה מהירה ב-${lvl * 14}%`
+            },
+            {
+                id: 'growthMult',
+                title: '🦖 מכפיל גדילה למגה-ענק',
+                desc: 'החתול גדל הרבה יותר מהר ככל שמעיפים בניינים, ניידות ותושבים!',
+                maxLevel: 5,
+                baseCost: 80,
+                costStep: 90,
+                effectText: (lvl) => `קצב גדילה x${(1 + lvl * 0.35).toFixed(2)}`
+            }
+        ];
+
+        let saveData = loadSave();
+
+        function loadSave() {
+            try {
+                const raw = localStorage.getItem(SAVE_KEY);
+                if (!raw) {
+                    return {
+                        coins: 150,
+                        unlockedSkins: ['classic'],
+                        equippedSkin: 'classic',
+                        upgrades: { catSpeed: 0, smashRadius: 0, cooldownPower: 0, growthMult: 0 }
+                    };
+                }
+                const parsed = JSON.parse(raw);
+                return {
+                    coins: Number(parsed.coins) || 0,
+                    unlockedSkins: Array.isArray(parsed.unlockedSkins) ? parsed.unlockedSkins : ['classic'],
+                    equippedSkin: parsed.equippedSkin || 'classic',
+                    upgrades: Object.assign({ catSpeed: 0, smashRadius: 0, cooldownPower: 0, growthMult: 0 }, parsed.upgrades || {})
+                };
+            } catch (e) {
+                return {
+                    coins: 150,
+                    unlockedSkins: ['classic'],
+                    equippedSkin: 'classic',
+                    upgrades: { catSpeed: 0, smashRadius: 0, cooldownPower: 0, growthMult: 0 }
+                };
+            }
+        }
+
+        function persistSave() {
+            try {
+                localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
+            } catch (e) {}
+            updateSaveUI();
+        }
+
+        // ==========================================
+        // 2. מנוע סאונד ומוזיקת ארקייד קצבית (Web Audio API)
+        // ==========================================
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+                this.musicTimer = null;
+                this.playingMusic = false;
+                this.step = 0;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    if (AC) this.ctx = new AC();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
+            }
+            toggleMute() {
+                this.muted = !this.muted;
+                document.getElementById('btn-mute').textContent = this.muted ? '🔇' : '🔊';
+                if (this.muted) this.stopMusic();
+                else if (state.running) this.startMusic();
+            }
+            // פעמוני קומבו עולים (עד x30)
+            playComboChime(combo) {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const notes = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66];
+                const freq = notes[Math.min(combo - 1, notes.length - 1)] * (1 + Math.floor(combo / 13) * 0.2);
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, now);
+                osc.frequency.exponentialRampToValueAtTime(freq * 1.22, now + 0.09);
+
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            }
+            // מיאו קומי מצחיק
+            playMeow(pitch = 1.0) {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const filter = this.ctx.createBiquadFilter();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(350 * pitch, now);
+                osc.frequency.exponentialRampToValueAtTime(640 * pitch, now + 0.13);
+                osc.frequency.exponentialRampToValueAtTime(280 * pitch, now + 0.34);
+
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(920, now);
+                filter.Q.value = 3.2;
+
+                gain.gain.setValueAtTime(0.01, now);
+                gain.gain.linearRampToValueAtTime(0.2, now + 0.07);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+
+                osc.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.38);
+            }
+            // אפקט שאיבת קירבי
+            playInhale() {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(140, now);
+                osc.frequency.exponentialRampToValueAtTime(680, now + 0.45);
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.5);
+            }
+            // פיצוץ קומי
+            playExplosion(big = true) {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const dur = big ? 0.48 : 0.24;
+                const len = Math.floor(this.ctx.sampleRate * dur);
+                const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+                const data = buf.getChannelData(0);
+                for (let i = 0; i < len; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.32));
+                }
+                const src = this.ctx.createBufferSource();
+                src.buffer = buf;
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(big ? 420 : 680, now);
+                filter.frequency.exponentialRampToValueAtTime(55, now + dur);
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(big ? 0.34 : 0.19, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+                src.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                src.start(now);
+            }
+            // מנגינת סינת' מקפיצה ושמחה
+            startMusic() {
+                if (this.muted || this.playingMusic) return;
+                this.init();
+                if (!this.ctx) return;
+                this.playingMusic = true;
+                this.step = 0;
+
+                const melody = [261.63, 329.63, 392.0, 523.25, 392.0, 329.63, 293.66, 392.0];
+                const tick = () => {
+                    if (!this.playingMusic || this.muted || !state.running) return;
+                    const now = this.ctx.currentTime;
+                    const mult = state.meowzillaTimer > 0 ? 1.25 : 1.0;
+                    const freq = melody[this.step % melody.length] * mult;
+
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(freq * 0.5, now);
+
+                    const filter = this.ctx.createBiquadFilter();
+                    filter.type = 'lowpass';
+                    filter.frequency.setValueAtTime(750, now);
+
+                    gain.gain.setValueAtTime(0.055, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+                    osc.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+
+                    this.step++;
+                    const interval = state.meowzillaTimer > 0 ? 140 : 185;
+                    this.musicTimer = setTimeout(tick, interval);
+                };
+                tick();
+            }
+            stopMusic() {
+                this.playingMusic = false;
+                if (this.musicTimer) {
+                    clearTimeout(this.musicTimer);
+                    this.musicTimer = null;
+                }
+            }
+        }
+        const sound = new SoundEngine();
+
+        // ==========================================
+        // 3. סצנת התלת-ממד והעיר החיה (Three.js r128)
+        // ==========================================
+        const ARENA_HALF = 105;
+        const ROAD_LINES = [-70, -24, 24, 70];
+
+        let scene, camera, renderer;
+        let catGroup, catBodyGroup, catHead, catTail, leftPaw, rightPaw;
+        let inhaleVortexGroup, tornadoVortexGroup, saturnOctopusGroup, meowzillaAura;
+        let skinSaturnRings, tentacles = [];
+
+        // מערכי ישויות בעיר החיה
+        let worldObjects = [];   // בניינים, גורדי שחקים, עצים, פנסי רחוב, חביות TNT, ברווזי גומי, פיצות
+        let citizens = [];       // אזרחי מיני-לגו רצים ומנופפים בידיים
+        let vehicles = [];       // ניידות משטרה מהבהבות וטנקים מצוירים
+        let foamShells = [];     // פגזי קצף קופצניים של טנקים (לא פוגעים בחתול, מצחיקים!)
+        let flyingDebris = [];   // כל מה שעף באוויר בפיזיקת רג-דול!
+        let fireballs = [];      // כדורי אש ענקיים שיורקים אחרי שאיבת קירבי
+        let pickups = [];        // דגים ומטבעות מוזהבים
+        let shockwaves = [];     // טבעות הדף
+        let particles = [];      // קונפטי וניצוצות
+
+        const state = {
+            running: false,
+            score: 0,
+            combo: 1,
+            comboDecay: 0,
+            frenzyMeter: 0,
+            meowzillaTimer: 0,
+            catScale: 1.3,
+            catX: 0,
+            catY: 0,
+            catZ: 0,
+            catRotY: 0,
+            velY: 0,
+            jumpsUsed: 0,
+            isSlamming: false,
+            dashTimer: 0,
+            shakeIntensity: 0,
+            // כוחות-על
+            kirbyState: 'ready', // 'ready' | 'inhaling' | 'full' | 'cooldown'
+            kirbyTimer: 0,
+            inhaledMass: 0,
+            tornadoTimer: 0,
+            tornadoCooldown: 0,
+            saturnOctoTimer: 0,
+            saturnOctoCooldown: 0,
+            // תנועה
+            moveX: 0,
+            moveZ: 0
+        };
+
+        const keys = {};
+
+        function initThree() {
+            const canvas = document.getElementById('game-canvas');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x38bdf8);
+            scene.fog = new THREE.FogExp2(0x38bdf8, 0.0038);
+
+            camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 340);
+            camera.position.set(0, 16, 24);
+
+            renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+            const hemiLight = new THREE.HemisphereLight(0xffffff, 0x334155, 0.9);
+            scene.add(hemiLight);
+
+            const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.95);
+            dirLight.position.set(50, 85, 40);
+            scene.add(dirLight);
+
+            buildCityTerrain();
+            buildCatCharacter();
+            populateLivingCity();
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        function buildCityTerrain() {
+            // דשא עירוני ירוק ובהיר
+            const grass = new THREE.Mesh(
+                new THREE.PlaneGeometry(ARENA_HALF * 2.5, ARENA_HALF * 2.5),
+                new THREE.MeshLambertMaterial({ color: 0x4ade80 })
+            );
+            grass.rotation.x = -Math.PI / 2;
+            scene.add(grass);
+
+            // כבישים ומדרכות
+            const roadMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+            const stripeMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+            ROAD_LINES.forEach(pos => {
+                const rZ = new THREE.Mesh(new THREE.PlaneGeometry(8.5, ARENA_HALF * 2), roadMat);
+                rZ.rotation.x = -Math.PI / 2;
+                rZ.position.set(pos, 0.02, 0);
+                scene.add(rZ);
+
+                const sZ = new THREE.Mesh(new THREE.PlaneGeometry(0.4, ARENA_HALF * 2), stripeMat);
+                sZ.rotation.x = -Math.PI / 2;
+                sZ.position.set(pos, 0.03, 0);
+                scene.add(sZ);
+
+                const rX = new THREE.Mesh(new THREE.PlaneGeometry(ARENA_HALF * 2, 8.5), roadMat);
+                rX.rotation.x = -Math.PI / 2;
+                rX.position.set(0, 0.025, pos);
+                scene.add(rX);
+
+                const sX = new THREE.Mesh(new THREE.PlaneGeometry(ARENA_HALF * 2, 0.4), stripeMat);
+                sX.rotation.x = -Math.PI / 2;
+                sX.position.set(0, 0.035, pos);
+                scene.add(sX);
+            });
+
+            // גדר היקפית צבעונית
+            const wallMat = new THREE.MeshLambertMaterial({ color: 0xf43f5e });
+            const borders = [
+                [0, 1.5, -ARENA_HALF, ARENA_HALF * 2, 3, 2],
+                [0, 1.5, ARENA_HALF, ARENA_HALF * 2, 3, 2],
+                [-ARENA_HALF, 1.5, 0, 2, 3, ARENA_HALF * 2],
+                [ARENA_HALF, 1.5, 0, 2, 3, ARENA_HALF * 2]
+            ];
+            borders.forEach(b => {
+                const m = new THREE.Mesh(new THREE.BoxGeometry(b[3], b[4], b[5]), wallMat);
+                m.position.set(b[0], b[1], b[2]);
+                scene.add(m);
+            });
+        }
+
+        function buildCatCharacter() {
+            if (catGroup) scene.remove(catGroup);
+
+            const skin = CAT_SKINS.find(s => s.id === saveData.equippedSkin) || CAT_SKINS[0];
+
+            catGroup = new THREE.Group();
+            scene.add(catGroup);
+
+            catBodyGroup = new THREE.Group();
+            catGroup.add(catBodyGroup);
+
+            const bodyMat = new THREE.MeshPhongMaterial({ color: skin.bodyColor, shininess: 65 });
+            const stripeMat = new THREE.MeshPhongMaterial({ color: skin.stripeColor });
+            const bellyMat = new THREE.MeshPhongMaterial({ color: skin.bellyColor });
+            const eyeMat = new THREE.MeshBasicMaterial({ color: skin.eyeColor });
+            const pupilMat = new THREE.MeshBasicMaterial({ color: 0x090d16 });
+            const pinkMat = new THREE.MeshBasicMaterial({ color: 0xfb7185 });
+
+            // גוף החתול
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.9, 2.9), bodyMat);
+            torso.position.set(0, 1.45, 0);
+            catBodyGroup.add(torso);
+
+            const belly = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.1, 2.5), bellyMat);
+            belly.position.set(0, 1.15, 0.05);
+            catBodyGroup.add(belly);
+
+            [-0.6, 0.1, 0.8].forEach(zOff => {
+                const st = new THREE.Mesh(new THREE.BoxGeometry(2.36, 0.25, 0.35), stripeMat);
+                st.position.set(0, 2.35, zOff);
+                catBodyGroup.add(st);
+            });
+
+            // ראש החתול (מתנפח כשבולע דברים בשאיבת קירבי!)
+            catHead = new THREE.Group();
+            catHead.position.set(0, 2.55, 1.45);
+            catBodyGroup.add(catHead);
+
+            const headBox = new THREE.Mesh(new THREE.BoxGeometry(2.15, 1.85, 1.95), bodyMat);
+            catHead.add(headBox);
+
+            // אוזניים
+            const earGeo = new THREE.ConeGeometry(0.48, 0.85, 4);
+            const earL = new THREE.Mesh(earGeo, bodyMat);
+            earL.position.set(-0.68, 1.2, 0);
+            earL.rotation.z = 0.2;
+            catHead.add(earL);
+
+            const earR = new THREE.Mesh(earGeo, bodyMat);
+            earR.position.set(0.68, 1.2, 0);
+            earR.rotation.z = -0.2;
+            catHead.add(earR);
+
+            // עיניים וגבות
+            [-0.52, 0.52].forEach((xOff, idx) => {
+                const eye = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 12), eyeMat);
+                eye.position.set(xOff, 0.2, 0.93);
+                catHead.add(eye);
+
+                const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.42, 0.12), pupilMat);
+                pupil.position.set(xOff, 0.2, 1.2);
+                catHead.add(pupil);
+
+                const brow = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.16, 0.18), stripeMat);
+                brow.position.set(xOff, 0.58, 1.02);
+                brow.rotation.z = idx === 0 ? -0.32 : 0.32;
+                catHead.add(brow);
+            });
+
+            const nose = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.2, 0.2), pinkMat);
+            nose.position.set(0, -0.12, 1.0);
+            catHead.add(nose);
+
+            // רגליים וכפות
+            const legGeo = new THREE.BoxGeometry(0.62, 0.9, 0.65);
+            const bL = new THREE.Mesh(legGeo, bodyMat);
+            bL.position.set(-0.78, 0.45, -0.95);
+            catBodyGroup.add(bL);
+
+            const bR = new THREE.Mesh(legGeo, bodyMat);
+            bR.position.set(0.78, 0.45, -0.95);
+            catBodyGroup.add(bR);
+
+            leftPaw = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.95, 0.82), bellyMat);
+            leftPaw.position.set(-0.82, 0.5, 1.05);
+            catBodyGroup.add(leftPaw);
+
+            rightPaw = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.95, 0.82), bellyMat);
+            rightPaw.position.set(0.82, 0.5, 1.05);
+            catBodyGroup.add(rightPaw);
+
+            // זנב
+            catTail = new THREE.Group();
+            catTail.position.set(0, 1.9, -1.45);
+            const tailMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.28, 2.2, 8), stripeMat);
+            tailMesh.position.set(0, 0.9, -0.4);
+            tailMesh.rotation.x = -0.55;
+            catTail.add(tailMesh);
+            catBodyGroup.add(catTail);
+
+            // אם נבחר סקין שבתאי קבוע
+            skinSaturnRings = new THREE.Group();
+            if (skin.isSaturnSkin) {
+                const r1 = new THREE.Mesh(new THREE.TorusGeometry(2.8, 0.22, 10, 32), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+                r1.rotation.x = Math.PI / 2.2;
+                const r2 = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.16, 10, 32), new THREE.MeshBasicMaterial({ color: 0xec4899 }));
+                r2.rotation.x = Math.PI / 2.0;
+                skinSaturnRings.add(r1, r2);
+                skinSaturnRings.position.set(0, 1.8, 0.2);
+                catBodyGroup.add(skinSaturnRings);
+            }
+
+            // 1. מערבולת שאיבת קירבי (Kirby Vacuum Vortex)
+            inhaleVortexGroup = new THREE.Group();
+            inhaleVortexGroup.position.set(0, 2.2, 3.8);
+            inhaleVortexGroup.visible = false;
+            for (let i = 0; i < 4; i++) {
+                const ring = new THREE.Mesh(
+                    new THREE.TorusGeometry(1.1 + i * 0.75, 0.14, 8, 24),
+                    new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xf472b6 : 0xfef08a, transparent: true, opacity: 0.85 })
+                );
+                ring.position.z = i * 1.4;
+                inhaleVortexGroup.add(ring);
+            }
+            catGroup.add(inhaleVortexGroup);
+
+            // 2. סופת טורנדו חתולים (Cat Tornado Vortex)
+            tornadoVortexGroup = new THREE.Group();
+            tornadoVortexGroup.visible = false;
+            for (let i = 0; i < 6; i++) {
+                const tRing = new THREE.Mesh(
+                    new THREE.TorusGeometry(1.8 + i * 0.75, 0.22, 8, 28),
+                    new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x38bdf8 : 0xe0f2fe, transparent: true, opacity: 0.75 })
+                );
+                tRing.rotation.x = Math.PI / 2;
+                tRing.position.y = 0.6 + i * 1.35;
+                tornadoVortexGroup.add(tRing);
+            }
+            catGroup.add(tornadoVortexGroup);
+
+            // 3. כוח-על שבתאי-תמנון קוסמי (Cosmic Saturn Rings + 6 Octopus Tentacles)
+            saturnOctopusGroup = new THREE.Group();
+            saturnOctopusGroup.position.set(0, 1.7, 0.2);
+            saturnOctopusGroup.visible = false;
+
+            const satRingA = new THREE.Mesh(
+                new THREE.TorusGeometry(4.2, 0.28, 10, 36),
+                new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+            );
+            satRingA.rotation.x = Math.PI / 2.1;
+            const satRingB = new THREE.Mesh(
+                new THREE.TorusGeometry(5.1, 0.22, 10, 36),
+                new THREE.MeshBasicMaterial({ color: 0xec4899 })
+            );
+            satRingB.rotation.x = Math.PI / 2.3;
+            saturnOctopusGroup.add(satRingA, satRingB);
+
+            tentacles = [];
+            for (let t = 0; t < 6; t++) {
+                const angle = (t / 6) * Math.PI * 2;
+                const tentaclePivot = new THREE.Group();
+                tentaclePivot.rotation.y = angle;
+
+                const tentacleMesh = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.18, 0.45, 4.6, 8),
+                    new THREE.MeshPhongMaterial({
+                        color: t % 2 === 0 ? 0xa855f7 : 0x06b6d4,
+                        emissive: 0x581c87,
+                        emissiveIntensity: 0.4
+                    })
+                );
+                tentacleMesh.rotation.z = Math.PI / 2.4;
+                tentacleMesh.position.set(2.8, 0.4, 0);
+                tentaclePivot.add(tentacleMesh);
+                saturnOctopusGroup.add(tentaclePivot);
+                tentacles.push(tentaclePivot);
+            }
+            catGroup.add(saturnOctopusGroup);
+
+            // הילת MEOW-ZILLA
+            meowzillaAura = new THREE.Mesh(
+                new THREE.SphereGeometry(3.2, 16, 16),
+                new THREE.MeshBasicMaterial({ color: 0xfacc15, wireframe: true, transparent: true, opacity: 0 })
+            );
+            meowzillaAura.position.set(0, 1.8, 0.3);
+            catGroup.add(meowzillaAura);
+        }
+
+        // ==========================================
+        // 4. אכלוס העיר החיה (בניינים, אזרחי-לגו, משטרה, טנקים ו-TNT)
+        // ==========================================
+        function populateLivingCity() {
+            // ניקוי קודם
+            worldObjects.forEach(o => scene.remove(o.mesh));
+            citizens.forEach(c => scene.remove(c.mesh));
+            vehicles.forEach(v => scene.remove(v.mesh));
+            worldObjects = [];
+            citizens = [];
+            vehicles = [];
+
+            const bColors = [0x60a5fa, 0xf472b6, 0xa78bfa, 0xfbbf24, 0x34d399, 0xfb7185];
+            const roofColors = [0x1e293b, 0xbe123c, 0x4338ca, 0xb45309];
+
+            // 1. בניינים, גורדי שחקים, עצים ופנסי רחוב בבלוקים
+            const blockCoords = [-90, -47, 0, 47, 90];
+            blockCoords.forEach(bx => {
+                blockCoords.forEach(bz => {
+                    if (Math.abs(bx) < 12 && Math.abs(bz) < 12) return;
+
+                    const numBuildings = 2 + Math.floor(Math.random() * 2);
+                    for (let i = 0; i < numBuildings; i++) {
+                        const ox = bx + (Math.random() - 0.5) * 20;
+                        const oz = bz + (Math.random() - 0.5) * 20;
+                        const isSkyscraper = Math.random() < 0.35;
+                        const w = isSkyscraper ? 5.6 + Math.random() * 2 : 4.2 + Math.random() * 1.8;
+                        const h = isSkyscraper ? 13 + Math.random() * 11 : 4.8 + Math.random() * 4;
+                        const d = isSkyscraper ? 5.6 + Math.random() * 2 : 4.2 + Math.random() * 1.8;
+
+                        const group = new THREE.Group();
+                        group.position.set(ox, h / 2, oz);
+
+                        const col = bColors[Math.floor(Math.random() * bColors.length)];
+                        const body = new THREE.Mesh(
+                            new THREE.BoxGeometry(w, h, d),
+                            new THREE.MeshLambertMaterial({ color: col })
+                        );
+                        group.add(body);
+
+                        const roof = new THREE.Mesh(
+                            new THREE.BoxGeometry(w + 0.4, 0.65, d + 0.4),
+                            new THREE.MeshLambertMaterial({ color: roofColors[Math.floor(Math.random() * roofColors.length)] })
+                        );
+                        roof.position.y = h / 2 + 0.25;
+                        group.add(roof);
+
+                        scene.add(group);
+                        worldObjects.push({
+                            type: isSkyscraper ? 'skyscraper' : 'house',
+                            mesh: group,
+                            radius: Math.max(w, d) * 0.65,
+                            height: h,
+                            points: isSkyscraper ? 350 : 170,
+                            coins: isSkyscraper ? 6 : 3,
+                            color: col,
+                            active: true
+                        });
+                    }
+
+                    // עצים ופנסי רחוב בפינות הבלוק
+                    spawnTreeOrLamp(bx + 12, bz + 12, Math.random() > 0.4);
+                    spawnTreeOrLamp(bx - 12, bz - 12, Math.random() > 0.4);
+                });
+            });
+
+            // 2. חביות נפץ TNT אדומות (פיצוצי שרשרת!)
+            for (let i = 0; i < 24; i++) {
+                spawnProp('tnt', (Math.random() - 0.5) * 185, (Math.random() - 0.5) * 185);
+            }
+
+            // 3. ברווזי גומי ענקיים ופיצות פפרוני
+            for (let i = 0; i < 16; i++) {
+                spawnProp(i % 2 === 0 ? 'duck' : 'pizza', (Math.random() - 0.5) * 185, (Math.random() - 0.5) * 185);
+            }
+
+            // 4. אזרחי מיני-לגו רצים ברחובות
+            for (let i = 0; i < 42; i++) {
+                spawnCitizen((Math.random() - 0.5) * 180, (Math.random() - 0.5) * 180);
+            }
+
+            // 5. ניידות משטרה מהבהבות וטנקים מצוירים על הכבישים
+            for (let i = 0; i < 18; i++) {
+                const alongZ = i % 2 === 0;
+                const roadPos = ROAD_LINES[i % ROAD_LINES.length];
+                const x = alongZ ? roadPos + (Math.random() > 0.5 ? 2 : -2) : (Math.random() - 0.5) * 180;
+                const z = alongZ ? (Math.random() - 0.5) * 180 : roadPos + (Math.random() > 0.5 ? 2 : -2);
+                spawnVehicle(i % 3 === 0 ? 'tank' : 'police', x, z, alongZ);
+            }
+        }
+
+        function spawnTreeOrLamp(x, z, isTree) {
+            const g = new THREE.Group();
+            g.position.set(x, 0, z);
+            if (isTree) {
+                const trunk = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.35, 0.45, 2.2, 8),
+                    new THREE.MeshLambertMaterial({ color: 0x78350f })
+                );
+                trunk.position.y = 1.1;
+                const crown = new THREE.Mesh(
+                    new THREE.DodecahedronGeometry(1.7, 0),
+                    new THREE.MeshLambertMaterial({ color: 0x16a34a })
+                );
+                crown.position.y = 3.1;
+                g.add(trunk, crown);
+            } else {
+                const pole = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.14, 0.18, 4.4, 8),
+                    new THREE.MeshLambertMaterial({ color: 0x64748b })
+                );
+                pole.position.y = 2.2;
+                const bulb = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.45, 8, 8),
+                    new THREE.MeshBasicMaterial({ color: 0xfef08a })
+                );
+                bulb.position.y = 4.4;
+                g.add(pole, bulb);
+            }
+            scene.add(g);
+            worldObjects.push({
+                type: isTree ? 'tree' : 'lamp',
+                mesh: g,
+                radius: 1.3,
+                height: 4.5,
+                points: 90,
+                coins: 2,
+                color: isTree ? 0x22c55e : 0xfef08a,
+                active: true
+            });
+        }
+
+        function spawnProp(type, x, z) {
+            const group = new THREE.Group();
+            group.position.set(x, 0, z);
+
+            if (type === 'tnt') {
+                const barrel = new THREE.Mesh(
+                    new THREE.CylinderGeometry(1.15, 1.15, 2.5, 14),
+                    new THREE.MeshPhongMaterial({ color: 0xef4444, emissive: 0x991b1b, emissiveIntensity: 0.45 })
+                );
+                barrel.position.y = 1.25;
+                const band = new THREE.Mesh(
+                    new THREE.CylinderGeometry(1.19, 1.19, 0.55, 14),
+                    new THREE.MeshBasicMaterial({ color: 0xfef08a })
+                );
+                band.position.y = 1.25;
+                group.add(barrel, band);
+            } else if (type === 'duck') {
+                const yellowMat = new THREE.MeshPhongMaterial({ color: 0xfacc15, shininess: 80 });
+                const body = new THREE.Mesh(new THREE.SphereGeometry(1.45, 14, 14), yellowMat);
+                body.scale.set(1.2, 0.9, 1.35);
+                body.position.y = 1.25;
+                const head = new THREE.Mesh(new THREE.SphereGeometry(0.88, 12, 12), yellowMat);
+                head.position.set(0, 2.4, 0.85);
+                const beak = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.45, 0.95, 8),
+                    new THREE.MeshBasicMaterial({ color: 0xf97316 })
+                );
+                beak.rotation.x = Math.PI / 2;
+                beak.position.set(0, 2.3, 1.75);
+                group.add(body, head, beak);
+            } else if (type === 'pizza') {
+                const crust = new THREE.Mesh(
+                    new THREE.CylinderGeometry(1.85, 1.85, 0.35, 3),
+                    new THREE.MeshPhongMaterial({ color: 0xf59e0b })
+                );
+                crust.position.y = 0.85;
+                const cheese = new THREE.Mesh(
+                    new THREE.CylinderGeometry(1.55, 1.55, 0.38, 3),
+                    new THREE.MeshBasicMaterial({ color: 0xfef08a })
+                );
+                cheese.position.y = 0.87;
+                group.add(crust, cheese);
+            }
+
+            scene.add(group);
+            worldObjects.push({
+                type,
+                mesh: group,
+                radius: 1.85,
+                height: 2.6,
+                points: type === 'tnt' ? 320 : 240,
+                coins: type === 'tnt' ? 5 : 4,
+                color: type === 'tnt' ? 0xef4444 : 0xfacc15,
+                active: true
+            });
+        }
+
+        // אזרחי מיני-לגו חמודים שרצים בבהלה ומנופפים בידיים!
+        function spawnCitizen(x, z) {
+            const shirtColors = [0x3b82f6, 0xef4444, 0x10b981, 0xf59e0b, 0xa855f7, 0xec4899];
+            const shirt = shirtColors[Math.floor(Math.random() * shirtColors.length)];
+            const group = new THREE.Group();
+            group.position.set(x, 0, z);
+
+            const legs = new THREE.Mesh(
+                new THREE.BoxGeometry(0.55, 0.65, 0.4),
+                new THREE.MeshLambertMaterial({ color: 0x1e293b })
+            );
+            legs.position.y = 0.32;
+
+            const torso = new THREE.Mesh(
+                new THREE.BoxGeometry(0.65, 0.75, 0.45),
+                new THREE.MeshLambertMaterial({ color: shirt })
+            );
+            torso.position.y = 1.0;
+
+            const head = new THREE.Mesh(
+                new THREE.BoxGeometry(0.52, 0.52, 0.52),
+                new THREE.MeshLambertMaterial({ color: 0xfde047 }) // ראש לגו צהוב!
+            );
+            head.position.y = 1.68;
+
+            const leftArm = new THREE.Mesh(
+                new THREE.BoxGeometry(0.2, 0.65, 0.2),
+                new THREE.MeshLambertMaterial({ color: shirt })
+            );
+            leftArm.position.set(-0.46, 1.15, 0);
+
+            const rightArm = new THREE.Mesh(
+                new THREE.BoxGeometry(0.2, 0.65, 0.2),
+                new THREE.MeshLambertMaterial({ color: shirt })
+            );
+            rightArm.position.set(0.46, 1.15, 0);
+
+            group.add(legs, torso, head, leftArm, rightArm);
+            scene.add(group);
+
+            citizens.push({
+                mesh: group,
+                leftArm,
+                rightArm,
+                vx: (Math.random() - 0.5) * 6,
+                vz: (Math.random() - 0.5) * 6,
+                wanderTimer: Math.random() * 2,
+                panicking: false,
+                color: shirt,
+                active: true
+            });
+        }
+
+        // ניידות משטרה מהבהבות וטנקים מצוירים
+        function spawnVehicle(type, x, z, alongZ) {
+            const group = new THREE.Group();
+            group.position.set(x, 0, z);
+            const dir = Math.random() > 0.5 ? 1 : -1;
+
+            let sirenRed = null, sirenBlue = null;
+
+            if (type === 'police') {
+                const body = new THREE.Mesh(
+                    new THREE.BoxGeometry(2.0, 0.95, 3.6),
+                    new THREE.MeshPhongMaterial({ color: 0x0f172a })
+                );
+                body.position.y = 0.65;
+                const stripe = new THREE.Mesh(
+                    new THREE.BoxGeometry(2.04, 0.4, 2.0),
+                    new THREE.MeshBasicMaterial({ color: 0xffffff })
+                );
+                stripe.position.y = 0.68;
+                const roof = new THREE.Mesh(
+                    new THREE.BoxGeometry(1.65, 0.72, 1.8),
+                    new THREE.MeshBasicMaterial({ color: 0xe2e8f0 })
+                );
+                roof.position.set(0, 1.42, -0.1);
+
+                sirenRed = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.45, 0.25, 0.35),
+                    new THREE.MeshBasicMaterial({ color: 0xef4444 })
+                );
+                sirenRed.position.set(-0.4, 1.88, -0.1);
+
+                sirenBlue = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.45, 0.25, 0.35),
+                    new THREE.MeshBasicMaterial({ color: 0x3b82f6 })
+                );
+                sirenBlue.position.set(0.4, 1.88, -0.1);
+
+                group.add(body, stripe, roof, sirenRed, sirenBlue);
+            } else {
+                // טנק מצויר חמוד
+                const greenMat = new THREE.MeshLambertMaterial({ color: 0x15803d });
+                const darkMat = new THREE.MeshLambertMaterial({ color: 0x14532d });
+                const hull = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.1, 3.8), greenMat);
+                hull.position.y = 0.75;
+                const turret = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.85, 1.9), darkMat);
+                turret.position.set(0, 1.65, -0.2);
+                const barrel = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.2, 0.24, 2.4, 8),
+                    new THREE.MeshLambertMaterial({ color: 0x334155 })
+                );
+                barrel.rotation.x = Math.PI / 2;
+                barrel.position.set(0, 1.68, 1.6);
+                group.add(hull, turret, barrel);
+            }
+
+            if (!alongZ) group.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+            else group.rotation.y = dir > 0 ? 0 : Math.PI;
+
+            scene.add(group);
+            vehicles.push({
+                type,
+                mesh: group,
+                sirenRed,
+                sirenBlue,
+                alongZ,
+                dir,
+                speed: type === 'police' ? 14 : 8,
+                fireTimer: 1.5 + Math.random() * 2,
+                color: type === 'police' ? 0x3b82f6 : 0x22c55e,
+                active: true
+            });
+        }
+
+        // ==========================================
+        // 5. פיצוצים, שיגור לשמיים וקומבו
+        // ==========================================
+        function launchEntityToSky(mesh, points, coins, colorHex, impactOrigin, forceMult = 1.0, isTNT = false) {
+            const pos = mesh.position.clone();
+            const away = pos.clone().sub(impactOrigin);
+            if (away.lengthSq() < 0.01) away.set(Math.random() - 0.5, 0, Math.random() - 0.5);
+            away.normalize();
+
+            flyingDebris.push({
+                mesh,
+                vx: away.x * (22 + Math.random() * 22) * forceMult,
+                vy: (22 + Math.random() * 24) * forceMult,
+                vz: away.z * (22 + Math.random() * 22) * forceMult,
+                rx: (Math.random() - 0.5) * 16,
+                rz: (Math.random() - 0.5) * 16,
+                life: 1.25
+            });
+
+            spawnConfettiParticles(pos, colorHex, 10);
+            spawnPickups(pos, coins);
+
+            incrementCombo(1);
+            const feverMult = state.meowzillaTimer > 0 ? 5 : 1;
+            state.score += Math.round(points * state.combo * feverMult);
+
+            // גדילת החתול!
+            const growthBonus = (state.score / 28000) * (1 + saveData.upgrades.growthMult * 0.35);
+            state.catScale = Math.min(4.8, 1.3 + growthBonus);
+
+            if (isTNT) {
+                triggerChainExplosion(pos, 17 * (1 + saveData.upgrades.smashRadius * 0.25));
+            }
+        }
+
+        function triggerChainExplosion(origin, radius) {
+            sound.playExplosion(true);
+            state.shakeIntensity = 0.95;
+            spawnShockwave(origin, radius, 0xf97316);
+            spawnConfettiParticles(origin, 0xf97316, 20);
+            spawnConfettiParticles(origin, 0xfef08a, 14);
+            showCallout('💥 פיצוץ שרשרת TNT! 💥', '#fb923c');
+
+            for (const obj of worldObjects) {
+                if (obj.active && obj.mesh.position.distanceTo(origin) <= radius) {
+                    obj.active = false;
+                    launchEntityToSky(obj.mesh, obj.points, obj.coins, obj.color, origin, 1.5, obj.type === 'tnt');
+                }
+            }
+            for (const c of citizens) {
+                if (c.active && c.mesh.position.distanceTo(origin) <= radius) {
+                    c.active = false;
+                    launchEntityToSky(c.mesh, 200, 4, c.color, origin, 1.8, false);
+                }
+            }
+            for (const v of vehicles) {
+                if (v.active && v.mesh.position.distanceTo(origin) <= radius) {
+                    v.active = false;
+                    launchEntityToSky(v.mesh, 350, 6, v.color, origin, 1.7, false);
+                }
+            }
+        }
+
+        function spawnConfettiParticles(pos, colorHex, count) {
+            const geo = new THREE.BoxGeometry(0.55, 0.55, 0.55);
+            const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+            for (let i = 0; i < count; i++) {
+                const m = new THREE.Mesh(geo, mat);
+                m.position.copy(pos);
+                m.position.y += 1.2;
+                scene.add(m);
+                const ang = Math.random() * Math.PI * 2;
+                const spd = 8 + Math.random() * 20;
+                particles.push({
+                    mesh: m,
+                    vx: Math.cos(ang) * spd,
+                    vy: 10 + Math.random() * 18,
+                    vz: Math.sin(ang) * spd,
+                    life: 0.7 + Math.random() * 0.35
+                });
+            }
+        }
+
+        function spawnShockwave(pos, maxRadius, colorHex = 0x38bdf8) {
+            const ring = new THREE.Mesh(
+                new THREE.RingGeometry(0.9, 1.8, 32),
+                new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.92 })
+            );
+            ring.position.set(pos.x, 0.25, pos.z);
+            ring.rotation.x = -Math.PI / 2;
+            scene.add(ring);
+            shockwaves.push({ mesh: ring, scale: 1, maxScale: maxRadius * 0.8, life: 0.65 });
+        }
+
+        function spawnPickups(pos, count) {
+            const fishMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+            const coinMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+            const geo = new THREE.OctahedronGeometry(0.6, 0);
+
+            const orbs = Math.min(count, 7);
+            for (let i = 0; i < orbs; i++) {
+                const m = new THREE.Mesh(geo, i % 2 === 0 ? fishMat : coinMat);
+                m.position.set(
+                    pos.x + (Math.random() - 0.5) * 3.5,
+                    1.3 + Math.random() * 1.5,
+                    pos.z + (Math.random() - 0.5) * 3.5
+                );
+                scene.add(m);
+                pickups.push({
+                    mesh: m,
+                    value: Math.ceil(count / orbs),
+                    life: 20
+                });
+            }
+        }
+
+        function incrementCombo(amount = 1) {
+            state.combo = Math.min(30, state.combo + amount);
+            state.comboDecay = 2.8;
+            sound.playComboChime(state.combo);
+
+            const card = document.getElementById('combo-card');
+            if (card) {
+                card.style.transform = 'scale(1.14)';
+                setTimeout(() => { if (card) card.style.transform = 'scale(1)'; }, 110);
+            }
+
+            if (state.meowzillaTimer <= 0) {
+                state.frenzyMeter = Math.min(100, state.frenzyMeter + 3.8);
+                if (state.frenzyMeter >= 100) {
+                    state.meowzillaTimer = 9.0;
+                    sound.playMeow(0.75);
+                    sound.stopMusic();
+                    sound.startMusic();
+                    state.shakeIntensity = 0.75;
+                    showCallout('👑 מצב MEOW-ZILLA! ניקוד x5! 👑', '#fde047');
+                }
+            }
+        }
+
+        function showCallout(text, color = '#ffffff') {
+            const box = document.getElementById('callouts-container');
+            if (!box) return;
+            const el = document.createElement('div');
+            el.className = 'callout-popup text-xl sm:text-3xl';
+            el.style.color = color;
+            el.textContent = text;
+            box.appendChild(el);
+            setTimeout(() => {
+                if (el.parentNode) el.parentNode.removeChild(el);
+            }, 900);
+        }
+
+        // ==========================================
+        // 6. 4 כוחות-העל המטורפים (אופציה 1 + 2)
+        // ==========================================
+        function getRadiusMult() {
+            return (1 + saveData.upgrades.smashRadius * 0.25) * Math.sqrt(state.catScale);
+        }
+
+        function getCooldownMult() {
+            return Math.max(0.3, 1 - saveData.upgrades.cooldownPower * 0.14);
+        }
+
+        // 1. כפת מחץ (Paw Smash)
+        function triggerPawSmash() {
+            if (!state.running) return;
+            state.dashTimer = 0.28;
+            sound.playExplosion(false);
+            sound.playMeow(1.15);
+
+            const forward = new THREE.Vector3(Math.sin(state.catRotY), 0, Math.cos(state.catRotY));
+            const center = catGroup.position.clone().addScaledVector(forward, 3.5 * state.catScale);
+            const radius = 8.0 * getRadiusMult();
+
+            spawnShockwave(center, radius, 0xfb923c);
+            showCallout('🐾 כפת מחץ!', '#fdba74');
+            smashAllInRadius(center, radius, 1.7);
+        }
+
+        // 2. שאיבת קירבי + יריקת כדור אש ענק (Kirby Vacuum Inhale & Fire Spit)
+        function triggerKirbyPower() {
+            if (!state.running) return;
+            if (state.kirbyState === 'ready') {
+                state.kirbyState = 'inhaling';
+                state.kirbyTimer = 1.65;
+                state.inhaledMass = 0;
+                inhaleVortexGroup.visible = true;
+                sound.playInhale();
+                showCallout('🌪️ שאיבת קירבי! שואב הכל לפה!', '#f472b6');
+            } else if (state.kirbyState === 'full') {
+                spitKirbyFireball();
+            }
+        }
+
+        function spitKirbyFireball() {
+            state.kirbyState = 'cooldown';
+            state.kirbyTimer = 3.0 * getCooldownMult();
+            catHead.scale.set(1, 1, 1);
+
+            sound.playExplosion(true);
+            sound.playMeow(0.8);
+            state.shakeIntensity = 0.8;
+
+            const size = (1.6 + Math.min(2.5, state.inhaledMass * 0.22)) * Math.sqrt(state.catScale);
+            const fireball = new THREE.Mesh(
+                new THREE.SphereGeometry(size, 14, 14),
+                new THREE.MeshBasicMaterial({ color: 0xf97316 })
+            );
+            const forward = new THREE.Vector3(Math.sin(state.catRotY), 0, Math.cos(state.catRotY));
+            fireball.position.copy(catGroup.position).add(new THREE.Vector3(0, 2.4 * state.catScale, 0));
+            scene.add(fireball);
+
+            fireballs.push({
+                mesh: fireball,
+                vx: forward.x * 54,
+                vz: forward.z * 54,
+                blastRadius: (13 + state.inhaledMass * 1.4) * getRadiusMult(),
+                life: 1.5
+            });
+
+            showCallout(`🔥 יריקת כדור אש ענק! (בלעת ${state.inhaledMass}!)`, '#fb7185');
+        }
+
+        // 3. טורנדו חתולים (Cat Tornado Vortex)
+        function triggerCatTornado() {
+            if (!state.running || state.tornadoTimer > 0 || state.tornadoCooldown > 0) return;
+            state.tornadoTimer = 5.0;
+            state.tornadoCooldown = 7.0 * getCooldownMult();
+            tornadoVortexGroup.visible = true;
+            sound.playInhale();
+            sound.playMeow(1.35);
+            showCallout('🌀 טורנדו חתולים! מרים את כל הרחוב!', '#38bdf8');
+        }
+
+        // 4. שבתאי-תמנון קוסמי (Cosmic Saturn Rings + 6 Octopus Tentacles)
+        function triggerSaturnOctopus() {
+            if (!state.running || state.saturnOctoTimer > 0 || state.saturnOctoCooldown > 0) return;
+            state.saturnOctoTimer = 7.5;
+            state.saturnOctoCooldown = 8.5 * getCooldownMult();
+            saturnOctopusGroup.visible = true;
+            sound.playMeow(0.9);
+            showCallout('🪐🐙 שבתאי-תמנון קוסמי! 6 זרועות הרס!', '#e879f9');
+        }
+
+        function doJumpOrSlam() {
+            if (!state.running) return;
+            if (state.jumpsUsed === 0) {
+                state.velY = 23 + Math.sqrt(state.catScale) * 4;
+                state.jumpsUsed = 1;
+                sound.playMeow(1.3);
+                spawnConfettiParticles(catGroup.position, 0x34d399, 8);
+            } else if (state.catY > 1.5 && !state.isSlamming) {
+                state.isSlamming = true;
+                state.velY = -52;
+                showCallout('⬇️ נחיתת מחץ!', '#34d399');
+            }
+        }
+
+        function smashAllInRadius(origin, radius, forceMult = 1.4) {
+            for (const obj of worldObjects) {
+                if (obj.active && obj.mesh.position.distanceTo(origin) <= radius) {
+                    obj.active = false;
+                    launchEntityToSky(obj.mesh, obj.points, obj.coins, obj.color, origin, forceMult, obj.type === 'tnt');
+                }
+            }
+            for (const c of citizens) {
+                if (c.active && c.mesh.position.distanceTo(origin) <= radius) {
+                    c.active = false;
+                    launchEntityToSky(c.mesh, 200, 4, c.color, origin, forceMult * 1.25, false);
+                }
+            }
+            for (const v of vehicles) {
+                if (v.active && v.mesh.position.distanceTo(origin) <= radius) {
+                    v.active = false;
+                    launchEntityToSky(v.mesh, 350, 6, v.color, origin, forceMult * 1.15, false);
+                }
+            }
+        }
+
+        // ==========================================
+        // 7. לולאת עדכון הפיזיקה והעיר החיה (60 FPS)
+        // ==========================================
+        let lastTime = 0;
+
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = Math.min((now - lastTime) / 1000, 0.05) || 0.016;
+            lastTime = now;
+
+            if (state.running) {
+                updateGame(dt, now);
+            } else if (catGroup) {
+                catGroup.rotation.y += dt * 0.85;
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        function updateGame(dt, now) {
+            // דעיכת קומבו
+            if (state.combo > 1) {
+                state.comboDecay -= dt;
+                if (state.comboDecay <= 0) state.combo = 1;
+            }
+
+            // מצב MEOW-ZILLA
+            if (state.meowzillaTimer > 0) {
+                state.meowzillaTimer = Math.max(0, state.meowzillaTimer - dt);
+                state.frenzyMeter = (state.meowzillaTimer / 9.0) * 100;
+                meowzillaAura.material.opacity = 0.55;
+                meowzillaAura.rotation.y += dt * 6;
+                if (state.meowzillaTimer === 0) {
+                    meowzillaAura.material.opacity = 0;
+                    sound.stopMusic();
+                    sound.startMusic();
+                }
+            } else {
+                meowzillaAura.material.opacity = 0;
+            }
+
+            // סקין דיסקו מחליף צבעי רקע קלים
+            const activeSkin = CAT_SKINS.find(s => s.id === saveData.equippedSkin);
+            if (activeSkin && activeSkin.isDiscoSkin) {
+                const hue = (now * 0.00025) % 1;
+                scene.background.setHSL(hue, 0.65, 0.52);
+                scene.fog.color.setHSL(hue, 0.65, 0.52);
+            } else {
+                scene.background.setHex(0x38bdf8);
+                scene.fog.color.setHex(0x38bdf8);
+            }
+
+            // קלט תנועה
+            let ix = state.moveX;
+            let iz = state.moveZ;
+            if (keys['ArrowLeft'] || keys['KeyA']) ix -= 1;
+            if (keys['ArrowRight'] || keys['KeyD']) ix += 1;
+            if (keys['ArrowUp'] || keys['KeyW']) iz -= 1;
+            if (keys['ArrowDown'] || keys['KeyS']) iz += 1;
+
+            const moveVec = new THREE.Vector2(ix, iz);
+            if (moveVec.length() > 1) moveVec.normalize();
+
+            const speedUpgradeMult = 1 + saveData.upgrades.catSpeed * 0.18;
+            const baseSpeed = (26 + Math.sqrt(state.catScale) * 4.5) * speedUpgradeMult;
+            const mult = (state.dashTimer > 0 ? 2.3 : 1.0) * (state.tornadoTimer > 0 ? 1.45 : 1.0) * (state.meowzillaTimer > 0 ? 1.35 : 1.0);
+            const speed = baseSpeed * mult;
+
+            if (state.dashTimer > 0) {
+                state.dashTimer -= dt;
+                state.catX += Math.sin(state.catRotY) * speed * dt;
+                state.catZ += Math.cos(state.catRotY) * speed * dt;
+                leftPaw.position.z = 1.85;
+                rightPaw.position.z = 1.85;
+            } else {
+                leftPaw.position.z = 1.05;
+                rightPaw.position.z = 1.05;
+                if (moveVec.lengthSq() > 0.01) {
+                    state.catX += moveVec.x * speed * dt;
+                    state.catZ += moveVec.y * speed * dt;
+                    const targetAng = Math.atan2(moveVec.x, moveVec.y);
+                    let diff = targetAng - state.catRotY;
+                    while (diff < -Math.PI) diff += Math.PI * 2;
+                    while (diff > Math.PI) diff -= Math.PI * 2;
+                    state.catRotY += diff * Math.min(1, dt * 15);
+                    catBodyGroup.rotation.z = Math.sin(now * 0.02) * 0.09;
+                } else {
+                    catBodyGroup.rotation.z *= 0.85;
+                }
+            }
+
+            const limit = ARENA_HALF - 2.5 * state.catScale;
+            state.catX = Math.max(-limit, Math.min(limit, state.catX));
+            state.catZ = Math.max(-limit, Math.min(limit, state.catZ));
+
+            // קפיצה ונחיתת מחץ
+            if (state.catY > 0 || state.velY > 0) {
+                state.catY += state.velY * dt;
+                state.velY -= 56 * dt;
+                if (state.catY <= 0) {
+                    state.catY = 0;
+                    state.velY = 0;
+                    state.jumpsUsed = 0;
+                    if (state.isSlamming) {
+                        state.isSlamming = false;
+                        const slamR = 12 * getRadiusMult();
+                        sound.playExplosion(true);
+                        state.shakeIntensity = 0.9;
+                        spawnShockwave(catGroup.position, slamR, 0x10b981);
+                        smashAllInRadius(catGroup.position, slamR, 1.8);
+                    }
+                }
+            }
+
+            catGroup.position.set(state.catX, state.catY, state.catZ);
+            catGroup.scale.setScalar(state.catScale);
+
+            // סיבוב בטורנדו חתולים או כיוון רגיל
+            if (state.tornadoTimer > 0) {
+                state.tornadoTimer = Math.max(0, state.tornadoTimer - dt);
+                catGroup.rotation.y += dt * 22;
+                tornadoVortexGroup.rotation.y -= dt * 16;
+
+                const tornadoR = 11.5 * getRadiusMult();
+                smashAllInRadius(catGroup.position, tornadoR, 1.95);
+
+                if (state.tornadoTimer === 0) {
+                    tornadoVortexGroup.visible = false;
+                }
+            } else {
+                catGroup.rotation.y = state.catRotY;
+            }
+
+            if (state.tornadoCooldown > 0) state.tornadoCooldown = Math.max(0, state.tornadoCooldown - dt);
+
+            // עדכון שאיבת קירבי (Kirby Vacuum Inhale)
+            if (state.kirbyState === 'inhaling') {
+                state.kirbyTimer -= dt;
+                inhaleVortexGroup.rotation.z += dt * 14;
+                const forward = new THREE.Vector3(Math.sin(state.catRotY), 0, Math.cos(state.catRotY));
+                const mouthWorld = catGroup.position.clone().addScaledVector(forward, 2.2 * state.catScale);
+                const suckRadius = 15 * getRadiusMult();
+
+                const pullList = [...worldObjects, ...citizens, ...vehicles];
+                for (const item of pullList) {
+                    if (!item.active) continue;
+                    const dist = item.mesh.position.distanceTo(mouthWorld);
+                    if (dist < suckRadius) {
+                        item.mesh.position.lerp(mouthWorld, Math.min(1, dt * 8.5));
+                        item.mesh.scale.multiplyScalar(0.95);
+                        if (dist < 2.6 * state.catScale) {
+                            item.active = false;
+                            scene.remove(item.mesh);
+                            state.inhaledMass++;
+                            incrementCombo(1);
+                            state.score += 220 * state.combo;
+                            spawnPickups(mouthWorld, 3);
+                            // הראש של החתול מתנפח כמו קירבי!
+                            const puff = Math.min(2.1, 1.15 + state.inhaledMass * 0.08);
+                            catHead.scale.set(puff, puff, puff);
+                        }
+                    }
+                }
+
+                if (state.kirbyTimer <= 0) {
+                    inhaleVortexGroup.visible = false;
+                    if (state.inhaledMass > 0) {
+                        state.kirbyState = 'full';
+                        showCallout('🔥 הפה מלא! לחץ Z / ימני ליריקת כדור אש!', '#fb7185');
+                    } else {
+                        state.kirbyState = 'cooldown';
+                        state.kirbyTimer = 2.0 * getCooldownMult();
+                    }
+                }
+            } else if (state.kirbyState === 'cooldown') {
+                state.kirbyTimer -= dt;
+                if (state.kirbyTimer <= 0) state.kirbyState = 'ready';
+            }
+
+            // עדכון כוח-על שבתאי-תמנון קוסמי
+            if (state.saturnOctoTimer > 0) {
+                state.saturnOctoTimer = Math.max(0, state.saturnOctoTimer - dt);
+                saturnOctopusGroup.rotation.y += dt * 7;
+                tentacles.forEach((piv, idx) => {
+                    piv.rotation.z = Math.sin(now * 0.012 + idx) * 0.35;
+                });
+                const octoR = 8.5 * getRadiusMult();
+                smashAllInRadius(catGroup.position, octoR, 1.65);
+
+                if (state.saturnOctoTimer === 0) {
+                    saturnOctopusGroup.visible = false;
+                }
+            }
+            if (state.saturnOctoCooldown > 0) state.saturnOctoCooldown = Math.max(0, state.saturnOctoCooldown - dt);
+
+            if (skinSaturnRings) skinSaturnRings.rotation.y += dt * 3.5;
+            if (catTail) catTail.rotation.z = Math.sin(now * 0.01) * 0.45;
+
+            // התנגשות ישירה של גוף החתול בבניינים, תושבים ורכבים
+            const bodyR = 2.3 * state.catScale * (state.meowzillaTimer > 0 ? 1.4 : 1.0);
+            for (const obj of worldObjects) {
+                if (!obj.active) continue;
+                if (Math.hypot(obj.mesh.position.x - state.catX, obj.mesh.position.z - state.catZ) < bodyR + obj.radius * 0.7 && state.catY < obj.height + 1.5) {
+                    obj.active = false;
+                    launchEntityToSky(obj.mesh, obj.points, obj.coins, obj.color, catGroup.position, 1.2, obj.type === 'tnt');
+                }
+            }
+
+            // עדכון אזרחי מיני-לגו (בורחים בבהלה ומנופפים בידיים כשהחתול קרוב!)
+            for (const c of citizens) {
+                if (!c.active) continue;
+                const dx = c.mesh.position.x - state.catX;
+                const dz = c.mesh.position.z - state.catZ;
+                const dist = Math.hypot(dx, dz);
+
+                if (dist < bodyR + 1.1 && state.catY < 3.0) {
+                    c.active = false;
+                    launchEntityToSky(c.mesh, 200, 4, c.color, catGroup.position, 1.55, false);
+                    continue;
+                }
+
+                if (dist < 22 * Math.sqrt(state.catScale)) {
+                    // בריחה מהחתול + נפנוף ידיים באוויר!
+                    c.panicking = true;
+                    const awayX = dx / Math.max(0.1, dist);
+                    const awayZ = dz / Math.max(0.1, dist);
+                    c.mesh.position.x += awayX * 11 * dt;
+                    c.mesh.position.z += awayZ * 11 * dt;
+                    c.mesh.rotation.y = Math.atan2(awayX, awayZ);
+                    c.leftArm.rotation.x = Math.PI + Math.sin(now * 0.025) * 0.6;
+                    c.rightArm.rotation.x = Math.PI - Math.sin(now * 0.025) * 0.6;
+                } else {
+                    c.panicking = false;
+                    c.wanderTimer -= dt;
+                    if (c.wanderTimer <= 0) {
+                        c.wanderTimer = 1.5 + Math.random() * 2;
+                        c.vx = (Math.random() - 0.5) * 6;
+                        c.vz = (Math.random() - 0.5) * 6;
+                    }
+                    c.mesh.position.x += c.vx * dt;
+                    c.mesh.position.z += c.vz * dt;
+                    c.leftArm.rotation.x = Math.sin(now * 0.01) * 0.4;
+                    c.rightArm.rotation.x = -Math.sin(now * 0.01) * 0.4;
+                }
+
+                c.mesh.position.x = Math.max(-ARENA_HALF + 4, Math.min(ARENA_HALF - 4, c.mesh.position.x));
+                c.mesh.position.z = Math.max(-ARENA_HALF + 4, Math.min(ARENA_HALF - 4, c.mesh.position.z));
+            }
+
+            // עדכון ניידות משטרה וטנקים מצוירים
+            const sirenFlash = Math.floor(now * 0.012) % 2 === 0;
+            for (const v of vehicles) {
+                if (!v.active) continue;
+
+                if (v.sirenRed && v.sirenBlue) {
+                    v.sirenRed.material.color.setHex(sirenFlash ? 0xef4444 : 0x450a0a);
+                    v.sirenBlue.material.color.setHex(!sirenFlash ? 0x3b82f6 : 0x172554);
+                }
+
+                if (v.alongZ) {
+                    v.mesh.position.z += v.dir * v.speed * dt;
+                    if (Math.abs(v.mesh.position.z) > ARENA_HALF - 5) v.dir *= -1;
+                    v.mesh.rotation.y = v.dir > 0 ? 0 : Math.PI;
+                } else {
+                    v.mesh.position.x += v.dir * v.speed * dt;
+                    if (Math.abs(v.mesh.position.x) > ARENA_HALF - 5) v.dir *= -1;
+                    v.mesh.rotation.y = v.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+                }
+
+                // טנקים יורים פגזי קצף קופצניים לא מזיקים
+                if (v.type === 'tank') {
+                    v.fireTimer -= dt;
+                    if (v.fireTimer <= 0 && v.mesh.position.distanceTo(catGroup.position) < 55) {
+                        v.fireTimer = 2.6;
+                        const toCat = catGroup.position.clone().sub(v.mesh.position).normalize();
+                        const shell = new THREE.Mesh(
+                            new THREE.SphereGeometry(0.65, 10, 10),
+                            new THREE.MeshBasicMaterial({ color: 0xfef08a })
+                        );
+                        shell.position.copy(v.mesh.position).add(new THREE.Vector3(0, 1.8, 0));
+                        scene.add(shell);
+                        foamShells.push({
+                            mesh: shell,
+                            vx: toCat.x * 24,
+                            vy: 7,
+                            vz: toCat.z * 24,
+                            life: 2.0
+                        });
+                    }
+                }
+
+                if (Math.hypot(v.mesh.position.x - state.catX, v.mesh.position.z - state.catZ) < bodyR + 1.8 && state.catY < 2.6) {
+                    v.active = false;
+                    launchEntityToSky(v.mesh, 350, 6, v.color, catGroup.position, 1.45, false);
+                }
+            }
+
+            // פגזי קצף של טנקים (קופצים על החתול ומתפוצצים לקונפטי!)
+            for (let i = foamShells.length - 1; i >= 0; i--) {
+                const fs = foamShells[i];
+                fs.life -= dt;
+                fs.mesh.position.x += fs.vx * dt;
+                fs.mesh.position.y += fs.vy * dt;
+                fs.mesh.position.z += fs.vz * dt;
+                fs.vy -= 16 * dt;
+                if (fs.mesh.position.y < 0.5) fs.vy = Math.abs(fs.vy) * 0.7;
+
+                if (fs.mesh.position.distanceTo(catGroup.position) < bodyR + 0.8 || fs.life <= 0) {
+                    spawnConfettiParticles(fs.mesh.position, 0xfef08a, 6);
+                    scene.remove(fs.mesh);
+                    foamShells.splice(i, 1);
+                }
+            }
+
+            // ניקוי מערכים וחידוש אוטומטי של העיר החיה!
+            worldObjects = worldObjects.filter(o => o.active);
+            citizens = citizens.filter(c => c.active);
+            vehicles = vehicles.filter(v => v.active);
+
+            if (worldObjects.length < 22 || citizens.length < 10) {
+                populateLivingCity();
+                showCallout('🏙️ עיר חדשה ותושבים חדשים הגיעו! לכאוס!', '#38bdf8');
+            }
+
+            // עדכון חפצים מעופפים באוויר
+            for (let i = flyingDebris.length - 1; i >= 0; i--) {
+                const f = flyingDebris[i];
+                f.life -= dt;
+                if (f.life <= 0) {
+                    scene.remove(f.mesh);
+                    flyingDebris.splice(i, 1);
+                    continue;
+                }
+                f.mesh.position.x += f.vx * dt;
+                f.mesh.position.y += f.vy * dt;
+                f.mesh.position.z += f.vz * dt;
+                f.vy -= 30 * dt;
+                f.mesh.rotation.x += f.rx * dt;
+                f.mesh.rotation.z += f.rz * dt;
+                f.mesh.scale.setScalar(Math.max(0.05, f.life));
+            }
+
+            // עדכון כדורי אש ענקיים מקירבי
+            for (let i = fireballs.length - 1; i >= 0; i--) {
+                const fb = fireballs[i];
+                fb.life -= dt;
+                fb.mesh.position.x += fb.vx * dt;
+                fb.mesh.position.z += fb.vz * dt;
+
+                // פיצוץ מתמשך לאורך המסלול של כדור האש!
+                smashAllInRadius(fb.mesh.position, fb.blastRadius * 0.55, 1.8);
+
+                if (fb.life <= 0 || Math.abs(fb.mesh.position.x) > ARENA_HALF || Math.abs(fb.mesh.position.z) > ARENA_HALF) {
+                    triggerChainExplosion(fb.mesh.position, fb.blastRadius);
+                    scene.remove(fb.mesh);
+                    fireballs.splice(i, 1);
+                }
+            }
+
+            // שאיבת דגים ומטבעות
+            const magnetDist = 14 * Math.sqrt(state.catScale);
+            for (let i = pickups.length - 1; i >= 0; i--) {
+                const pk = pickups[i];
+                pk.life -= dt;
+                pk.mesh.rotation.y += dt * 4;
+                const d = pk.mesh.position.distanceTo(catGroup.position);
+                if (d < magnetDist) {
+                    pk.mesh.position.lerp(catGroup.position, Math.min(1, dt * 11));
+                }
+                if (d < 2.4 * state.catScale) {
+                    saveData.coins += pk.value;
+                    scene.remove(pk.mesh);
+                    pickups.splice(i, 1);
+                    continue;
+                }
+                if (pk.life <= 0) {
+                    scene.remove(pk.mesh);
+                    pickups.splice(i, 1);
+                }
+            }
+
+            // גלי הדף וקונפטי
+            for (let i = shockwaves.length - 1; i >= 0; i--) {
+                const sw = shockwaves[i];
+                sw.life -= dt;
+                if (sw.life <= 0) {
+                    scene.remove(sw.mesh);
+                    sw.mesh.material.dispose();
+                    shockwaves.splice(i, 1);
+                    continue;
+                }
+                sw.scale += (sw.maxScale - sw.scale) * dt * 10;
+                sw.mesh.scale.setScalar(sw.scale);
+                sw.mesh.material.opacity = sw.life;
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const pt = particles[i];
+                pt.life -= dt;
+                if (pt.life <= 0) {
+                    scene.remove(pt.mesh);
+                    particles.splice(i, 1);
+                    continue;
+                }
+                pt.mesh.position.x += pt.vx * dt;
+                pt.mesh.position.y += pt.vy * dt;
+                pt.mesh.position.z += pt.vz * dt;
+                pt.vy -= 28 * dt;
+            }
+
+            // מצלמה דינמית שמתרחקת ככל שהחתול הופך לענק
+            const camDist = 17 + state.catScale * 6.2;
+            const camHeight = 11 + state.catScale * 4.5;
+            camera.position.lerp(new THREE.Vector3(state.catX, state.catY + camHeight, state.catZ + camDist), Math.min(1, dt * 7.5));
+
+            if (state.shakeIntensity > 0) {
+                camera.position.x += (Math.random() - 0.5) * state.shakeIntensity;
+                camera.position.y += (Math.random() - 0.5) * state.shakeIntensity;
+                state.shakeIntensity = Math.max(0, state.shakeIntensity - dt * 2.5);
+            }
+
+            camera.lookAt(state.catX, state.catY + 1.4 * state.catScale, state.catZ - 2);
+
+            updateHUD();
+        }
+
+        // ==========================================
+        // 8. עדכון HUD וחנות השדרוגים
+        // ==========================================
+        let shopTab = 'upgrades';
+
+        function updateHUD() {
+            document.getElementById('hud-score').textContent = state.score.toLocaleString();
+            document.getElementById('hud-coins').textContent = saveData.coins.toLocaleString();
+            document.getElementById('hud-size').textContent = `x${state.catScale.toFixed(1)}`;
+            document.getElementById('hud-citizens').textContent = citizens.length;
+            document.getElementById('hud-vehicles').textContent = vehicles.length;
+
+            // כפתור שאיבת קירבי דינמי
+            const kirbyBtn = document.getElementById('act-kirby');
+            const kirbyLbl = document.getElementById('lbl-kirby');
+            if (state.kirbyState === 'full') {
+                kirbyBtn.classList.add('power-active-glow');
+                kirbyLbl.textContent = '🔥 ירוק כדור אש!';
+            } else if (state.kirbyState === 'inhaling') {
+                kirbyBtn.classList.add('power-active-glow');
+                kirbyLbl.textContent = '🌪️ שואב...';
+            } else if (state.kirbyState === 'cooldown') {
+                kirbyBtn.classList.remove('power-active-glow');
+                kirbyLbl.textContent = `נטען (${state.kirbyTimer.toFixed(1)}s)`;
+            } else {
+                kirbyBtn.classList.remove('power-active-glow');
+                kirbyLbl.textContent = 'שאיבת קירבי';
+            }
+
+            // כפתור טורנדו
+            const torBtn = document.getElementById('act-tornado');
+            const torLbl = document.getElementById('lbl-tornado');
+            if (state.tornadoTimer > 0) {
+                torBtn.classList.add('power-active-glow');
+                torLbl.textContent = `🌀 פעיל (${state.tornadoTimer.toFixed(1)}s)`;
+            } else if (state.tornadoCooldown > 0) {
+                torBtn.classList.remove('power-active-glow');
+                torLbl.textContent = `נטען (${state.tornadoCooldown.toFixed(1)}s)`;
+            } else {
+                torBtn.classList.remove('power-active-glow');
+                torLbl.textContent = 'טורנדו חתול';
+            }
+
+            // כפתור שבתאי-תמנון
+            const satBtn = document.getElementById('act-saturn');
+            const satLbl = document.getElementById('lbl-saturn');
+            if (state.saturnOctoTimer > 0) {
+                satBtn.classList.add('power-active-glow');
+                satLbl.textContent = `🪐🐙 (${state.saturnOctoTimer.toFixed(1)}s)`;
+            } else if (state.saturnOctoCooldown > 0) {
+                satBtn.classList.remove('power-active-glow');
+                satLbl.textContent = `נטען (${state.saturnOctoCooldown.toFixed(1)}s)`;
+            } else {
+                satBtn.classList.remove('power-active-glow');
+                satLbl.textContent = 'שבתאי-תמנון';
+            }
+
+            // קומבו ו-MEOW-ZILLA
+            const comboCard = document.getElementById('combo-card');
+            const comboEl = document.getElementById('hud-combo');
+            const barEl = document.getElementById('frenzy-bar');
+            const lblEl = document.getElementById('frenzy-label');
+
+            if (state.meowzillaTimer > 0) {
+                comboCard.classList.add('meowzilla-active');
+                comboEl.textContent = 'MEOW-ZILLA!';
+                comboEl.className = 'text-xl sm:text-2xl font-black text-amber-300 leading-none';
+                barEl.style.width = `${(state.meowzillaTimer / 9.0) * 100}%`;
+                lblEl.textContent = `🔥 ניקוד x5 (${state.meowzillaTimer.toFixed(1)}s)`;
+            } else {
+                comboCard.classList.remove('meowzilla-active');
+                comboEl.textContent = `x${state.combo}`;
+                comboEl.className = 'text-2xl sm:text-4xl font-black text-yellow-300 leading-none';
+                barEl.style.width = `${state.frenzyMeter}%`;
+                lblEl.textContent = 'העף הכל לשמיים ל-MEOW-ZILLA!';
+            }
+        }
+
+        function updateSaveUI() {
+            document.getElementById('start-coins').textContent = saveData.coins.toLocaleString();
+            document.getElementById('shop-coins').textContent = saveData.coins.toLocaleString();
+            const skin = CAT_SKINS.find(s => s.id === saveData.equippedSkin) || CAT_SKINS[0];
+            document.getElementById('start-skin-name').textContent = skin.name;
+        }
+
+        function renderShop() {
+            updateSaveUI();
+            const container = document.getElementById('shop-content');
+            container.innerHTML = '';
+
+            if (shopTab === 'upgrades') {
+                UPGRADES_CONFIG.forEach(item => {
+                    const lvl = saveData.upgrades[item.id] || 0;
+                    const isMax = lvl >= item.maxLevel;
+                    const cost = item.baseCost + lvl * item.costStep;
+                    const canBuy = !isMax && saveData.coins >= cost;
+
+                    const row = document.createElement('div');
+                    row.className = 'bg-black/45 border border-white/12 rounded-2xl p-3.5 flex items-center justify-between gap-3';
+                    row.innerHTML = `
+                        <div class="text-right flex-1">
+                            <div class="flex items-center gap-2">
+                                <span class="font-black text-sm sm:text-base text-white">${item.title}</span>
+                                <span class="text-[11px] px-2 py-0.5 rounded-full bg-orange-500/25 text-orange-200 font-bold">רמה ${lvl}/${item.maxLevel}</span>
+                            </div>
+                            <p class="text-xs text-gray-300 mt-0.5">${item.desc}</p>
+                            <div class="text-[11px] text-cyan-300 font-bold mt-1">${item.effectText(lvl)}</div>
+                        </div>
+                        <button class="px-4 py-2.5 rounded-xl font-black text-sm whitespace-nowrap ${
+                            isMax ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-400/40' :
+                            canBuy ? 'gold-btn cursor-pointer' : 'bg-white/10 text-gray-400 cursor-not-allowed'
+                        }">${isMax ? 'מקסימום ✔️' : `🐟 ${cost}`}</button>
+                    `;
+                    if (canBuy) {
+                        row.querySelector('button').addEventListener('click', () => {
+                            saveData.coins -= cost;
+                            saveData.upgrades[item.id] = lvl + 1;
+                            persistSave();
+                            sound.playMeow(1.2);
+                            renderShop();
+                        });
+                    }
+                    container.appendChild(row);
+                });
+            } else {
+                CAT_SKINS.forEach(skin => {
+                    const unlocked = saveData.unlockedSkins.includes(skin.id);
+                    const equipped = saveData.equippedSkin === skin.id;
+                    const canBuy = !unlocked && saveData.coins >= skin.cost;
+
+                    const row = document.createElement('div');
+                    row.className = `bg-black/45 border rounded-2xl p-3.5 flex items-center justify-between gap-3 ${
+                        equipped ? 'border-amber-400' : 'border-white/12'
+                    }`;
+                    row.innerHTML = `
+                        <div class="text-right flex-1">
+                            <div class="font-black text-sm sm:text-base text-white">${skin.name}</div>
+                            <p class="text-xs text-gray-300 mt-0.5">${skin.desc}</p>
+                        </div>
+                        <button class="px-4 py-2.5 rounded-xl font-black text-sm whitespace-nowrap ${
+                            equipped ? 'bg-emerald-500/30 text-emerald-300 border border-emerald-400/50' :
+                            unlocked ? 'bg-sky-500 text-slate-950 cursor-pointer' :
+                            canBuy ? 'gold-btn cursor-pointer' : 'bg-white/10 text-gray-400 cursor-not-allowed'
+                        }">${equipped ? 'נבחר ✔️' : unlocked ? 'בחר סקין' : `🐟 ${skin.cost}`}</button>
+                    `;
+                    row.querySelector('button').addEventListener('click', () => {
+                        if (equipped) return;
+                        if (unlocked) {
+                            saveData.equippedSkin = skin.id;
+                            persistSave();
+                            buildCatCharacter();
+                            sound.playMeow(1.1);
+                            renderShop();
+                        } else if (canBuy) {
+                            saveData.coins -= skin.cost;
+                            saveData.unlockedSkins.push(skin.id);
+                            saveData.equippedSkin = skin.id;
+                            persistSave();
+                            buildCatCharacter();
+                            sound.playMeow(1.35);
+                            renderShop();
+                        }
+                    });
+                    container.appendChild(row);
+                });
+            }
+        }
+
+        // ==========================================
+        // 9. חיבור שליטה, ג'ויסטיק וכפתורים
+        // ==========================================
+        function bindControls() {
+            window.addEventListener('keydown', (e) => {
+                keys[e.code] = true;
+                if (!state.running) return;
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    doJumpOrSlam();
+                } else if (e.code === 'KeyE') {
+                    triggerPawSmash();
+                } else if (e.code === 'KeyZ') {
+                    triggerKirbyPower();
+                } else if (e.code === 'KeyX') {
+                    triggerCatTornado();
+                } else if (e.code === 'KeyC') {
+                    triggerSaturnOctopus();
+                }
+            });
+            window.addEventListener('keyup', (e) => {
+                keys[e.code] = false;
+            });
+
+            const canvas = document.getElementById('game-canvas');
+            canvas.addEventListener('mousedown', (e) => {
+                if (!state.running) return;
+                if (e.button === 0) triggerPawSmash();
+                else if (e.button === 2) triggerKirbyPower();
+            });
+            canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+            // ג'ויסטיק וירטואלי
+            const joyZone = document.getElementById('joystick-zone');
+            const joyKnob = document.getElementById('joystick-knob');
+            let joyActive = false;
+
+            function handleJoyMove(clientX, clientY) {
+                const rect = joyZone.getBoundingClientRect();
+                const cx = rect.left + rect.width / 2;
+                const cy = rect.top + rect.height / 2;
+                const maxR = 38;
+                let dx = clientX - cx;
+                let dy = clientY - cy;
+                const dist = Math.hypot(dx, dy);
+                if (dist > maxR) {
+                    dx = (dx / dist) * maxR;
+                    dy = (dy / dist) * maxR;
+                }
+                joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+                state.moveX = dx / maxR;
+                state.moveZ = dy / maxR;
+            }
+
+            function resetJoy() {
+                joyActive = false;
+                joyKnob.style.transform = 'translate(0px, 0px)';
+                state.moveX = 0;
+                state.moveZ = 0;
+            }
+
+            joyZone.addEventListener('touchstart', (e) => {
+                joyActive = true;
+                if (e.touches[0]) handleJoyMove(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+            joyZone.addEventListener('touchmove', (e) => {
+                if (joyActive && e.touches[0]) handleJoyMove(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+            joyZone.addEventListener('touchend', resetJoy);
+
+            joyZone.addEventListener('mousedown', (e) => {
+                joyActive = true;
+                handleJoyMove(e.clientX, e.clientY);
+            });
+            window.addEventListener('mousemove', (e) => {
+                if (joyActive) handleJoyMove(e.clientX, e.clientY);
+            });
+            window.addEventListener('mouseup', () => {
+                if (joyActive) resetJoy();
+            });
+
+            // 5 כפתורי פעולה על המסך
+            document.getElementById('act-jump').addEventListener('click', doJumpOrSlam);
+            document.getElementById('act-paw').addEventListener('click', triggerPawSmash);
+            document.getElementById('act-kirby').addEventListener('click', triggerKirbyPower);
+            document.getElementById('act-tornado').addEventListener('click', triggerCatTornado);
+            document.getElementById('act-saturn').addEventListener('click', triggerSaturnOctopus);
+
+            document.getElementById('btn-respawn-city').addEventListener('click', () => {
+                populateLivingCity();
+                sound.playMeow(1.2);
+                showCallout('🏙️ העיר והתושבים חודשו! לכאוס!', '#38bdf8');
+            });
+
+            document.getElementById('btn-start-game').addEventListener('click', () => {
+                sound.init();
+                state.running = true;
+                document.getElementById('start-screen').classList.add('hidden');
+                document.getElementById('hud-layer').classList.remove('hidden');
+                sound.playMeow(1.15);
+                sound.startMusic();
+            });
+
+            document.getElementById('btn-home-hud').addEventListener('click', () => {
+                state.running = false;
+                sound.stopMusic();
+                persistSave();
+                document.getElementById('hud-layer').classList.add('hidden');
+                document.getElementById('start-screen').classList.remove('hidden');
+            });
+
+            document.getElementById('btn-mute').addEventListener('click', () => sound.toggleMute());
+
+            const openShop = () => {
+                renderShop();
+                document.getElementById('shop-modal').classList.remove('hidden');
+            };
+            document.getElementById('btn-open-shop-start').addEventListener('click', openShop);
+            document.getElementById('btn-open-shop-hud').addEventListener('click', openShop);
+            document.getElementById('btn-close-shop').addEventListener('click', () => {
+                document.getElementById('shop-modal').classList.add('hidden');
+            });
+
+            document.getElementById('tab-upgrades').addEventListener('click', () => {
+                shopTab = 'upgrades';
+                document.getElementById('tab-upgrades').className = 'py-2 rounded-xl bg-orange-500 text-slate-950 font-black text-sm';
+                document.getElementById('tab-skins').className = 'py-2 rounded-xl bg-white/10 text-white font-bold text-sm hover:bg-white/20';
+                renderShop();
+            });
+            document.getElementById('tab-skins').addEventListener('click', () => {
+                shopTab = 'skins';
+                document.getElementById('tab-skins').className = 'py-2 rounded-xl bg-orange-500 text-slate-950 font-black text-sm';
+                document.getElementById('tab-upgrades').className = 'py-2 rounded-xl bg-white/10 text-white font-bold text-sm hover:bg-white/20';
+                renderShop();
+            });
+        }
+
+        window.onload = function() {
+            initThree();
+            bindControls();
+            updateSaveUI();
+            requestAnimationFrame(animate);
+        };
+    })();
+    </script>
+</body>
+</html>
