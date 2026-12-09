@@ -8,7 +8,7 @@
             "type": "chrome",
             "request": "launch",
             "name": "Open GimiGames in Chrome",
-            "file": "${workspaceFolder}/GimiGames.html",
+            "file": "${workspaceFolder}/index.html",
             "webRoot": "${workspaceFolder}"
         }
     ]
