@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SNAKE STUDIO - THE FINAL ULTIMATE EDITION</title>
+    <link rel="stylesheet" href="style.css">
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8334294119278029"
+     crossorigin="anonymous"></script>
+</head>
+<body>
+
+<!-- ===== מסכי ממשק ===== -->
+
+<div id="auth-screen" class="overlay" style="display:none">
+    <div class="box">
+        <img src="images/LOGO.png" style="width:120px; height:120px; object-fit:cover; border-radius:16px; margin-bottom:8px; box-shadow:0 0 24px rgba(0,255,80,0.35);">
+        <h1 style="color: var(--blue); margin:4px 0 12px;">SNAKE STUDIO</h1>
+        <p id="msg" data-i18n="auth_enter_user">הזן שם משתמש</p>
+        <input type="text"     id="user" placeholder="Username" autocomplete="username">
+        <input type="password" id="pass" placeholder="Password" style="display:none" autocomplete="current-password">
+        <button onclick="auth()" data-i18n="auth_btn">המשך</button>
+        <button onclick="toggleLang()" style="background:#333; margin-top:6px; font-size:0.85rem;" data-i18n="menu_lang">🌐 English</button>
+    </div>
+</div>
+
+<div id="menu-screen" class="overlay" style="display:none">
+    <button id="daily-gift-btn" onclick="showDailyGift()" class="daily-corner-btn daily-available">
+        🎁 <span id="daily-gift-label" data-i18n="daily_btn_available">מתנה יומית!</span>
+    </button>
+    <div class="box menu-box">
+
+        <!-- כותרת: לוגו + שם + כסף -->
+        <div class="menu-header">
+            <img src="images/LOGO.png" class="menu-logo">
+            <div class="menu-info">
+                <h2 id="welcome" class="menu-welcome">שלום</h2>
+                <div class="menu-money">💰 <span id="money">0</span></div>
+            </div>
+        </div>
+
+        <!-- כפתור PLAY -->
+        <button onclick="showModes()" class="menu-play" data-i18n="menu_play">▶️ PLAY</button>
+
+        <!-- רשת פעולות 2×2 -->
+        <div class="menu-grid">
+            <button onclick="showShop()"   class="mgrid-btn mgrid-shop"   data-i18n="menu_shop_short">🛒 חנות</button>
+            <button onclick="showGift()"   class="mgrid-btn mgrid-gift"   data-i18n="menu_gift_short">🎁 מתנה לחבר</button>
+            <button onclick="showRedeem()" class="mgrid-btn mgrid-redeem" data-i18n="menu_redeem_short">🎟️ קוד מתנה</button>
+            <button onclick="toggleLang()" class="mgrid-btn mgrid-lang"   data-i18n="menu_lang">🌐 English</button>
+        </div>
+
+        <!-- VIP (נראה רק אם יש VIP) -->
+        <button onclick="showVIP()" id="vip-menu-btn" class="vip-btn" style="display:none" data-i18n="menu_vip">💎 חנות VIP אגדית</button>
+        <!-- Ultra (נראה רק אם יש Ultra) -->
+        <button onclick="showUltra()" id="ultra-menu-btn" class="ultra-btn" style="display:none" data-i18n="menu_ultra">👑 חנות ULTRA</button>
+
+        <!-- פיקרים: תפוחים / פרצופים / סקינים -->
+        <div class="menu-preview">
+            <div class="preview-pickers">
+                <div class="picker-col" data-picker="food">
+                    <div class="picker-lbl">🍎 תפוחים</div>
+                    <canvas class="pick-cv" id="cv-food" width="140" height="110"></canvas>
+                    <div class="pick-name" id="nm-food"></div>
+                    <div class="pick-hint">↕</div>
+                </div>
+                <div class="picker-col" data-picker="face">
+                    <div class="picker-lbl">😊 פרצופים</div>
+                    <canvas class="pick-cv" id="cv-face" width="140" height="110"></canvas>
+                    <div class="pick-name" id="nm-face"></div>
+                    <div class="pick-hint">↕</div>
+                </div>
+                <div class="picker-col" data-picker="skin">
+                    <div class="picker-lbl">✨ סקינים</div>
+                    <canvas class="pick-cv" id="cv-skin" width="140" height="110"></canvas>
+                    <div class="pick-name" id="nm-skin"></div>
+                    <div class="pick-hint">↕</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- שורה תחתית -->
+        <div class="menu-bottom">
+            <button id="gamepad-settings-btn" onclick="showGamepadAssign()"
+                    style="display:none; background:linear-gradient(135deg,#1b5e20,#2e7d32); flex:1;">
+                🎮 <span id="gp-player-label" data-i18n="gp_label_red">שחקן אדום 🔴</span>
+            </button>
+            <button onclick="logout()" class="mgrid-btn" style="background:#1c1c1c; flex:1;" data-i18n="menu_logout">🚪 התנתק</button>
+        </div>
+
+    </div>
+</div>
+
+<div id="modes-screen" class="overlay" style="display:none">
+    <div class="box modes-box">
+        <h2 class="modes-title" data-i18n="modes_title">בחר מצב משחק</h2>
+        <div class="modes-grid">
+
+            <button onclick="showMapSelect('classic')" class="mode-card" style="background:linear-gradient(145deg,#1b5e20,#2e7d32,#1b5e20);">
+                <span class="mode-icon">🟢</span>
+                <span class="mode-name" data-i18n="mode_classic_name">קלאסי</span>
+                <span class="mode-desc" data-i18n="mode_classic_desc">קירות עוטפים</span>
+                <span class="mode-hs">🏆 <span id="hs-classic">0</span></span>
+            </button>
+
+            <button onclick="showMapSelect('survival')" class="mode-card" style="background:linear-gradient(145deg,#b71c1c,#e53935,#b71c1c);">
+                <span class="mode-icon">💀</span>
+                <span class="mode-name" data-i18n="mode_survival_name">השרדות</span>
+                <span class="mode-desc" data-i18n="mode_survival_desc">קירות הורגים · מהיר</span>
+                <span class="mode-hs">🏆 <span id="hs-survival">0</span></span>
+            </button>
+
+            <button onclick="showMapSelect('stages')" class="mode-card" style="background:linear-gradient(145deg,#e65100,#f57c00,#e65100);">
+                <span class="mode-icon">🏆</span>
+                <span class="mode-name" data-i18n="mode_stages_name">שלבים</span>
+                <span class="mode-desc" data-i18n="mode_stages_desc">מהירות עולה · מכשולים</span>
+                <span class="mode-hs">🏆 <span id="hs-stages">0</span></span>
+            </button>
+
+            <button onclick="showMapSelect('pvp')" class="mode-card" style="background:linear-gradient(145deg,#1a237e,#3949ab,#1a237e);">
+                <span class="mode-icon">⚔️</span>
+                <span class="mode-name" data-i18n="mode_pvp_name">PVP</span>
+                <span class="mode-desc" data-i18n="mode_pvp_desc">שני שחקנים · קרב</span>
+                <span class="mode-hs">🏆 <span id="hs-pvp">0</span></span>
+            </button>
+
+        </div>
+
+        <button onclick="showMapSelect('zen')" class="mode-card mode-card-wide" style="background:linear-gradient(145deg,#0d2240,#1a3a5c,#0d2240);">
+            <span class="mode-icon">🧘</span>
+            <span class="mode-name" data-i18n="mode_zen_name">זן</span>
+            <span class="mode-desc" data-i18n="mode_zen_desc">הנחש לא מתארך · אוסף מטבעות</span>
+            <span class="mode-hs">🏆 <span id="hs-zen">0</span></span>
+        </button>
+
+        <button onclick="showMapSelect('multi')" class="mode-card mode-card-wide" style="background:linear-gradient(145deg,#1b0030,#4a0080,#1b0030);">
+            <span class="mode-icon">🍎🍎🍎</span>
+            <span class="mode-name" data-i18n="mode_multi_name">טריו</span>
+            <span class="mode-desc" data-i18n="mode_multi_desc">שלושה תפוחים · אכול אחד, נוצר אחד</span>
+            <span class="mode-hs">🏆 <span id="hs-multi">0</span></span>
+        </button>
+
+        <button onclick="showMapSelect('power')" class="mode-card mode-card-wide" style="background:linear-gradient(145deg,#1a0a00,#5c2200,#1a0a00);">
+            <span class="mode-icon">💪</span>
+            <span class="mode-name" data-i18n="mode_power_name">כוח</span>
+            <span class="mode-desc" data-i18n="mode_power_desc">כל 15 תפוחים — בוסט אקראי על המפה</span>
+            <span class="mode-hs">🏆 <span id="hs-power">0</span></span>
+        </button>
+
+        <button onclick="showMenu()" class="back-btn" data-back="true" data-i18n="btn_back">חזור</button>
+    </div>
+</div>
+
+<!-- ===== מסך בחירת מפה ===== -->
+<div id="map-screen" class="overlay" style="display:none">
+    <div class="box modes-box" style="max-width:580px">
+        <h2 class="modes-title" data-i18n="maps_title">בחר מפה</h2>
+        <div class="maps-grid">
+
+            <button onclick="selectAndStart('empty')" class="map-card" style="background:linear-gradient(145deg,#111,#1e1e1e);">
+                <span class="mode-icon">⬜</span>
+                <span class="mode-name" data-i18n="map_empty">ריק</span>
+                <span class="mode-desc" data-i18n="map_empty_desc">שדה פתוח</span>
+            </button>
+
+            <button onclick="selectAndStart('corridors')" class="map-card" style="background:linear-gradient(145deg,#05080f,#0d1a3a);">
+                <span class="mode-icon">🛤️</span>
+                <span class="mode-name" data-i18n="map_corridors">מסדרונות</span>
+                <span class="mode-desc" data-i18n="map_corridors_desc">שני מחיצות אופקיות</span>
+            </button>
+
+            <button onclick="selectAndStart('ring')" class="map-card" style="background:linear-gradient(145deg,#080010,#1a003a);">
+                <span class="mode-icon">⭕</span>
+                <span class="mode-name" data-i18n="map_ring">טבעת</span>
+                <span class="mode-desc" data-i18n="map_ring_desc">מסגרת ריקה במרכז</span>
+            </button>
+
+            <button onclick="selectAndStart('cross')" class="map-card" style="background:linear-gradient(145deg,#080500,#2a1e00);">
+                <span class="mode-icon">✚</span>
+                <span class="mode-name" data-i18n="map_cross">פלוס</span>
+                <span class="mode-desc" data-i18n="map_cross_desc">צלב במרכז המפה</span>
+            </button>
+
+            <button onclick="selectAndStart('pillars')" class="map-card" style="background:linear-gradient(145deg,#080808,#181818);">
+                <span class="mode-icon">🏛️</span>
+                <span class="mode-name" data-i18n="map_pillars">עמודים</span>
+                <span class="mode-desc" data-i18n="map_pillars_desc">עמודים פזורים</span>
+            </button>
+
+            <button onclick="selectAndStart('x_map')" class="map-card" style="background:linear-gradient(145deg,#080003,#200008);">
+                <span class="mode-icon">✖️</span>
+                <span class="mode-name" data-i18n="map_x">X</span>
+                <span class="mode-desc" data-i18n="map_x_desc">אלכסונות מפינה לפינה</span>
+            </button>
+
+            <button onclick="selectAndStart('fortress')" class="map-card" style="background:linear-gradient(145deg,#070504,#201208);">
+                <span class="mode-icon">🏰</span>
+                <span class="mode-name" data-i18n="map_fortress">מבצר</span>
+                <span class="mode-desc" data-i18n="map_fortress_desc">מסגרת חיצונית עם פרצות</span>
+            </button>
+
+        </div>
+        <button onclick="showModes()" class="back-btn" data-back="true" data-i18n="btn_back">חזור</button>
+    </div>
+</div>
+
+<div id="shop-screen" class="overlay" style="display:none">
+    <div class="box shop-box">
+        <div class="shop-header">
+            <h2 data-i18n="shop_title">חנות הציוד</h2>
+            <div class="shop-money-bar">💰 <span id="shop-money">0</span></div>
+        </div>
+
+        <!-- VIP -->
+        <div class="shop-section vip-section">
+            <div class="shop-section-hdr">
+                <span data-i18n="shop_vip_card_title">🎫 כרטיס כניסה ל-VIP</span>
+            </div>
+            <div class="shop-section-body">
+                <p style="font-size:0.83rem; color:#ccc; margin:0 0 10px;" data-i18n="shop_vip_card_desc">פותח את חנות ה-VIP האגדית</p>
+                <button onclick="buyVIPCard()" id="buy-vip-btn" style="background:linear-gradient(135deg,#9c27b0,#e040fb);" data-i18n="shop_vip_card_btn">קנה ב-💰40,000</button>
+            </div>
+        </div>
+
+        <!-- בוסטים -->
+        <div class="shop-section boost-section">
+            <div class="shop-section-hdr">
+                <span data-i18n="shop_boosts_title">⚡ בוסטים</span>
+                <span class="section-sub" data-i18n="shop_boosts_desc">שימוש חד פעמי · מופעל אוטומטית</span>
+            </div>
+            <div class="shop-section-body">
+                <button onclick="buyBoost('magnet')" style="background:linear-gradient(135deg,#880e4f,#e91e63);">
+                    <span data-i18n="shop_magnet_label">🧲 מגנט תפוחים — 💰4,000</span> &nbsp;|&nbsp; <span data-i18n="shop_owned">יש:</span> <span id="magnet-count">0</span>
+                </button>
+                <button onclick="buyBoost('slow')" style="background:linear-gradient(135deg,#1a237e,#5c6bc0);">
+                    <span data-i18n="shop_slow_label">🐢 נחש איטי — 💰3,000</span> &nbsp;|&nbsp; <span data-i18n="shop_owned">יש:</span> <span id="slow-count">0</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- תיבות מזל -->
+        <div class="shop-section loot-section">
+            <div class="shop-section-hdr">
+                <span data-i18n="shop_loot_title">🎰 תיבות מזל</span>
+                <span class="section-sub" data-i18n="shop_loot_desc">פרסים בלעדיים · כל פתיחה הפתעה</span>
+            </div>
+            <div class="shop-section-body">
+            <div class="lootbox-grid">
+
+                <div class="lootbox-card">
+                    <button onclick="openLootBox('basic')" style="background:linear-gradient(135deg,#5d4037,#3e2723);">📦 <span data-i18n="lbox_basic_name">תיבת מזל</span><br><small>💰1,000</small></button>
+                    <ul class="loot-odds">
+                        <li><span class="odds-pct odds-rare">20%</span> 🌋 · 🟩 · 🪸 · 🌿 · 🏜️</li>
+                        <li><span class="odds-pct">35%</span> 💰 <span data-i18n="lbox_coins">מטבעות</span> 150–700</li>
+                        <li><span class="odds-pct">22%</span> 🧲 <span data-i18n="shop_magnet_label_short">מגנט</span></li>
+                        <li><span class="odds-pct">18%</span> 🐢 <span data-i18n="shop_slow_label_short">איטי</span></li>
+                        <li><span class="odds-pct odds-gold">5%</span> 💰 <span data-i18n="lbox_bonus">בונוס</span> 2,500</li>
+                    </ul>
+                </div>
+
+                <div class="lootbox-card">
+                    <button onclick="openLootBox('silver')" style="background:linear-gradient(135deg,#546e7a,#37474f);">🥈 <span data-i18n="lbox_silver_name">תיבת כסף</span><br><small>💰3,000</small></button>
+                    <ul class="loot-odds">
+                        <li><span class="odds-pct odds-rare">40%</span> 🧊 · 🪙 · 🌃 · 🌅 · 🌊</li>
+                        <li><span class="odds-pct">28%</span> 💰 <span data-i18n="lbox_coins">מטבעות</span> 500–2,000</li>
+                        <li><span class="odds-pct">18%</span> 🧲+🐢 <span data-i18n="lbox_two_boosts">שני בוסטים</span></li>
+                        <li><span class="odds-pct odds-gold">8%</span> 💰 <span data-i18n="lbox_bonus">בונוס</span> 6,000</li>
+                        <li><span class="odds-pct odds-gold">6%</span> 💎 <span data-i18n="lbox_vip_card">כרטיס VIP</span></li>
+                    </ul>
+                </div>
+
+                <div class="lootbox-card">
+                    <button onclick="openLootBox('gold')" style="background:linear-gradient(135deg,#e65100,#bf360c);">🥇 <span data-i18n="lbox_gold_name">תיבת זהב</span><br><small>💰7,000</small></button>
+                    <ul class="loot-odds">
+                        <li><span class="odds-pct odds-epic">55%</span> 🌑 · ☢️ · 👤 · 🔵 · 🩸</li>
+                        <li><span class="odds-pct">25%</span> 💰 <span data-i18n="lbox_coins">מטבעות</span> 2,000–7,000</li>
+                        <li><span class="odds-pct">13%</span> 🧲+🐢 <span data-i18n="lbox_two_boosts">שני בוסטים</span></li>
+                        <li><span class="odds-pct odds-gold">7%</span> 💎 <span data-i18n="lbox_vip_card">כרטיס VIP</span></li>
+                    </ul>
+                </div>
+
+                <div class="lootbox-card">
+                    <button onclick="openLootBox('legendary')" style="background:linear-gradient(135deg,#6a1b9a,#311b92);">💎 <span data-i18n="lbox_legendary_name">תיבת אגדה</span><br><small>💰16,000</small></button>
+                    <ul class="loot-odds">
+                        <li><span class="odds-pct odds-legendary">60%</span> 🔥 · ⚡ · 🌌 · 🌌 · ⚡</li>
+                        <li><span class="odds-pct">20%</span> 💰 <span data-i18n="lbox_coins">מטבעות</span> 8,000–20,000</li>
+                        <li><span class="odds-pct odds-gold">20%</span> 💎 <span data-i18n="lbox_vip_card">כרטיס VIP</span></li>
+                    </ul>
+                </div>
+
+            </div>
+        </div>
+        </div>
+
+        <!-- סקינים -->
+        <div class="shop-section skin-section">
+            <div class="shop-section-hdr skin-hdr">
+                <span data-i18n="shop_colors">🎨 צבעים</span>
+            </div>
+            <div class="shop-section-body">
+                <div id="skins-colors" class="shop-grid-3"></div>
+            </div>
+        </div>
+
+        <div class="shop-section skin-section">
+            <div class="shop-section-hdr skin-hdr">
+                <span data-i18n="shop_faces">😊 פרצופים</span>
+            </div>
+            <div class="shop-section-body">
+                <div id="skins-faces" class="shop-grid"></div>
+            </div>
+        </div>
+
+        <div class="shop-section skin-section">
+            <div class="shop-section-hdr skin-hdr">
+                <span data-i18n="shop_exclusive">✨ בלעדיים</span>
+                <span class="section-sub" data-i18n="shop_exclusive_sub">(מתיבות מזל ו-VIP בלבד)</span>
+            </div>
+            <div class="shop-section-body">
+                <div id="skins-exclusive" class="shop-grid-3"></div>
+            </div>
+        </div>
+
+        <button onclick="showMenu()" class="back-btn" style="margin-top:8px;" data-back="true" data-i18n="btn_back">חזור</button>
+    </div>
+</div>
+
+<div id="vip-screen" class="overlay" style="display:none">
+    <div class="box" style="max-height:88vh; overflow-y:auto;">
+        <h2 style="color: var(--vip);" data-i18n="vip_title">חנות ה-VIP האגדית</h2>
+        <p><span data-i18n="shop_money_label">הכסף שלך:</span> 💰 <span id="vip-money">0</span></p>
+        <button onclick="buyUpgrade('god')"    id="btn-god"    data-i18n="vip_god_btn">🛡️ מצב אלוהים (חסינות קירות) - 💰5,000</button>
+        <button onclick="buyUpgrade('double')" id="btn-double" data-i18n="vip_double_btn">💰 מכפיל כסף פי 2 - 💰2,000</button>
+        <button onclick="buyUpgrade('shrink')" id="btn-shrink" data-i18n="vip_shrink_btn">📏 קיצור נחש ב-50% - 💰5,000</button>
+
+        <div style="border: 1px solid rgba(255,0,200,0.4); padding: 15px; border-radius: 12px; margin: 14px 0; background: rgba(180,0,200,0.08);">
+            <h3 style="color: var(--vip); margin: 0 0 4px;" data-i18n="vip_box_title">💠 תיבת VIP</h3>
+            <p style="font-size:0.83rem; color:#ccc; margin: 0 0 12px;" data-i18n="vip_box_desc">סקינים יוקרתיים שלא קיימים בשום מקום אחר</p>
+            <div class="lootbox-card">
+                <button onclick="openLootBox('vip_box')" style="background:linear-gradient(135deg,#b800d8,#ff007f); border-radius:12px 12px 0 0; margin:0;" data-i18n="vip_box_btn">💠 פתח תיבת VIP — 💰25,000</button>
+                <ul class="loot-odds">
+                    <li><span class="odds-pct odds-vip">70%</span> 👑 · 🔮 · 🖤 · 💥 · ✨</li>
+                    <li><span class="odds-pct odds-gold">20%</span> 💰 <span data-i18n="lbox_coins">מטבעות</span> 30,000–80,000</li>
+                    <li><span class="odds-pct odds-legendary">10%</span> 💰 <span data-i18n="lbox_jackpot">ג׳קפוט</span> 150,000!</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- כרטיס Ultra -->
+        <div style="border:1px solid rgba(255,200,0,0.5); padding:15px; border-radius:12px; margin:14px 0; background:linear-gradient(135deg,rgba(40,20,0,0.8),rgba(80,40,0,0.4));">
+            <h3 style="margin:0 0 4px; background:linear-gradient(90deg,#ffd700,#ff8c00,#ffd700); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;" data-i18n="ultra_card_title">👑 כרטיס ULTRA</h3>
+            <p style="font-size:0.83rem; color:#ccc; margin:0 0 12px;" data-i18n="ultra_card_desc">פותח את חנות ה-ULTRA האגדית — שדרוגים שלא קיימים בשום מקום אחר</p>
+            <button onclick="buyUltraCard()" id="buy-ultra-btn" class="ultra-btn" data-i18n="ultra_card_btn">👑 קנה ב-💰100,000</button>
+        </div>
+
+        <button onclick="showMenu()" style="background: #444;" data-back="true" data-i18n="btn_back">חזור</button>
+    </div>
+</div>
+
+<!-- ===== מסך Ultra ===== -->
+<div id="ultra-screen" class="overlay" style="display:none">
+    <div class="box" style="max-height:88vh; overflow-y:auto; border-color:rgba(255,180,0,0.4); box-shadow:0 0 60px rgba(255,140,0,0.2);">
+        <h2 class="ultra-title" data-i18n="ultra_title">👑 חנות ULTRA</h2>
+        <p><span data-i18n="shop_money_label">הכסף שלך:</span> 💰 <span id="ultra-money">0</span></p>
+
+        <!-- ×3 מטבעות -->
+        <div class="ultra-section">
+            <button onclick="buyUltraUpgrade('triple')" id="btn-triple" data-i18n="ultra_triple_btn">
+                💰×3 מכפיל ×3 — 💰50,000
+            </button>
+            <p class="ultra-desc" data-i18n="ultra_triple_desc">כל מטבע שמרוויחים שווה פי 3 (מחליף כפל ×2)</p>
+        </div>
+
+        <!-- פניקס -->
+        <div class="ultra-section">
+            <button onclick="buyUltraUpgrade('phoenix')" id="btn-phoenix" data-i18n="ultra_phoenix_btn">
+                🔥 פניקס — 💰80,000
+            </button>
+            <p class="ultra-desc" data-i18n="ultra_phoenix_desc">פעם אחת בכל משחק — במקום למות קמים לתחיה עם חצי אורך ו-3 שניות חסינות</p>
+        </div>
+
+        <!-- מגנט נצחי -->
+        <div class="ultra-section">
+            <button onclick="buyUltraUpgrade('permaMagnet')" id="btn-permaMagnet" data-i18n="ultra_perma_magnet_btn">
+                🧲 מגנט נצחי — 💰35,000
+            </button>
+            <p class="ultra-desc" data-i18n="ultra_perma_magnet_desc">המגנט פעיל בכל משחק ללא צורך לקנות</p>
+        </div>
+
+        <!-- מגן כפול -->
+        <div class="ultra-section">
+            <button onclick="buyUltraUpgrade('doubleShield')" id="btn-doubleShield" data-i18n="ultra_double_shield_btn">
+                🛡️🛡️ מגן כפול — 💰50,000
+            </button>
+            <p class="ultra-desc" data-i18n="ultra_double_shield_desc">יהלומים נותנים מגן שסופג 2 פגיעות במקום 1</p>
+        </div>
+
+        <!-- זינוק -->
+        <div class="ultra-section">
+            <button onclick="buyUltraUpgrade('headStart')" id="btn-headStart" data-i18n="ultra_head_start_btn">
+                🚀 זינוק — 💰20,000
+            </button>
+            <p class="ultra-desc" data-i18n="ultra_head_start_desc">מתחיל כל משחק עם נחש באורך 10 במקום 3</p>
+        </div>
+
+        <!-- מזל -->
+        <div class="ultra-section">
+            <button onclick="buyUltraUpgrade('luck')" id="btn-luck" data-i18n="ultra_luck_btn">
+                🍀 מזל — 💰45,000
+            </button>
+            <p class="ultra-desc" data-i18n="ultra_luck_desc">הכפלת הסיכוי לאוכל זהב ויהלומים</p>
+        </div>
+
+        <button onclick="showVIP()" style="background:#1a1a1a; color:#aaa; margin-top:6px;" data-i18n="btn_back">חזור</button>
+    </div>
+</div>
+
+<div id="redeem-screen" class="overlay" style="display:none">
+    <div class="box" onclick="document.getElementById('gift-code').focus()">
+        <h2 style="color: #ffeb3b;" data-i18n="redeem_title">מימוש קוד מתנה</h2>
+        <input type="text" id="gift-code" placeholder="הכנס קוד (למשל: FREE500)" data-i18n-ph="redeem_placeholder">
+        <button onclick="redeemCode()" style="background: #4caf50;" data-i18n="redeem_btn">אשר קוד</button>
+        <button onclick="showMenu()" style="background: #444;" data-back="true" data-i18n="btn_back">חזור</button>
+    </div>
+</div>
+
+<div id="win-screen" class="overlay" style="display:none; background: rgba(0,0,0,0.88);">
+    <div style="text-align:center;">
+        <img id="win-img" src="" style="width:340px; height:340px; object-fit:cover; border-radius:24px; box-shadow:0 0 60px rgba(255,255,255,0.2);">
+        <h1 id="win-title" style="font-size:2.8rem; margin:24px 0 20px; text-shadow:0 0 20px currentColor;"></h1>
+        <button onclick="showMenu()" style="width:220px; font-size:1.1rem;" data-back="true" data-i18n="btn_back_menu">חזור לתפריט</button>
+    </div>
+</div>
+
+<div id="lootbox-result-screen" class="overlay" style="display:none; background:rgba(0,0,0,0.92);">
+    <div class="box" style="text-align:center; max-width:340px;">
+        <p id="loot-source" style="color:#aaa; font-size:0.85rem; margin-bottom:8px;"></p>
+        <div id="loot-emoji" style="font-size:4rem; line-height:1.2;"></div>
+        <h2 id="loot-title" style="margin: 14px 0 8px; font-size:1.6rem;"></h2>
+        <p id="loot-desc" style="color:#ccc; font-size:0.95rem; margin-bottom:20px;"></p>
+        <button onclick="showShop()" style="background: linear-gradient(45deg,#6a1b9a,#311b92); width:200px;" data-i18n="btn_continue_shop">🛒 המשך קניות</button>
+        <button onclick="showMenu()" style="background:#444; width:200px; margin-top:8px;" data-back="true" data-i18n="btn_back_menu">חזור לתפריט</button>
+    </div>
+</div>
+
+<div id="daily-screen" class="overlay" style="display:none; background:rgba(0,0,0,0.92);">
+    <div class="box" style="max-width:520px; text-align:center;">
+        <h2 style="color:#ffd700;" data-i18n="daily_title">🎁 מתנה יומית</h2>
+        <p id="daily-day-label" style="color:#aaa; margin:4px 0 14px; font-size:0.9rem;"></p>
+
+        <!-- 7-day reward cards — built dynamically by daily.js -->
+        <div id="daily-rewards-grid" class="daily-rewards-grid"></div>
+
+        <button id="daily-claim-btn" onclick="claimDailyGift()"
+                style="background:linear-gradient(45deg,#ffd700,#ff8f00); color:#000; font-weight:900; width:220px; margin-top:18px;"
+                data-i18n="daily_claim_btn">פתח מתנה!</button>
+        <p id="daily-countdown" style="display:none; color:#aaa; font-size:0.88rem; margin-top:12px;"></p>
+
+        <button onclick="showMenu()" style="background:#444; margin-top:10px; width:220px;" data-back="true" data-i18n="btn_back_menu">חזור לתפריט</button>
+    </div>
+</div>
+
+<div id="gift-to-screen" class="overlay" style="display:none">
+    <div class="box" style="max-width:480px; max-height:88vh; overflow-y:auto;">
+        <h2 style="color:#ffd700;">🎁 <span data-i18n="gift_title">קנה מתנה לחבר</span></h2>
+        <p style="color:#aaa; font-size:0.88rem; margin: 4px 0 12px;" data-i18n="gift_subtitle">הפריט יורד מהכסף שלך ומגיע לחבר</p>
+        <input type="text" id="gift-recipient" data-i18n-ph="gift_recipient_ph" placeholder="שם שחקן">
+
+        <!-- רשת הפריטים — נבנית דינמית על-ידי gift.js -->
+        <div id="gift-items-grid" class="gift-items-grid"></div>
+
+        <!-- שורת כמות (למטבעות בלבד) -->
+        <div id="gift-coins-row" style="display:none; gap:8px; align-items:center; margin: 8px 0;">
+            <span style="color:#aaa; white-space:nowrap;" data-i18n="gift_amount">כמות:</span>
+            <input type="number" id="gift-coins-amount" min="100" step="100" placeholder="100" style="flex:1; margin:0;">
+        </div>
+
+        <!-- בורר סקין (לסקין בלבד) -->
+        <div id="gift-skin-row" style="display:none; margin: 8px 0;">
+            <div id="gift-skin-picker" class="shop-grid-3" style="margin-top:6px;"></div>
+        </div>
+
+        <button onclick="sendGift()" style="background:linear-gradient(45deg,#ffd700,#ff8f00); color:#000; font-weight:900; margin-top:10px;" data-i18n="gift_send_btn">קנה מתנה 🎁</button>
+        <button onclick="showMenu()" style="background:#444;" data-back="true" data-i18n="btn_back">חזור</button>
+    </div>
+</div>
+
+<div id="gamepad-assign-screen" class="overlay" style="display:none; background:rgba(0,0,0,0.92);">
+    <div class="box" style="max-width:380px;">
+        <h2 style="color:#4caf50;" data-i18n="gp_title">🎮 הגדרת שלט</h2>
+        <p data-i18n="gp_question">איזה שחקן ישחק עם השלט?</p>
+        <button onclick="assignGamepad(1)" style="background:#e53935;" data-i18n="gp_red_btn">🔴 שחקן אדום (חצים)</button>
+        <button onclick="assignGamepad(2)" style="background:#1e88e5;" data-i18n="gp_blue_btn">🔵 שחקן כחול (WASD) — PVP בלבד</button>
+        <button onclick="closeGamepadAssign()" style="background:#444;" data-back="true" data-i18n="btn_cancel">ביטול</button>
+    </div>
+</div>
+
+<!-- ===== ממשק תוך-משחק ===== -->
+
+<div id="ui">
+    <div id="p1-ui" class="score-card">ניקוד: 0</div>
+    <div id="p2-ui" class="score-card" style="display:none; color: #ff9800; border-color: #ff9800;">שחקן 2: 0</div>
+    <div id="money-ui-card" class="score-card" style="border-color: gold; color: gold;">💰 <span id="money-ui">0</span></div>
+</div>
+
+<!-- D-pad למגע (מוצג אוטומטית במכשירי מגע) -->
+<div id="dpad">
+    <span></span>
+    <button id="dpad-up">▲</button>
+    <span></span>
+    <button id="dpad-left">◀</button>
+    <span></span>
+    <button id="dpad-right">▶</button>
+    <span></span>
+    <button id="dpad-down">▼</button>
+    <span></span>
+</div>
+
+<div id="status-effects"></div>
+<canvas id="gameCanvas"></canvas>
+
+<!-- ===== קבצי JavaScript (סדר טעינה חשוב) ===== -->
+<script src="js/lang.js"></script>
+<script src="js/state.js"></script>
+<script src="js/daily.js"></script>
+<script src="js/draw.js"></script>
+<script src="js/navigation.js"></script>
+<script src="js/user.js"></script>
+<script src="js/shop.js"></script>
+<script src="js/gift.js"></script>
+<script src="js/game.js"></script>
+<script src="js/input.js"></script>
+
+<!-- ===== Google AdSense Banner ===== -->
+<!-- החלף את data-ad-slot בערך מ-AdSense dashboard שלך -->
+<div id="ad-banner">
+    <ins class="adsbygoogle"
+         style="display:block"
+         data-ad-client="ca-pub-8334294119278029"
+         data-ad-slot="YOUR_AD_SLOT_ID"
+         data-ad-format="auto"
+         data-full-width-responsive="true"></ins>
+    <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
+</div>
+<script>
+// מסכי הממשק מתכווצים מעל הבאנר כדי שהפרסומת לא תסתיר כפתורים
+(function () {
+    const banner = document.getElementById('ad-banner');
+    const sync = () => document.documentElement.style.setProperty('--ad-h', banner.offsetHeight + 'px');
+    new ResizeObserver(sync).observe(banner);
+    sync();
+})();
+</script>
+
+</body>
+</html>
