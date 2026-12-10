@@ -392,6 +392,12 @@
             margin-bottom: 22px;
             text-align: right;
         }
+        .mode-row { display: flex; gap: 10px; margin: 4px 0 14px; }
+        .mode-pick { flex: 1; border: 2px solid #334155; background: #0f172a; color: #e2e8f0; border-radius: 12px; padding: 10px 8px;
+            font: inherit; font-weight: 800; font-size: 1rem; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; transition: .15s; }
+        .mode-pick small { font-weight: 400; font-size: 0.72rem; color: #94a3b8; }
+        .mode-pick:hover { border-color: #64748b; }
+        .mode-pick.active { border-color: #facc15; background: #1e293b; box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.25); }
         .inst-item { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: #e2e8f0; }
         .key-badge {
             background: #334155;
@@ -446,6 +452,7 @@
 
     <div id="hud-top-right">
         <span style="display:inline-block; background:#16a34a; color:#fff; font-weight:800; font-size:11px; padding:1px 6px; border-radius:4px; margin-bottom:4px;">עולם אינסופי • הישרדות</span>
+        <div id="mode-display" style="font-weight:800; color:#facc15;">⚔️ מצב הישרדות</div>
         <div>זמן: <strong id="time-display">יום 1 - ☀️ בוקר</strong></div>
         <div>מיקום: <span id="coords-display" dir="ltr">0, 0, 0</span></div>
         <div id="armor-display" style="color:#38bdf8; font-size:12px;">🛡️ הגנה: 0%</div>
@@ -504,6 +511,11 @@
                 <div class="inst-item"><span class="key-badge">1 - 9</span><span>בחירת פריט בסרגל</span></div>
                 <div class="inst-item"><span class="key-badge">🔥 נת'ר</span><span>מסגרת אובסידיאן + מצית (ברזל + פחם) = פורטל</span></div>
                 <div class="inst-item"><span class="key-badge">🌀 סיפט</span><span>מסגרת קריסטלים זוהרים + מצית = פורטל לאיים</span></div>
+                <div class="inst-item"><span class="key-badge">G</span><span>מעבר בין הישרדות ליצירתי (ביצירתי: רווח כפול = תעופה)</span></div>
+            </div>
+            <div class="mode-row">
+                <button class="mode-pick active" data-mode="survival">⚔️ הישרדות<small>חיים, רעב ומפלצות</small></button>
+                <button class="mode-pick" data-mode="creative">🎨 יצירתי<small>כל הבלוקים • תעופה • בלי נזק</small></button>
             </div>
             <div class="btn-group">
                 <button id="play-btn" class="btn btn-play">▶ כנס לעולם מיד</button>
@@ -2643,7 +2655,28 @@
         let miningTarget = null;
         let miningProgress = 0;
 
+        // ==========================================
+        // מצב יצירתי: בלי נזק ורעב, תעופה, שבירה מיידית ובלוקים בלי הגבלה
+        // ==========================================
+        let gameMode = 'survival';   // 'survival' | 'creative'
+        let lastSpaceTap = 0;
+        let creativeBreakCd = 0;
+
+        function setGameMode(mode) {
+            gameMode = mode;
+            player.flying = false;
+            if (mode === 'creative') {
+                player.hp = player.maxHp;
+                player.hunger = player.maxHunger;
+                player.oxygen = player.maxOxygen;
+            }
+            document.getElementById('mode-display').textContent = mode === 'creative' ? '🎨 מצב יצירתי' : '⚔️ מצב הישרדות';
+            document.querySelectorAll('.mode-pick').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+            updateSurvivalHUD();
+        }
+
         function hurtPlayer(amount, reason = 'נהרגת בקרב') {
+            if (gameMode === 'creative') return;   // ביצירתי אי אפשר להיפגע
             if (!player.alive || player.hurtTimer > 0) return;
             const reduced = Math.max(1, Math.round(amount * (1 - getPlayerArmorReduction())));
             player.hp = Math.max(0, player.hp - reduced);
@@ -2834,7 +2867,7 @@
 
                     if (!overlapsPlayer && getBlock(px, py, pz) === ITEM.AIR) {
                         setBlock(px, py, pz, slot.id);
-                        removeItemFromInventory(slot.id, 1);
+                        if (gameMode !== 'creative') removeItemFromInventory(slot.id, 1);   // ביצירתי בלוקים לא נגמרים
                         playSound('place');
                     }
                 }
@@ -3086,7 +3119,12 @@
                 updateSurvivalHUD();
             }
 
-            if (player.inWater) {
+            if (player.flying) {
+                // תעופה (יצירתי): רווח למעלה, Shift למטה, בלי כוח משיכה
+                player.vel.x = moveDir.x * 9;
+                player.vel.z = moveDir.z * 9;
+                player.vel.y = keys['Space'] ? 7 : (keys['ShiftLeft'] || keys['ShiftRight']) ? -7 : 0;
+            } else if (player.inWater) {
                 player.vel.x = moveDir.x * speed * 0.65;
                 player.vel.z = moveDir.z * speed * 0.65;
                 if (keys['Space']) {
@@ -3105,7 +3143,11 @@
             }
 
             player.onGround = moveWithCollision(player.pos, player.vel, dt, 0.32, 1.75);
-            if (player.pos.y < -5) hurtPlayer(20, 'נפלת אל מחוץ לעולם!');
+            if (player.flying && player.onGround && (keys['ShiftLeft'] || keys['ShiftRight'])) player.flying = false; // נחיתה
+            if (player.pos.y < -5) {
+                if (gameMode === 'creative') { player.pos.y = WORLD_HEIGHT; player.vel.set(0, 0, 0); player.flying = true; }
+                else hurtPlayer(20, 'נפלת אל מחוץ לעולם!');
+            }
 
             camera.position.set(player.pos.x, player.pos.y + 1.62, player.pos.z);
             camera.rotation.y = player.yaw;
@@ -3131,7 +3173,7 @@
             }
 
             // רעב והתאוששות חיים
-            player.hungerTimer += dt;
+            if (gameMode === 'survival') player.hungerTimer += dt;   // ביצירתי לא רעבים
             if (player.hungerTimer >= 18) {
                 player.hungerTimer = 0;
                 if (player.hunger > 0) player.hunger--;
@@ -3152,7 +3194,8 @@
             const miningBar = document.getElementById('mining-bar-container');
             if (isLeftMouseDown && hit && !raycastEntity(4.2)) {
                 const info = ITEM_INFO[hit.blockId];
-                if (info && info.hardness < 90) {
+                const creative = gameMode === 'creative';
+                if (info && (info.hardness < 90 || (creative && info.hardness < 9000))) {
                     if (!miningTarget || miningTarget.x !== hit.x || miningTarget.y !== hit.y || miningTarget.z !== hit.z) {
                         miningTarget = { x: hit.x, y: hit.y, z: hit.z };
                         miningProgress = 0;
@@ -3163,7 +3206,11 @@
                     if (tool && tool.toolType === 'pickaxe' && info.reqPickaxe) mult = tool.speed;
                     if (tool && tool.toolType === 'axe' && (hit.blockId === ITEM.WOOD || hit.blockId === ITEM.PLANKS)) mult = tool.speed;
 
-                    miningProgress += (dt * mult) / info.hardness;
+                    if (creative) {
+                        // שבירה מיידית – בלוק אחד כל ~0.18 שנ' כשמחזיקים את הכפתור
+                        creativeBreakCd -= dt;
+                        if (creativeBreakCd <= 0) { miningProgress = 1; creativeBreakCd = 0.18; }
+                    } else miningProgress += (dt * mult) / info.hardness;
                     miningBar.style.display = 'block';
                     document.getElementById('mining-bar-fill').style.width = `${Math.min(100, miningProgress * 100)}%`;
 
@@ -3185,7 +3232,9 @@
                         // אבן ובלוקים בסיסיים (דרגה 1) נאספים גם ביד – רק לאט יותר. עפרות קשות דורשות מכוש מתאים.
                         const toolTier = (tool && tool.toolType === 'pickaxe') ? tool.tier : 0;
                         const canHarvest = !info.reqPickaxe || info.reqPickaxe <= 1 || toolTier >= info.reqPickaxe;
-                        if (canHarvest) {
+                        if (creative) {
+                            // ביצירתי לא נופלים חפצים – יש הכל בתפריט
+                        } else if (canHarvest) {
                             const dropId = info.drop !== undefined ? info.drop : brokenId;
                             if (dropId !== ITEM.AIR) spawnDroppedItem(dropId, hit.x + 0.5, hit.y + 0.5, hit.z + 0.5, 1);
                         } else {
@@ -3200,6 +3249,7 @@
             } else {
                 miningTarget = null;
                 miningProgress = 0;
+                creativeBreakCd = 0;
                 miningBar.style.display = 'none';
             }
 
@@ -3247,7 +3297,7 @@
                             if (d > 0.01 && d < 1.3) moveVec.add(sep.normalize().multiplyScalar(1.5));
                         }
                     });
-                } else if (def.hostile || (def.neutral && ent.aggro)) {
+                } else if ((def.hostile && gameMode !== 'creative') || (def.neutral && ent.aggro)) {
                     // מפלצת או יצור ניטרלי שהרביצו לו (אלפקה, דוב, כפרי, זאב)
                     if (distToPlayer < 20) {
                         const toP = player.pos.clone().sub(ent.pos).setY(0);
@@ -3596,6 +3646,39 @@
                 return;
             }
 
+            if (gameMode === 'creative' && mode !== 'furnace') {
+                // תפריט יצירתי: כל הבלוקים והחפצים בלחיצה
+                title.textContent = '🎨 מצב יצירתי – כל הבלוקים והחפצים';
+                craftTitle.textContent = '🎨 לחצו על פריט כדי לקבל אותו (בלוקים לא נגמרים בזמן בנייה):';
+                const hidden = new Set([ITEM.AIR, ITEM.WATER, ITEM.LAVA, ITEM.NETHER_PORTAL, ITEM.SIFT_PORTAL]);
+                const grid = document.createElement('div');
+                grid.style.cssText = 'display:grid; grid-template-columns:repeat(auto-fill, minmax(118px, 1fr)); gap:6px;';
+                Object.keys(ITEM_INFO).map(Number).filter(id => !hidden.has(id))
+                    .sort((a, b) => (ITEM_INFO[b].isBlock ? 1 : 0) - (ITEM_INFO[a].isBlock ? 1 : 0))
+                    .forEach(id => {
+                        const info = ITEM_INFO[id];
+                        const btn = document.createElement('button');
+                        btn.className = 'btn-craft';
+                        btn.style.cssText = 'display:flex; align-items:center; gap:6px; text-align:right; font-size:12px; padding:6px;';
+                        const icon = document.createElement('span');
+                        icon.style.cssText = 'width:22px; height:22px; flex:none; display:inline-grid; place-items:center; border-radius:4px; image-rendering:pixelated; background-size:cover;';
+                        if (blockIconUrls[id]) icon.style.backgroundImage = `url(${blockIconUrls[id]})`;
+                        else icon.textContent = info.icon || '■';
+                        const label = document.createElement('span');
+                        label.textContent = info.name.replace(/\s*\(.*\)$/, '');
+                        btn.append(icon, label);
+                        btn.onclick = () => {
+                            const stack = info.isBlock || info.food || id === ITEM.ARROW ? 64 : 1;
+                            addItemToInventory(id, stack);
+                            renderBackpack();
+                            playSound('place');
+                        };
+                        grid.appendChild(btn);
+                    });
+                craftList.appendChild(grid);
+                return;
+            }
+
             if (mode === 'furnace') {
                 title.textContent = '🔥 תנור התכה ובישול';
                 smeltSec.style.display = 'block';
@@ -3770,6 +3853,7 @@
             player.hunger = 20;
             player.oxygen = 10;
             player.alive = true;
+            player.flying = false;
             player.inventory = new Array(BACKPACK_SIZE).fill(null);
 
             updateVisibleChunks(spawnX, spawnZ, true);
@@ -3795,6 +3879,21 @@
         });
 
         window.addEventListener('keydown', e => {
+            // יצירתי: לחיצה כפולה על רווח = התחלת/הפסקת תעופה
+            if (e.code === 'Space' && !e.repeat && gameMode === 'creative') {
+                const now = performance.now();
+                if (now - lastSpaceTap < 300) {
+                    player.flying = !player.flying;
+                    player.vel.y = 0;
+                    showToast(player.flying ? '🕊️ מצב תעופה: רווח = למעלה, Shift = למטה' : '🚶 הפסקת לעוף');
+                    lastSpaceTap = 0;
+                } else lastSpaceTap = now;
+            }
+            // G = מעבר בין הישרדות ליצירתי
+            if (e.code === 'KeyG' && player.alive) {
+                setGameMode(gameMode === 'creative' ? 'survival' : 'creative');
+                showToast(gameMode === 'creative' ? '🎨 מצב יצירתי! E = כל הבלוקים • רווח כפול = תעופה' : '⚔️ חזרת למצב הישרדות');
+            }
             keys[e.code] = true;
             if (e.code >= 'Digit1' && e.code <= 'Digit9') {
                 player.selectedSlot = parseInt(e.code.replace('Digit', ''), 10) - 1;
@@ -3858,6 +3957,8 @@
 
         document.getElementById('open-craft-btn').onclick = () => openStationModal('hand');
         document.getElementById('close-craft-btn').onclick = closeStationModal;
+
+        document.querySelectorAll('.mode-pick').forEach(b => b.onclick = () => setGameMode(b.dataset.mode));
 
         document.getElementById('play-btn').onclick = () => {
             document.getElementById('overlay').style.display = 'none';
