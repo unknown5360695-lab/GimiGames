@@ -512,6 +512,14 @@
         </div>
     </div>
 
+    <div id="loading-screen" style="position:fixed; inset:0; z-index:300; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px;
+        background: linear-gradient(180deg, #0f172a, #1e293b); color:#f8fafc; font-family:'Rubik', system-ui, sans-serif;">
+        <div style="font-size:64px; animation: lsbob 0.8s ease-in-out infinite alternate;">⛏️</div>
+        <div style="font-size:1.6rem; font-weight:900;">טוען עולם...</div>
+        <div style="font-size:0.95rem; color:#94a3b8;">יוצר מערות, מינרלים וכפרים – רק כמה שניות</div>
+        <style>@keyframes lsbob { to { transform: translateY(-12px) rotate(-12deg); } }</style>
+    </div>
+
     <div id="portal-fx" style="position:fixed; inset:0; pointer-events:none; z-index:40; opacity:0; transition:opacity .15s;
         background: radial-gradient(circle, rgba(190,90,255,0.35) 0%, rgba(110,20,200,0.9) 100%);"></div>
 
@@ -3046,7 +3054,13 @@
                     ? 'radial-gradient(circle, rgba(90,240,220,0.35) 0%, rgba(20,150,140,0.9) 100%)'
                     : 'radial-gradient(circle, rgba(190,90,255,0.35) 0%, rgba(110,20,200,0.9) 100%)';
                 portalFx.style.opacity = Math.min(0.85, portalTimer / 1.5 * 0.85);
-                if (portalTimer >= 1.5) { portalFx.style.opacity = 0; travelThroughPortal(portalHere); return; }
+                if (portalTimer >= 1.5) {
+                    portalFx.style.opacity = 0;
+                    portalReady = false;   // שלא יופעל שוב בזמן הטעינה
+                    portalTimer = 0;
+                    withLoadingScreen(() => travelThroughPortal(portalHere));
+                    return;
+                }
             } else {
                 if (!inPortal) portalReady = true;
                 portalTimer = 0;
@@ -3661,6 +3675,42 @@
         // ==========================================
         // אתחול עולם ואירועי קלט
         // ==========================================
+        // חיפוש עמודה קרובה שהבלוק העליון שלה הוא קרקע טבעית (דשא/אדמה/חול/אבן) עם 2 בלוקי אוויר מעליו
+        function findSafeSurface(x0, z0) {
+            const natural = new Set([ITEM.GRASS, ITEM.DIRT, ITEM.SAND, ITEM.STONE]);
+            for (let r = 0; r <= 40; r++) {
+                for (let dx = -r; dx <= r; dx++) {
+                    for (let dz = -r; dz <= r; dz++) {
+                        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;   // רק הטבעת החיצונית
+                        const x = x0 + dx, z = z0 + dz;
+                        let top = -1;
+                        for (let y = WORLD_HEIGHT - 2; y > 0; y--) {
+                            const b = getBlock(x, y, z);
+                            if (b !== ITEM.AIR && b !== ITEM.LEAVES) { top = y; break; }
+                        }
+                        if (top < 0 || top <= WATER_LEVEL) continue;
+                        if (!natural.has(getBlock(x, top, z))) continue;           // גג, גזע, מים, לבה...
+                        if (getBlock(x, top + 1, z) !== ITEM.AIR || getBlock(x, top + 2, z) !== ITEM.AIR) continue;
+                        return { x, y: top + 1, z };
+                    }
+                }
+            }
+            return null;
+        }
+
+        // מסך "טוען עולם..." בזמן שהעולם נוצר (במקום מסך שחור)
+        function withLoadingScreen(work) {
+            const ls = document.getElementById('loading-screen');
+            ls.style.display = 'flex';
+            // השהיה קצרה כדי שמסך הטעינה יצויר לפני העבודה הכבדה (עובד גם בלשונית ברקע)
+            setTimeout(() => {
+                try { work(); } finally {
+                    renderer.render(scene, camera);
+                    ls.style.display = 'none';
+                }
+            }, 60);
+        }
+
         function initNewWorld() {
             worldSeed = Math.floor(Math.random() * 100000);
             // עולם חדש: מוחקים את שני המימדים וחוזרים לעולם הרגיל
@@ -3724,16 +3774,13 @@
 
             updateVisibleChunks(spawnX, spawnZ, true);
 
-            // פינוי עלים/גזעים באזור ההתחלה כדי שלא תתחיל תקוע בתוך עץ
-            for (let dx = -1; dx <= 1; dx++) {
-                for (let dz = -1; dz <= 1; dz++) {
-                    for (let dy = 1; dy <= 3; dy++) {
-                        const b = getBlock(spawnX + dx, startY + dy, spawnZ + dz);
-                        if (b === ITEM.LEAVES || b === ITEM.WOOD) {
-                            setBlock(spawnX + dx, startY + dy, spawnZ + dz, ITEM.AIR, true);
-                        }
-                    }
-                }
+            // נקודת התחלה על הקרקע עצמה – לא על גג של בית, לא בתוך עץ ולא במים.
+            // (הכפרים נבנים רק אחרי יצירת הצ'אנקים, לכן בודקים את הבלוקים האמיתיים)
+            const safe = findSafeSurface(spawnX, spawnZ);
+            if (safe) {
+                player.pos.set(safe.x + 0.5, safe.y + 0.05, safe.z + 0.5);
+                player.spawnPoint.copy(player.pos);
+                if (Math.abs(safe.x - spawnX) > CHUNK_SIZE || Math.abs(safe.z - spawnZ) > CHUNK_SIZE) updateVisibleChunks(safe.x, safe.z, true);
             }
 
             updateSurvivalHUD();
@@ -3818,9 +3865,8 @@
         };
 
         document.getElementById('regen-btn').onclick = () => {
-            initNewWorld();
             document.getElementById('overlay').style.display = 'none';
-            safeRequestPointerLock();
+            withLoadingScreen(() => { initNewWorld(); safeRequestPointerLock(); });
         };
 
         document.getElementById('restart-hardcore-btn').onclick = () => {
@@ -3839,9 +3885,8 @@
         };
 
         document.getElementById('new-world-death-btn').onclick = () => {
-            initNewWorld();
             document.getElementById('death-overlay').style.display = 'none';
-            safeRequestPointerLock();
+            withLoadingScreen(() => { initNewWorld(); safeRequestPointerLock(); });
         };
 
         function animate() {
@@ -3862,8 +3907,7 @@
 
         window.onload = () => {
             initBlockMaterials();
-            initNewWorld();
-            animate();
+            withLoadingScreen(() => { initNewWorld(); animate(); });
         };
     </script>
 </body>
