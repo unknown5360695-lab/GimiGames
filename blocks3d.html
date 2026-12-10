@@ -528,8 +528,9 @@
         // ==========================================
         const CHUNK_SIZE = 16;
         const RENDER_DIST = 3;
-        const WORLD_HEIGHT = 28;
-        const WATER_LEVEL = 8;
+        const WORLD_HEIGHT = 56;
+        const SURFACE_BASE = 22;   // גובה בסיס פני השטח – מתחתיו ~20 שכבות של עולם תת-קרקעי
+        const WATER_LEVEL = 25;
         const HOTBAR_SIZE = 9;
         const BACKPACK_SIZE = 36;
         const DAY_LENGTH = 420;
@@ -539,6 +540,7 @@
             SAND: 6, WATER: 7, PLANKS: 8, TORCH: 9, CRAFTING_TABLE: 10,
             FURNACE: 11, COAL_ORE: 12, IRON_ORE: 13, DIAMOND_ORE: 14,
             BED: 15, HAY: 16, BRICKS: 17, GLASS: 18, CHEST: 19, LAVA: 33, BEDROCK: 34, BELL: 35,
+            DEEP_STONE: 36, GOLD_ORE: 37, CRYSTAL: 38, MOSSY_BRICKS: 39, GOLD_INGOT: 44,
             STICK: 20, COAL: 21, IRON_INGOT: 22, DIAMOND: 23,
             RAW_MEAT: 24, COOKED_MEAT: 25, WOOL: 26, LEATHER: 27, FEATHER: 28,
             BREAD: 29, GOLDEN_APPLE: 30, STRING: 31, BONE: 32,
@@ -573,6 +575,11 @@
             [ITEM.BRICKS]: { name: 'בלוק לבנים', isBlock: true, hardness: 1.6, reqPickaxe: 1 },
             [ITEM.GLASS]: { name: 'בלוק זכוכית', isBlock: true, hardness: 0.3 },
             [ITEM.CHEST]: { name: 'תיבת אחסון', isBlock: true, hardness: 1.0 },
+            [ITEM.DEEP_STONE]: { name: 'אבן עמוקה', isBlock: true, hardness: 2.0, reqPickaxe: 1, drop: ITEM.STONE },
+            [ITEM.GOLD_ORE]: { name: 'עפרת זהב', isBlock: true, hardness: 2.6, reqPickaxe: 2 },
+            [ITEM.CRYSTAL]: { name: 'קריסטל זוהר (מאיר!)', isBlock: true, hardness: 0.9, reqPickaxe: 1 },
+            [ITEM.MOSSY_BRICKS]: { name: 'לבני מבוך עתיקות', isBlock: true, hardness: 2.2, reqPickaxe: 1 },
+            [ITEM.GOLD_INGOT]: { name: 'מטיל זהב', icon: '🪙', color: '#facc15' },
 
             [ITEM.STICK]: { name: 'מקל עץ', icon: '🥢', color: '#854d0e' },
             [ITEM.COAL]: { name: 'פחם', icon: '🪨', color: '#1e293b' },
@@ -641,12 +648,14 @@
             { out: ITEM.DIAMOND_ARMOR, count: 1, req: [{ id: ITEM.DIAMOND, count: 6 }], table: true },
             { out: ITEM.BOW, count: 1, req: [{ id: ITEM.STICK, count: 3 }, { id: ITEM.STRING, count: 2 }], table: true },
             { out: ITEM.ARROW, count: 6, req: [{ id: ITEM.STICK, count: 1 }, { id: ITEM.FEATHER, count: 1 }, { id: ITEM.STONE, count: 1 }], table: true },
-            { out: ITEM.GOLDEN_APPLE, count: 1, req: [{ id: ITEM.DIAMOND, count: 1 }, { id: ITEM.COOKED_MEAT, count: 2 }], table: true }
+            { out: ITEM.GOLDEN_APPLE, count: 1, req: [{ id: ITEM.DIAMOND, count: 1 }, { id: ITEM.COOKED_MEAT, count: 2 }], table: true },
+            { out: ITEM.GOLDEN_APPLE, count: 1, req: [{ id: ITEM.GOLD_INGOT, count: 4 }, { id: ITEM.BREAD, count: 1 }], table: true }
         ];
 
         const SMELT_RECIPES = [
             { inId: ITEM.RAW_MEAT, outId: ITEM.COOKED_MEAT, name: 'צליית בשר נא לסטייק' },
             { inId: ITEM.IRON_ORE, outId: ITEM.IRON_INGOT, name: 'התכת עפרת ברזל למטיל' },
+            { inId: ITEM.GOLD_ORE, outId: ITEM.GOLD_INGOT, name: 'התכת עפרת זהב למטיל זהב' },
             { inId: ITEM.SAND, outId: ITEM.GLASS, name: 'התכת חול לזכוכית שקופה' }
         ];
 
@@ -860,6 +869,35 @@
                 ctx.strokeStyle = '#451a03'; ctx.strokeRect(0.5, 0.5, 15, 15);
                 ctx.fillStyle = '#451a03'; ctx.fillRect(0, 6, 16, 1);
                 ctx.fillStyle = '#cbd5e1'; ctx.fillRect(7, 5, 2, 3);
+            }),
+            deepStone: createPixelTexture(ctx => {
+                fillNoise(ctx, [72, 74, 84], 14, 180);
+                ctx.fillStyle = '#33343c';
+                for (let y = 1; y < 16; y += 4) ctx.fillRect(0, y, 16, 1);
+                ctx.fillRect(3, 6, 5, 1); ctx.fillRect(9, 13, 4, 1);
+            }),
+            goldOre: createPixelTexture(ctx => {
+                fillNoise(ctx, [118, 120, 126], 20, 190);
+                ctx.fillStyle = '#facc15';
+                ctx.fillRect(3, 3, 3, 2); ctx.fillRect(10, 5, 3, 3); ctx.fillRect(4, 11, 4, 2); ctx.fillRect(12, 12, 2, 2);
+                ctx.fillStyle = '#fef08a';
+                ctx.fillRect(4, 3, 1, 1); ctx.fillRect(11, 5, 1, 1); ctx.fillRect(5, 11, 1, 1);
+            }),
+            crystal: createPixelTexture(ctx => {
+                fillNoise(ctx, [126, 58, 214], 26, 200);
+                ctx.fillStyle = '#e9d5ff';
+                ctx.fillRect(2, 2, 2, 5); ctx.fillRect(7, 1, 2, 7); ctx.fillRect(12, 3, 2, 4);
+                ctx.fillRect(4, 9, 2, 5); ctx.fillRect(10, 10, 2, 5);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(7, 2, 1, 2); ctx.fillRect(2, 3, 1, 1); ctx.fillRect(10, 11, 1, 1);
+            }),
+            mossyBricks: createPixelTexture(ctx => {
+                fillNoise(ctx, [104, 110, 104], 16, 210);
+                ctx.fillStyle = '#3f4541';
+                ctx.fillRect(0, 7, 16, 1); ctx.fillRect(0, 15, 16, 1);
+                ctx.fillRect(7, 0, 1, 7); ctx.fillRect(3, 8, 1, 7); ctx.fillRect(12, 8, 1, 7);
+                ctx.fillStyle = '#3f7a3a';
+                ctx.fillRect(0, 0, 5, 2); ctx.fillRect(9, 8, 3, 3); ctx.fillRect(1, 12, 2, 3); ctx.fillRect(13, 2, 3, 2);
             })
         };
 
@@ -888,6 +926,10 @@
             blockMaterials[ITEM.BRICKS] = m(faceTextures.bricks);
             blockMaterials[ITEM.GLASS] = m(faceTextures.glass, { transparent: true, opacity: 0.65 });
             blockMaterials[ITEM.CHEST] = m(faceTextures.chest);
+            blockMaterials[ITEM.DEEP_STONE] = m(faceTextures.deepStone);
+            blockMaterials[ITEM.GOLD_ORE] = m(faceTextures.goldOre);
+            blockMaterials[ITEM.CRYSTAL] = new THREE.MeshBasicMaterial({ map: faceTextures.crystal });
+            blockMaterials[ITEM.MOSSY_BRICKS] = m(faceTextures.mossyBricks);
         }
 
         const blockIconUrls = {
@@ -909,7 +951,11 @@
             [ITEM.BRICKS]: faceTextures.bricks.image.toDataURL(),
             [ITEM.GLASS]: faceTextures.glass.image.toDataURL(),
             [ITEM.CHEST]: faceTextures.chest.image.toDataURL(),
-            [ITEM.BELL]: faceTextures.bell.image.toDataURL()
+            [ITEM.BELL]: faceTextures.bell.image.toDataURL(),
+            [ITEM.DEEP_STONE]: faceTextures.deepStone.image.toDataURL(),
+            [ITEM.GOLD_ORE]: faceTextures.goldOre.image.toDataURL(),
+            [ITEM.CRYSTAL]: faceTextures.crystal.image.toDataURL(),
+            [ITEM.MOSSY_BRICKS]: faceTextures.mossyBricks.image.toDataURL()
         };
 
         // ==========================================
@@ -987,6 +1033,69 @@
         sunLight.position.set(45, 75, 35);
         scene.add(sunLight);
 
+        // ---------- תאורה דינמית: לפידים, קריסטלים ולבה ----------
+        // מאגר קבוע של אורות (כדי שלא תהיה הידור מחדש של שיידרים); אור 0 = לפיד ביד
+        const LIGHT_POOL_SIZE = 8;
+        const lightPool = [];
+        for (let i = 0; i < LIGHT_POOL_SIZE; i++) {
+            const pl = new THREE.PointLight(0xffb04a, 0, 12, 1.6);
+            scene.add(pl);
+            lightPool.push(pl);
+        }
+        let lightScanTimer = 0;
+        let nearestLights = [];
+        let undergroundFactor = 0;   // 0 = בחוץ, 1 = עמוק במערה
+        let currentSkyFactor = 1;
+        let caveTipShown = false;
+
+        function updateDynamicLights(dt) {
+            const px = player.pos.x, py = player.pos.y + 1.6, pz = player.pos.z;
+            lightScanTimer -= dt;
+            if (lightScanTimer <= 0) {
+                lightScanTimer = 0.25;
+                const pcx = Math.floor(px / CHUNK_SIZE), pcz = Math.floor(pz / CHUNK_SIZE);
+                const cand = [];
+                for (let dx = -2; dx <= 2; dx++) {
+                    for (let dz = -2; dz <= 2; dz++) {
+                        const arr = chunkLights.get(chunkKey(pcx + dx, pcz + dz));
+                        if (!arr) continue;
+                        for (const l of arr) {
+                            const d = (l.x - px) ** 2 + (l.y - py) ** 2 + (l.z - pz) ** 2;
+                            if (d < 900) cand.push([d, l]);
+                        }
+                    }
+                }
+                cand.sort((a, b) => a[0] - b[0]);
+                nearestLights = cand.slice(0, LIGHT_POOL_SIZE - 1).map(c => c[1]);
+            }
+
+            // אורות חזקים יותר בחושך (לילה/מערה), עדינים באור יום
+            const darkness = Math.max(undergroundFactor, 1 - currentSkyFactor);
+            const boost = 0.35 + 0.65 * darkness;
+            const t = performance.now() / 1000;
+
+            const slot = player.inventory[player.selectedSlot];
+            const held = slot && (slot.id === ITEM.TORCH || slot.id === ITEM.CRYSTAL) ? LIGHT_BLOCKS[slot.id] : null;
+            const hl = lightPool[0];
+            if (held && player.alive) {
+                hl.position.set(px, py, pz);
+                hl.color.setHex(held.color);
+                hl.distance = held.dist + 2;
+                hl.intensity = held.intensity * boost * (0.92 + 0.08 * Math.sin(t * 13));
+            } else hl.intensity = 0;
+
+            for (let i = 1; i < LIGHT_POOL_SIZE; i++) {
+                const pl = lightPool[i], l = nearestLights[i - 1];
+                if (!l) { pl.intensity = 0; continue; }
+                const def = LIGHT_BLOCKS[l.id];
+                pl.position.set(l.x, l.y, l.z);
+                pl.color.setHex(def.color);
+                pl.distance = def.dist;
+                const flick = l.id === ITEM.CRYSTAL ? 0.85 + 0.15 * Math.sin(t * 2 + l.x) : 0.88 + 0.12 * Math.sin(t * 11 + l.x * 3.1 + l.z);
+                pl.intensity = def.intensity * boost * flick;
+            }
+        }
+
         const sunDisc = new THREE.Mesh(new THREE.BoxGeometry(7, 7, 1), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
         const moonDisc = new THREE.Mesh(new THREE.BoxGeometry(5.5, 5.5, 1), new THREE.MeshBasicMaterial({ color: 0xe2e8f0 }));
         scene.add(sunDisc);
@@ -996,7 +1105,7 @@
         const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.78 });
         for (let i = 0; i < 18; i++) {
             const cMesh = new THREE.Mesh(new THREE.BoxGeometry(6 + (i % 4) * 3, 1.1, 4 + (i % 3) * 2), cloudMat);
-            cMesh.position.set((i * 19) % 120 - 60, 26 + (i % 2), (i * 23) % 120 - 60);
+            cMesh.position.set((i * 19) % 120 - 60, WORLD_HEIGHT + 4 + (i % 2), (i * 23) % 120 - 60);
             cloudsGroup.add(cMesh);
         }
         scene.add(cloudsGroup);
@@ -1015,7 +1124,11 @@
         let worldSeed = Math.floor(Math.random() * 100000);
         const chunks = new Map();
         const worldMods = new Map();
-        const blockMeshes = new Map();
+        const chunkModKeys = new Map();   // chunkKey -> Set(posKey) של שינויים ששייכים לצ'אנק
+        const chunkMeshes = new Map();    // chunkKey -> [InstancedMesh] (רינדור מאוחד לכל צ'אנק)
+        const chunkLights = new Map();    // chunkKey -> [{x,y,z,id}] מקורות אור בצ'אנק
+        const dirtyChunks = new Set();
+        let chunkBuildQueue = [];
         const mobMeshes = new Map();
         const itemMeshes = new Map();
         const projectileMeshes = new Map();
@@ -1026,6 +1139,12 @@
         let villages = [];
         let temples = [];
         let worldTime = DAY_LENGTH * 0.22;
+        let dayCount = 1;
+        const NIGHT_SPEED = 2.2;   // הלילה עובר מהר יותר (~1.5 דקות במקום ~3.3)
+        const NIGHT_EDGE = Math.asin(0.1) / (2 * Math.PI);
+        const NIGHT_START = DAY_LENGTH * (0.5 + NIGHT_EDGE);
+        const NIGHT_END = DAY_LENGTH * (1 - NIGHT_EDGE);
+        const fmtClock = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
         let activeStation = 'hand';
         let swingTimer = 0;
 
@@ -1052,7 +1171,62 @@
         function getTerrainHeight(x, z) {
             const h1 = smoothNoise(x * 0.045, z * 0.045) * 9;
             const h2 = smoothNoise(x * 0.13 + 40, z * 0.13 + 40) * 3;
-            return Math.max(4, Math.min(WORLD_HEIGHT - 8, Math.floor(5 + h1 + h2)));
+            return Math.max(SURFACE_BASE - 1, Math.min(WORLD_HEIGHT - 10, Math.floor(SURFACE_BASE + h1 + h2)));
+        }
+
+        // ---------- רעש תלת-ממדי למערות ולעורקי מינרלים ----------
+        function hash3(x, y, z, s) {
+            let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1440670441) ^ Math.imul(worldSeed + s * 7919, 1274126177);
+            h = Math.imul(h ^ (h >>> 13), 1274126177);
+            h ^= h >>> 16;
+            return (h >>> 0) / 4294967296;
+        }
+        function noise3(x, y, z, s) {
+            const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+            let fx = x - ix, fy = y - iy, fz = z - iz;
+            fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy); fz = fz * fz * (3 - 2 * fz);
+            const l = (a, b, t) => a + (b - a) * t;
+            const x00 = l(hash3(ix, iy, iz, s), hash3(ix + 1, iy, iz, s), fx);
+            const x10 = l(hash3(ix, iy + 1, iz, s), hash3(ix + 1, iy + 1, iz, s), fx);
+            const x01 = l(hash3(ix, iy, iz + 1, s), hash3(ix + 1, iy, iz + 1, s), fx);
+            const x11 = l(hash3(ix, iy + 1, iz + 1, s), hash3(ix + 1, iy + 1, iz + 1, s), fx);
+            return l(l(x00, x10, fy), l(x01, x11, fy), fz);
+        }
+
+        // האם הנקודה היא חלל של מערה (מנהרות מתפתלות + אולמות ענק)
+        function isCaveAt(wx, y, wz, surfaceY) {
+            if (y < 3) return false;
+            const depth = surfaceY - y;
+            if (depth < 1) return false;
+            // ליד פני השטח – רק בפתחי מערות (ולא מתחת לים / ליד נקודת ההתחלה)
+            if (depth < 5) {
+                if (surfaceY <= WATER_LEVEL + 1) return false;
+                if (Math.abs(wx) < 18 && Math.abs(wz) < 18) return false;
+                if (smoothNoise(wx * 0.02 + 500, wz * 0.02 + 500) < 0.62) return false;
+            }
+            // מנהרות "ספגטי": החיתוך של שני משטחי רעש
+            const a = noise3(wx * 0.06, y * 0.1, wz * 0.06, 101);
+            if (Math.abs(a - 0.5) < 0.055) {
+                const b = noise3(wx * 0.06, y * 0.1, wz * 0.06, 202);
+                if (Math.abs(b - 0.5) < 0.075) return true;
+            }
+            // אולמות מערה גדולים בעומק
+            if (depth >= 8 && y > 4) {
+                const c = noise3(wx * 0.05, y * 0.09, wz * 0.05, 303);
+                if (c > 0.73) return true;
+            }
+            return false;
+        }
+
+        // בחירת סוג הסלע / המינרל בנקודה תת-קרקעית
+        function undergroundBlockAt(wx, y, wz) {
+            const deepLine = 13 + Math.floor(smoothNoise(wx * 0.08 + 900, wz * 0.08) * 4);
+            const base = y < deepLine ? ITEM.DEEP_STONE : ITEM.STONE;
+            if (y < 10 && noise3(wx * 0.35, y * 0.35, wz * 0.35, 44) > 0.84) return ITEM.DIAMOND_ORE;
+            if (y < 19 && noise3(wx * 0.32, y * 0.32, wz * 0.32, 33) > 0.82) return ITEM.GOLD_ORE;
+            if (y < 34 && noise3(wx * 0.3, y * 0.3, wz * 0.3, 22) > 0.79) return ITEM.IRON_ORE;
+            if (y > 10 && noise3(wx * 0.26, y * 0.26, wz * 0.26, 11) > 0.76) return ITEM.COAL_ORE;
+            return base;
         }
 
         function generateChunkData(cx, cz) {
@@ -1079,13 +1253,12 @@
                     for (let y = 0; y < WORLD_HEIGHT; y++) {
                         let b = ITEM.AIR;
                         if (y === 0) b = ITEM.BEDROCK;
-                        else if (y <= 2 && pseudoRandom2D(wx * 2.1 + y, wz * 2.1) < 0.35) b = ITEM.LAVA;
+                        else if (y <= 3 && hash3(wx, y, wz, 5) < [0, 0.6, 0.3, 0.1][y]) b = ITEM.BEDROCK; // רצפת תשתית משוננת
+                        else if (y <= surfaceY && isCaveAt(wx, y, wz, surfaceY)) {
+                            b = y <= 6 ? ITEM.LAVA : ITEM.AIR;   // אגמי לבה בתחתית המערות
+                        }
                         else if (y < surfaceY - 3) {
-                            b = ITEM.STONE;
-                            const r = pseudoRandom2D(wx + y * 13, wz - y * 7);
-                            if (y <= 6 && r < 0.03) b = ITEM.DIAMOND_ORE;
-                            else if (y <= 11 && r < 0.065) b = ITEM.IRON_ORE;
-                            else if (r < 0.095) b = ITEM.COAL_ORE;
+                            b = undergroundBlockAt(wx, y, wz);
                         } else if (y < surfaceY) {
                             b = surfaceY <= WATER_LEVEL + 1 ? ITEM.SAND : ITEM.DIRT;
                         } else if (y === surfaceY) {
@@ -1104,7 +1277,7 @@
                     const wx = cx * CHUNK_SIZE + lx;
                     const wz = cz * CHUNK_SIZE + lz;
                     const sy = getTerrainHeight(wx, wz);
-                    if (sy > WATER_LEVEL + 1 && pseudoRandom2D(wx * 3.1, wz * 3.1) < 0.025) {
+                    if (sy > WATER_LEVEL + 1 && getLocal(lx, sy, lz) === ITEM.GRASS && pseudoRandom2D(wx * 3.1, wz * 3.1) < 0.025) {
                         const th = 4 + Math.floor(pseudoRandom2D(wx, wz) * 2);
                         for (let ty = 1; ty <= th; ty++) setLocal(lx, sy + ty, lz, ITEM.WOOD);
                         for (let dx = -2; dx <= 2; dx++) {
@@ -1120,19 +1293,70 @@
                 }
             }
 
-            // החלת שינויי שחקן שמורים לצ'אנק זה
+            // קריסטלים זוהרים על קירות המערות (מאירים את החושך)
+            const isOpenLocal = (lx, y, lz) => {
+                if (lx < 0 || lx >= CHUNK_SIZE || lz < 0 || lz >= CHUNK_SIZE || y < 0 || y >= WORLD_HEIGHT) return false;
+                return data[lx + lz * CHUNK_SIZE + y * CHUNK_SIZE * CHUNK_SIZE] === ITEM.AIR;
+            };
             for (let lx = 0; lx < CHUNK_SIZE; lx++) {
                 for (let lz = 0; lz < CHUNK_SIZE; lz++) {
                     const wx = cx * CHUNK_SIZE + lx;
                     const wz = cz * CHUNK_SIZE + lz;
-                    for (let y = 0; y < WORLD_HEIGHT; y++) {
-                        const pk = posKey(wx, y, wz);
-                        if (worldMods.has(pk)) setLocal(lx, y, lz, worldMods.get(pk));
+                    const top = getTerrainHeight(wx, wz) - 5;
+                    for (let y = 4; y < top; y++) {
+                        const cur = getLocal(lx, y, lz);
+                        if (cur !== ITEM.STONE && cur !== ITEM.DEEP_STONE) continue;
+                        if (hash3(wx, y, wz, 77) > (y < 16 ? 0.045 : 0.02)) continue;
+                        if (isOpenLocal(lx + 1, y, lz) || isOpenLocal(lx - 1, y, lz) || isOpenLocal(lx, y + 1, lz) ||
+                            isOpenLocal(lx, y - 1, lz) || isOpenLocal(lx, y, lz + 1) || isOpenLocal(lx, y, lz - 1)) {
+                            setLocal(lx, y, lz, ITEM.CRYSTAL);
+                        }
                     }
                 }
             }
 
+            // מבוך תת-קרקעי נדיר: חדר לבנים עתיק עם תיבת אוצר, לפידים ושומר
+            let dungeon = null;
+            if (hash3(cx, 0, cz, 909) < 0.16 && (Math.abs(cx) > 1 || Math.abs(cz) > 1)) {
+                const dx0 = 5 + Math.floor(hash3(cx, 1, cz, 910) * 6);
+                const dz0 = 5 + Math.floor(hash3(cx, 2, cz, 911) * 6);
+                const roof = getTerrainHeight(cx * CHUNK_SIZE + dx0, cz * CHUNK_SIZE + dz0) - 9;
+                if (roof > 12) {
+                    const dy0 = 8 + Math.floor(hash3(cx, 3, cz, 912) * (roof - 12));
+                    for (let ox = -3; ox <= 3; ox++) {
+                        for (let oz = -3; oz <= 3; oz++) {
+                            for (let oy = 0; oy <= 4; oy++) {
+                                const wall = Math.abs(ox) === 3 || Math.abs(oz) === 3 || oy === 0 || oy === 4;
+                                setLocal(dx0 + ox, dy0 + oy, dz0 + oz, wall ? ITEM.MOSSY_BRICKS : ITEM.AIR);
+                            }
+                        }
+                    }
+                    // פתחים בקירות כדי שאפשר יהיה להגיע מהמערות
+                    [[3, 0], [-3, 0], [0, 3], [0, -3]].forEach(([ox, oz], i) => {
+                        if (hash3(cx, i, cz, 913) < 0.6) {
+                            setLocal(dx0 + ox, dy0 + 1, dz0 + oz, ITEM.AIR);
+                            setLocal(dx0 + ox, dy0 + 2, dz0 + oz, ITEM.AIR);
+                        }
+                    });
+                    setLocal(dx0, dy0 + 1, dz0 - 2, ITEM.CHEST);
+                    setLocal(dx0 + 2, dy0 + 1, dz0 + 2, ITEM.CHEST);
+                    setLocal(dx0 - 2, dy0 + 1, dz0 - 2, ITEM.TORCH);
+                    setLocal(dx0 + 2, dy0 + 1, dz0 - 2, ITEM.TORCH);
+                    dungeon = { x: cx * CHUNK_SIZE + dx0 + 0.5, y: dy0 + 1.1, z: cz * CHUNK_SIZE + dz0 + 0.5 };
+                }
+            }
+
+            // החלת שינויי שחקן שמורים לצ'אנק זה
+            const mods = chunkModKeys.get(key);
+            if (mods) {
+                mods.forEach(pk => {
+                    const [mx, my, mz] = pk.split(',').map(Number);
+                    setLocal(mx - cx * CHUNK_SIZE, my, mz - cz * CHUNK_SIZE, worldMods.get(pk));
+                });
+            }
+
             chunks.set(key, data);
+            if (dungeon) spawnEntity(hash3(cx, 4, cz, 914) < 0.5 ? 'skeleton' : 'zombie', dungeon.x, dungeon.y, dungeon.z);
 
             // יצירת כפר גדול ומסודר עם באר, פעמון ואלפקות (בחלק מהצ'אנקים)
             if (Math.abs(cx % 5) === 1 && Math.abs(cz % 5) === 1 && pseudoRandom2D(cx * 17, cz * 29) < 0.65) {
@@ -1178,8 +1402,7 @@
         function getBlock(x, y, z) {
             x = Math.floor(x); y = Math.floor(y); z = Math.floor(z);
             if (y < 0 || y >= WORLD_HEIGHT) return ITEM.AIR;
-            const pk = posKey(x, y, z);
-            if (worldMods.has(pk)) return worldMods.get(pk);
+            // נתוני הצ'אנק כבר כוללים את כל שינויי השחקן
             const cx = Math.floor(x / CHUNK_SIZE);
             const cz = Math.floor(z / CHUNK_SIZE);
             const data = generateChunkData(cx, cz);
@@ -1188,56 +1411,130 @@
             return data[lx + lz * CHUNK_SIZE + y * CHUNK_SIZE * CHUNK_SIZE];
         }
 
-        function isBlockExposed(x, y, z) {
-            const b = getBlock(x, y, z);
-            if (b === ITEM.AIR) return false;
-            const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
-            for (const [dx, dy, dz] of dirs) {
-                const nb = getBlock(x + dx, y + dy, z + dz);
-                if (nb === ITEM.AIR || nb === ITEM.LEAVES || nb === ITEM.TORCH || nb === ITEM.GLASS || (nb === ITEM.WATER && b !== ITEM.WATER)) {
-                    return true;
-                }
-            }
-            return false;
+        // בלוק "פתוח" = אפשר לראות דרכו את השכן
+        function isSeeThrough(nb, b) {
+            return nb === ITEM.AIR || nb === ITEM.LEAVES || nb === ITEM.TORCH || nb === ITEM.GLASS || (nb === ITEM.WATER && b !== ITEM.WATER) || (nb === ITEM.LAVA && b !== ITEM.LAVA);
         }
 
         const standardBoxGeo = new THREE.BoxGeometry(1, 1, 1);
         const torchBoxGeo = new THREE.BoxGeometry(0.18, 0.65, 0.18);
+        const LIGHT_BLOCKS = {
+            [ITEM.TORCH]: { color: 0xffb04a, intensity: 1.5, dist: 13 },
+            [ITEM.CRYSTAL]: { color: 0xc084fc, intensity: 1.1, dist: 9 },
+            [ITEM.LAVA]: { color: 0xff5a10, intensity: 1.4, dist: 11 }
+        };
+        const _m4 = new THREE.Matrix4();
 
-        function refreshSingleBlockMesh(x, y, z) {
-            const key = posKey(x, y, z);
-            const old = blockMeshes.get(key);
-            if (old) { scene.remove(old); blockMeshes.delete(key); }
+        function removeChunkMesh(key) {
+            const old = chunkMeshes.get(key);
+            if (old) old.forEach(m => { scene.remove(m); if (m.dispose) m.dispose(); });
+            chunkMeshes.delete(key);
+            chunkLights.delete(key);
+        }
 
-            const b = getBlock(x, y, z);
-            if (b === ITEM.AIR || !isBlockExposed(x, y, z)) return;
+        // בניית כל הבלוקים הגלויים של צ'אנק כ-InstancedMesh אחד לכל סוג בלוק (מהיר פי כמה)
+        function buildChunkMesh(cx, cz) {
+            const key = chunkKey(cx, cz);
+            // יצירת השכנים קודם (כפרים/מבנים בשכנים עלולים לשנות את הצ'אנק הזה)
+            generateChunkData(cx + 1, cz); generateChunkData(cx - 1, cz);
+            generateChunkData(cx, cz + 1); generateChunkData(cx, cz - 1);
+            const data = generateChunkData(cx, cz);
+            removeChunkMesh(key);
+            dirtyChunks.delete(key);
+            const S = CHUNK_SIZE, L = S * S;
+            const bx = cx * S, bz = cz * S;
+            const buckets = new Map();
+            const lightCells = new Map();
 
-            const mat = blockMaterials[b];
-            if (!mat) return;
-            const mesh = new THREE.Mesh(b === ITEM.TORCH ? torchBoxGeo : standardBoxGeo, mat);
-            mesh.position.set(x + 0.5, y + (b === ITEM.TORCH ? 0.325 : 0.5), z + 0.5);
-            scene.add(mesh);
-            blockMeshes.set(key, mesh);
+            const nbAt = (lx, y, lz) => {
+                if (y < 0) return ITEM.BEDROCK;
+                if (y >= WORLD_HEIGHT) return ITEM.AIR;
+                if (lx >= 0 && lx < S && lz >= 0 && lz < S) return data[lx + lz * S + y * L];
+                return getBlock(bx + lx, y, bz + lz);
+            };
+
+            for (let y = 0; y < WORLD_HEIGHT; y++) {
+                for (let lz = 0; lz < S; lz++) {
+                    for (let lx = 0; lx < S; lx++) {
+                        const b = data[lx + lz * S + y * L];
+                        if (b === ITEM.AIR) continue;
+                        if (!(isSeeThrough(nbAt(lx + 1, y, lz), b) || isSeeThrough(nbAt(lx - 1, y, lz), b) ||
+                              isSeeThrough(nbAt(lx, y + 1, lz), b) || isSeeThrough(nbAt(lx, y - 1, lz), b) ||
+                              isSeeThrough(nbAt(lx, y, lz + 1), b) || isSeeThrough(nbAt(lx, y, lz - 1), b))) continue;
+                        let arr = buckets.get(b);
+                        if (!arr) { arr = []; buckets.set(b, arr); }
+                        arr.push(bx + lx, y, bz + lz);
+
+                        // מקורות אור – מאוחדים לתאים של 4x4x4 כדי לא להעמיס
+                        if (LIGHT_BLOCKS[b]) {
+                            const cell = `${b}:${lx >> 2},${y >> 2},${lz >> 2}`;
+                            let c = lightCells.get(cell);
+                            if (!c) { c = { id: b, x: 0, y: 0, z: 0, n: 0 }; lightCells.set(cell, c); }
+                            c.x += bx + lx + 0.5; c.y += y + 0.6; c.z += bz + lz + 0.5; c.n++;
+                        }
+                    }
+                }
+            }
+
+            const meshes = [];
+            buckets.forEach((arr, id) => {
+                const mat = blockMaterials[id];
+                if (!mat) return;
+                const isTorch = id === ITEM.TORCH;
+                const count = arr.length / 3;
+                const im = new THREE.InstancedMesh(isTorch ? torchBoxGeo : standardBoxGeo, mat, count);
+                for (let i = 0; i < count; i++) {
+                    _m4.makeTranslation(arr[i * 3] + 0.5, arr[i * 3 + 1] + (isTorch ? 0.325 : 0.5), arr[i * 3 + 2] + 0.5);
+                    im.setMatrixAt(i, _m4);
+                }
+                im.instanceMatrix.needsUpdate = true;
+                im.frustumCulled = false;
+                if (id === ITEM.WATER || id === ITEM.GLASS) im.renderOrder = 1;
+                scene.add(im);
+                meshes.push(im);
+            });
+            chunkMeshes.set(key, meshes);
+            chunkLights.set(key, [...lightCells.values()].map(c => ({ id: c.id, x: c.x / c.n, y: c.y / c.n, z: c.z / c.n })));
+        }
+
+        function markChunkDirty(cx, cz) {
+            const k = chunkKey(cx, cz);
+            if (chunkMeshes.has(k)) dirtyChunks.add(k);
         }
 
         function setBlock(x, y, z, id, updateVisuals = true) {
             x = Math.floor(x); y = Math.floor(y); z = Math.floor(z);
             if (y < 0 || y >= WORLD_HEIGHT) return;
-            worldMods.set(posKey(x, y, z), id);
+            const pk = posKey(x, y, z);
+            worldMods.set(pk, id);
             const cx = Math.floor(x / CHUNK_SIZE);
             const cz = Math.floor(z / CHUNK_SIZE);
             const key = chunkKey(cx, cz);
+            let modSet = chunkModKeys.get(key);
+            if (!modSet) { modSet = new Set(); chunkModKeys.set(key, modSet); }
+            modSet.add(pk);
+            const lx = ((x % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
+            const lz = ((z % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
             if (chunks.has(key)) {
-                const lx = ((x % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
-                const lz = ((z % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
                 chunks.get(key)[lx + lz * CHUNK_SIZE + y * CHUNK_SIZE * CHUNK_SIZE] = id;
             }
-            if (updateVisuals) {
-                refreshSingleBlockMesh(x, y, z);
-                refreshSingleBlockMesh(x+1, y, z); refreshSingleBlockMesh(x-1, y, z);
-                refreshSingleBlockMesh(x, y+1, z); refreshSingleBlockMesh(x, y-1, z);
-                refreshSingleBlockMesh(x, y, z+1); refreshSingleBlockMesh(x, y, z-1);
-            }
+            // סימון הצ'אנק (ושכניו אם הבלוק על הגבול) לבנייה מחדש
+            markChunkDirty(cx, cz);
+            if (lx === 0) markChunkDirty(cx - 1, cz);
+            if (lx === CHUNK_SIZE - 1) markChunkDirty(cx + 1, cz);
+            if (lz === 0) markChunkDirty(cx, cz - 1);
+            if (lz === CHUNK_SIZE - 1) markChunkDirty(cx, cz + 1);
+            // הבנייה מחדש מתבצעת פעם אחת לפריים (processDirtyChunks בלולאת המשחק)
+        }
+
+        function processDirtyChunks() {
+            if (!dirtyChunks.size) return;
+            const list = [...dirtyChunks];
+            dirtyChunks.clear();
+            list.forEach(k => {
+                const [cx, cz] = k.split(',').map(Number);
+                buildChunkMesh(cx, cz);
+            });
         }
 
         function buildVillageAt(vx, vy, vz) {
@@ -1359,32 +1656,29 @@
             if (!force && pcx === lastChunkUpdateX && pcz === lastChunkUpdateZ) return;
             lastChunkUpdateX = pcx; lastChunkUpdateZ = pcz;
 
-            const maxBlockDist = (RENDER_DIST + 1) * CHUNK_SIZE;
-            for (const [key, mesh] of blockMeshes.entries()) {
-                const [bx, , bz] = key.split(',').map(Number);
-                if (Math.abs(bx - px) > maxBlockDist || Math.abs(bz - pz) > maxBlockDist) {
-                    scene.remove(mesh);
-                    blockMeshes.delete(key);
-                }
+            // הסרת צ'אנקים רחוקים
+            for (const key of [...chunkMeshes.keys()]) {
+                const [kx, kz] = key.split(',').map(Number);
+                if (Math.abs(kx - pcx) > RENDER_DIST + 1 || Math.abs(kz - pcz) > RENDER_DIST + 1) removeChunkMesh(key);
             }
 
+            // תור בנייה – הקרובים קודם
+            const wanted = [];
             for (let dx = -RENDER_DIST; dx <= RENDER_DIST; dx++) {
                 for (let dz = -RENDER_DIST; dz <= RENDER_DIST; dz++) {
-                    const cx = pcx + dx, cz = pcz + dz;
-                    generateChunkData(cx, cz);
-                    for (let lx = 0; lx < CHUNK_SIZE; lx++) {
-                        for (let lz = 0; lz < CHUNK_SIZE; lz++) {
-                            const wx = cx * CHUNK_SIZE + lx;
-                            const wz = cz * CHUNK_SIZE + lz;
-                            for (let y = 0; y < WORLD_HEIGHT; y++) {
-                                const pk = posKey(wx, y, wz);
-                                if (!blockMeshes.has(pk) && isBlockExposed(wx, y, wz)) {
-                                    refreshSingleBlockMesh(wx, y, wz);
-                                }
-                            }
-                        }
-                    }
+                    if (!chunkMeshes.has(chunkKey(pcx + dx, pcz + dz))) wanted.push([pcx + dx, pcz + dz, dx * dx + dz * dz]);
                 }
+            }
+            wanted.sort((a, b) => a[2] - b[2]);
+            chunkBuildQueue = wanted;
+            if (force) processChunkQueue(Infinity);
+        }
+
+        function processChunkQueue(maxCount = 2) {
+            let built = 0;
+            while (chunkBuildQueue.length && built < maxCount) {
+                const [cx, cz] = chunkBuildQueue.shift();
+                if (!chunkMeshes.has(chunkKey(cx, cz))) { buildChunkMesh(cx, cz); built++; }
             }
         }
 
@@ -1903,8 +2197,8 @@
                     const sunAngle = (worldTime / DAY_LENGTH) * Math.PI * 2;
                     const sunY = Math.sin(sunAngle);
                     if (sunY <= 0.1) {
-                        const currentDay = Math.floor(worldTime / DAY_LENGTH);
-                        worldTime = (currentDay + 1) * DAY_LENGTH + DAY_LENGTH * 0.15;
+                        worldTime = DAY_LENGTH * 0.15;
+                        dayCount++;
                         player.hp = Math.min(player.maxHp, player.hp + 6);
                         updateSurvivalHUD();
                         playSound('eat');
@@ -1960,25 +2254,54 @@
         function updateGame(dt) {
             if (!player.alive) return;
 
-            // מחזור יום ולילה
-            worldTime = (worldTime + dt) % DAY_LENGTH;
+            // מחזור יום ולילה (הלילה רץ מהר יותר)
+            const wasNight = worldTime > NIGHT_START && worldTime < NIGHT_END;
+            worldTime += dt * (wasNight ? NIGHT_SPEED : 1);
+            if (worldTime >= DAY_LENGTH) { worldTime -= DAY_LENGTH; dayCount++; }
             const dayProgress = worldTime / DAY_LENGTH;
             const sunAngle = dayProgress * Math.PI * 2;
             const sunY = Math.sin(sunAngle);
-            const isNight = sunY < -0.1;
+            const isNight = worldTime > NIGHT_START && worldTime < NIGHT_END;
 
-            player.daysSurvived = Math.floor(worldTime / DAY_LENGTH) + 1;
-            const phaseText = sunY > 0.35 ? '☀️ יום' : (sunY > -0.1 ? '🌅 שקיעה' : '🌙 לילה');
-            document.getElementById('time-display').textContent = `יום ${player.daysSurvived} - ${phaseText}`;
+            player.daysSurvived = dayCount;
+            let clockText;
+            if (isNight) {
+                clockText = `🌙 לילה • זריחה בעוד ${fmtClock((NIGHT_END - worldTime) / NIGHT_SPEED)}`;
+            } else {
+                const toNight = worldTime < NIGHT_START ? NIGHT_START - worldTime : DAY_LENGTH - worldTime + NIGHT_START;
+                clockText = `${sunY > 0.35 ? '☀️ יום' : '🌅 דמדומים'} • לילה בעוד ${fmtClock(toNight)}`;
+            }
+            document.getElementById('time-display').textContent = `יום ${dayCount} • ${clockText}`;
 
             const skyDay = new THREE.Color(0x7dd3fc);
             const skyNight = new THREE.Color(0x090d16);
             const skyFactor = Math.max(0, Math.min(1, (sunY + 0.25) * 1.4));
             const curSky = skyNight.clone().lerp(skyDay, skyFactor);
+
+            // חושך תת-קרקעי: ככל שיורדים עמוק יותר מתחת לתקרת סלע – חשוך יותר
+            const headY = Math.floor(player.pos.y + 1.6);
+            const surf = getTerrainHeight(Math.floor(player.pos.x), Math.floor(player.pos.z));
+            let covered = false;
+            for (let y = headY + 1; y < WORLD_HEIGHT; y++) {
+                const cb = getBlock(player.pos.x, y, player.pos.z);
+                if (cb !== ITEM.AIR && cb !== ITEM.LEAVES && cb !== ITEM.GLASS && cb !== ITEM.WATER && cb !== ITEM.TORCH) { covered = true; break; }
+            }
+            const ugTarget = covered ? Math.max(0, Math.min(1, (surf - headY - 1) / 6)) : 0;
+            undergroundFactor += (ugTarget - undergroundFactor) * Math.min(1, dt * 1.5);
+            currentSkyFactor = skyFactor;
+
+            curSky.lerp(new THREE.Color(0x050508), undergroundFactor);
             scene.background.copy(curSky);
             scene.fog.color.copy(curSky);
-            ambientLight.intensity = 0.25 + skyFactor * 0.45;
-            sunLight.intensity = Math.max(0.1, skyFactor * 0.9);
+            scene.fog.density = 0.015 + undergroundFactor * 0.05;
+            ambientLight.intensity = (0.25 + skyFactor * 0.45) * (1 - undergroundFactor) + 0.1 * undergroundFactor;
+            sunLight.intensity = Math.max(0.1, skyFactor * 0.9) * (1 - undergroundFactor * 0.92);
+            const showSky = undergroundFactor < 0.5;
+            sunDisc.visible = showSky; moonDisc.visible = showSky; cloudsGroup.visible = showSky;
+            if (!caveTipShown && undergroundFactor > 0.75) {
+                caveTipShown = true;
+                showToast('🕳️ חשוך כאן! החזיקו לפיד ביד או הניחו לפידים (פחם + מקל) כדי להאיר');
+            }
 
             sunDisc.position.set(player.pos.x + Math.cos(sunAngle) * 75, sunY * 75, player.pos.z - 25);
             sunDisc.lookAt(camera.position);
@@ -1995,6 +2318,23 @@
                 if (my > WATER_LEVEL) {
                     const mTypes = ['zombie', 'skeleton', 'creeper', 'spider'];
                     spawnEntity(mTypes[Math.floor(Math.random() * mTypes.length)], mx + 0.5, my + 1, mz + 0.5);
+                }
+            }
+
+            // מפלצות במערות החשוכות (גם ביום) – לפידים יוצרים אזור בטוח
+            if (undergroundFactor > 0.6 && Math.random() < dt * 0.3 && entities.filter(e => MOB_DEFS[e.type].hostile).length < 8) {
+                for (let tries = 0; tries < 8; tries++) {
+                    const ang = Math.random() * Math.PI * 2;
+                    const dist = 10 + Math.random() * 10;
+                    const mx = Math.floor(player.pos.x + Math.cos(ang) * dist);
+                    const mz = Math.floor(player.pos.z + Math.sin(ang) * dist);
+                    const my = Math.floor(player.pos.y) + Math.floor(Math.random() * 9) - 4;
+                    if (my < 2 || my >= WORLD_HEIGHT - 2 || my > getTerrainHeight(mx, mz) - 4) continue;
+                    if (getBlock(mx, my, mz) !== ITEM.AIR || getBlock(mx, my + 1, mz) !== ITEM.AIR || !isSolidBlockAt(mx, my - 1, mz)) continue;
+                    if (nearestLights.some(l => l.id === ITEM.TORCH && Math.hypot(l.x - mx, l.y - my, l.z - mz) < 7)) continue;
+                    const caveTypes = ['zombie', 'skeleton', 'spider', 'zombie'];
+                    spawnEntity(caveTypes[Math.floor(Math.random() * caveTypes.length)], mx + 0.5, my + 0.05, mz + 0.5);
+                    break;
                 }
             }
 
@@ -2112,7 +2452,7 @@
                     const slot = player.inventory[player.selectedSlot];
                     const tool = slot ? ITEM_INFO[slot.id] : null;
                     let mult = 1.0;
-                    if (tool && tool.toolType === 'pickaxe' && (hit.blockId === ITEM.STONE || hit.blockId === ITEM.COAL_ORE || hit.blockId === ITEM.IRON_ORE || hit.blockId === ITEM.DIAMOND_ORE || hit.blockId === ITEM.FURNACE)) mult = tool.speed;
+                    if (tool && tool.toolType === 'pickaxe' && info.reqPickaxe) mult = tool.speed;
                     if (tool && tool.toolType === 'axe' && (hit.blockId === ITEM.WOOD || hit.blockId === ITEM.PLANKS)) mult = tool.speed;
 
                     miningProgress += (dt * mult) / info.hardness;
@@ -2133,10 +2473,15 @@
                         setBlock(hit.x, hit.y, hit.z, replacement);
                         playSound('break');
 
-                        const canHarvest = !info.reqPickaxe || (tool && tool.toolType === 'pickaxe' && tool.tier >= info.reqPickaxe);
+                        // אבן ובלוקים בסיסיים (דרגה 1) נאספים גם ביד – רק לאט יותר. עפרות קשות דורשות מכוש מתאים.
+                        const toolTier = (tool && tool.toolType === 'pickaxe') ? tool.tier : 0;
+                        const canHarvest = !info.reqPickaxe || info.reqPickaxe <= 1 || toolTier >= info.reqPickaxe;
                         if (canHarvest) {
                             const dropId = info.drop !== undefined ? info.drop : brokenId;
                             if (dropId !== ITEM.AIR) spawnDroppedItem(dropId, hit.x + 0.5, hit.y + 0.5, hit.z + 0.5, 1);
+                        } else {
+                            const need = ['', 'מכוש עץ', 'מכוש אבן', 'מכוש ברזל', 'מכוש יהלום'][info.reqPickaxe] || 'מכוש חזק יותר';
+                            showToast(`⛏️ צריך ${need} כדי לאסוף ${info.name}!`);
                         }
                         miningTarget = null;
                         miningProgress = 0;
@@ -2506,7 +2851,8 @@
                     { giveId: ITEM.COAL, giveCnt: 6, getId: ITEM.BREAD, getCnt: 3 },
                     { giveId: ITEM.IRON_INGOT, giveCnt: 3, getId: ITEM.IRON_SWORD, getCnt: 1 },
                     { giveId: ITEM.WOOL, giveCnt: 5, getId: ITEM.ARROW, getCnt: 8 },
-                    { giveId: ITEM.DIAMOND, giveCnt: 2, getId: ITEM.GOLDEN_APPLE, getCnt: 1 }
+                    { giveId: ITEM.DIAMOND, giveCnt: 2, getId: ITEM.GOLDEN_APPLE, getCnt: 1 },
+                    { giveId: ITEM.GOLD_INGOT, giveCnt: 3, getId: ITEM.DIAMOND, getCnt: 1 }
                 ];
                 trades.forEach(tr => {
                     const hasEnough = countItemInInventory(tr.giveId) >= tr.giveCnt;
@@ -2619,8 +2965,15 @@
             worldSeed = Math.floor(Math.random() * 100000);
             chunks.clear();
             worldMods.clear();
-            blockMeshes.forEach(m => scene.remove(m));
-            blockMeshes.clear();
+            chunkModKeys.clear();
+            [...chunkMeshes.keys()].forEach(removeChunkMesh);
+            chunkLights.clear();
+            dirtyChunks.clear();
+            chunkBuildQueue = [];
+            undergroundFactor = 0;
+            caveTipShown = false;
+            worldTime = DAY_LENGTH * 0.22;
+            dayCount = 1;
             mobMeshes.forEach(m => scene.remove(m));
             mobMeshes.clear();
             itemMeshes.forEach(m => scene.remove(m));
@@ -2793,6 +3146,9 @@
                 document.getElementById('crafting-modal').style.display !== 'flex') {
                 updateGame(dt);
             }
+            processDirtyChunks();
+            processChunkQueue(2);
+            updateDynamicLights(dt);
             renderer.render(scene, camera);
         }
 
