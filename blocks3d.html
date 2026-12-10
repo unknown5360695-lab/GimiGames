@@ -502,6 +502,8 @@
                 <div class="inst-item"><span class="key-badge">ימני</span><span>בנייה / אילוף / פעמון / שולחן</span></div>
                 <div class="inst-item"><span class="key-badge">E / Q</span><span>E תיק ויצירה • Q זריקת פריט</span></div>
                 <div class="inst-item"><span class="key-badge">1 - 9</span><span>בחירת פריט בסרגל</span></div>
+                <div class="inst-item"><span class="key-badge">🔥 נת'ר</span><span>מסגרת אובסידיאן + מצית (ברזל + פחם) = פורטל</span></div>
+                <div class="inst-item"><span class="key-badge">🌀 סיפט</span><span>מסגרת קריסטלים זוהרים + מצית = פורטל לאיים</span></div>
             </div>
             <div class="btn-group">
                 <button id="play-btn" class="btn btn-play">▶ כנס לעולם מיד</button>
@@ -509,6 +511,9 @@
             </div>
         </div>
     </div>
+
+    <div id="portal-fx" style="position:fixed; inset:0; pointer-events:none; z-index:40; opacity:0; transition:opacity .15s;
+        background: radial-gradient(circle, rgba(190,90,255,0.35) 0%, rgba(110,20,200,0.9) 100%);"></div>
 
     <div id="death-overlay" class="full-overlay">
         <div class="menu-card" style="border-color: #ef4444;">
@@ -541,6 +546,10 @@
             FURNACE: 11, COAL_ORE: 12, IRON_ORE: 13, DIAMOND_ORE: 14,
             BED: 15, HAY: 16, BRICKS: 17, GLASS: 18, CHEST: 19, LAVA: 33, BEDROCK: 34, BELL: 35,
             DEEP_STONE: 36, GOLD_ORE: 37, CRYSTAL: 38, MOSSY_BRICKS: 39, GOLD_INGOT: 44,
+            OBSIDIAN: 45, NETHER_PORTAL: 46, NETHERRACK: 47, SOUL_SAND: 48, GLOWSTONE: 49,
+            NETHER_GOLD_ORE: 67, LIGHTER: 59,
+            SIFT_PORTAL: 68, SIFT_GRASS: 69, SIFT_STONE: 70, CARAPACE: 71, AMBER_ORE: 72, SIFT_CAP: 73,
+            AMBER: 74, GEL: 75, AMBER_ARMOR: 63, AMBER_SWORD: 64, SIFT_LOG: 76, SIFT_MOSS: 77,
             STICK: 20, COAL: 21, IRON_INGOT: 22, DIAMOND: 23,
             RAW_MEAT: 24, COOKED_MEAT: 25, WOOL: 26, LEATHER: 27, FEATHER: 28,
             BREAD: 29, GOLDEN_APPLE: 30, STRING: 31, BONE: 32,
@@ -580,6 +589,25 @@
             [ITEM.CRYSTAL]: { name: 'קריסטל זוהר (מאיר!)', isBlock: true, hardness: 0.9, reqPickaxe: 1 },
             [ITEM.MOSSY_BRICKS]: { name: 'לבני מבוך עתיקות', isBlock: true, hardness: 2.2, reqPickaxe: 1 },
             [ITEM.GOLD_INGOT]: { name: 'מטיל זהב', icon: '🪙', color: '#facc15' },
+            [ITEM.OBSIDIAN]: { name: 'אובסידיאן (לבניית פורטל)', isBlock: true, hardness: 5, reqPickaxe: 4 },
+            [ITEM.NETHER_PORTAL]: { name: 'פורטל לנת\'ר', isBlock: true, hardness: 99 },
+            [ITEM.NETHERRACK]: { name: 'סלע נת\'ר', isBlock: true, hardness: 0.5, reqPickaxe: 1 },
+            [ITEM.SOUL_SAND]: { name: 'חול נשמות (מאט)', isBlock: true, hardness: 0.5 },
+            [ITEM.GLOWSTONE]: { name: 'אבן זוהרת (מאירה!)', isBlock: true, hardness: 0.4 },
+            [ITEM.NETHER_GOLD_ORE]: { name: 'עפרת זהב נת\'ר', isBlock: true, hardness: 0.9, reqPickaxe: 1, drop: ITEM.GOLD_INGOT },
+            [ITEM.LIGHTER]: { name: 'מצית (מדליק מסגרת אובסידיאן או קריסטלים)', icon: '🔥', color: '#f97316' },
+            [ITEM.SIFT_PORTAL]: { name: 'פורטל לסיפט', isBlock: true, hardness: 99 },
+            [ITEM.SIFT_GRASS]: { name: 'דשא סיפט', isBlock: true, hardness: 0.5, drop: ITEM.DIRT },
+            [ITEM.SIFT_STONE]: { name: 'אבן סיפט', isBlock: true, hardness: 1.4, reqPickaxe: 1 },
+            [ITEM.CARAPACE]: { name: 'לוח שריון', isBlock: true, hardness: 2.0, reqPickaxe: 1 },
+            [ITEM.AMBER_ORE]: { name: 'עפרת ענבר', isBlock: true, hardness: 2.4, reqPickaxe: 2, drop: ITEM.AMBER },
+            [ITEM.SIFT_CAP]: { name: 'עלוות סיפט זוהרת', isBlock: true, hardness: 0.3 },
+            [ITEM.SIFT_LOG]: { name: 'גזע עץ סיפט בהיר', isBlock: true, hardness: 1.1, drop: ITEM.PLANKS },
+            [ITEM.SIFT_MOSS]: { name: 'טחב השפלה', isBlock: true, hardness: 0.5 },
+            [ITEM.AMBER]: { name: 'ענבר (אבן חן מהסיפט)', icon: '🔶', color: '#f59e0b' },
+            [ITEM.GEL]: { name: 'פרי סיפט (אוכל)', icon: '🍑', color: '#fb923c', food: 5 },
+            [ITEM.AMBER_ARMOR]: { name: 'סט שריון ענבר', icon: '🛡️', color: '#f59e0b', armor: 0.62 },
+            [ITEM.AMBER_SWORD]: { name: 'חרב ענבר', icon: '🗡️', color: '#f59e0b', toolType: 'sword', dmg: 12 },
 
             [ITEM.STICK]: { name: 'מקל עץ', icon: '🥢', color: '#854d0e' },
             [ITEM.COAL]: { name: 'פחם', icon: '🪨', color: '#1e293b' },
@@ -624,6 +652,7 @@
             { out: ITEM.STICK, count: 4, req: [{ id: ITEM.PLANKS, count: 2 }], table: false },
             { out: ITEM.CRAFTING_TABLE, count: 1, req: [{ id: ITEM.PLANKS, count: 4 }], table: false },
             { out: ITEM.TORCH, count: 4, req: [{ id: ITEM.COAL, count: 1 }, { id: ITEM.STICK, count: 1 }], table: false },
+            { out: ITEM.LIGHTER, count: 1, req: [{ id: ITEM.IRON_INGOT, count: 1 }, { id: ITEM.COAL, count: 1 }], table: false },
             { out: ITEM.WOOD_PICKAXE, count: 1, req: [{ id: ITEM.PLANKS, count: 3 }, { id: ITEM.STICK, count: 2 }], table: true },
             { out: ITEM.WOOD_SWORD, count: 1, req: [{ id: ITEM.PLANKS, count: 2 }, { id: ITEM.STICK, count: 1 }], table: true },
             { out: ITEM.WOOD_AXE, count: 1, req: [{ id: ITEM.PLANKS, count: 3 }, { id: ITEM.STICK, count: 2 }], table: true },
@@ -649,7 +678,9 @@
             { out: ITEM.BOW, count: 1, req: [{ id: ITEM.STICK, count: 3 }, { id: ITEM.STRING, count: 2 }], table: true },
             { out: ITEM.ARROW, count: 6, req: [{ id: ITEM.STICK, count: 1 }, { id: ITEM.FEATHER, count: 1 }, { id: ITEM.STONE, count: 1 }], table: true },
             { out: ITEM.GOLDEN_APPLE, count: 1, req: [{ id: ITEM.DIAMOND, count: 1 }, { id: ITEM.COOKED_MEAT, count: 2 }], table: true },
-            { out: ITEM.GOLDEN_APPLE, count: 1, req: [{ id: ITEM.GOLD_INGOT, count: 4 }, { id: ITEM.BREAD, count: 1 }], table: true }
+            { out: ITEM.GOLDEN_APPLE, count: 1, req: [{ id: ITEM.GOLD_INGOT, count: 4 }, { id: ITEM.BREAD, count: 1 }], table: true },
+            { out: ITEM.AMBER_ARMOR, count: 1, req: [{ id: ITEM.AMBER, count: 6 }], table: true },
+            { out: ITEM.AMBER_SWORD, count: 1, req: [{ id: ITEM.AMBER, count: 2 }, { id: ITEM.STICK, count: 1 }], table: true }
         ];
 
         const SMELT_RECIPES = [
@@ -715,6 +746,15 @@
                     gain.gain.setValueAtTime(0.28, now);
                     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
                     osc.start(now); osc.stop(now + 0.66);
+                } else if (type === 'chirp') {
+                    // ציוץ קטן של ציפצופון
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(1800, now);
+                    osc.frequency.exponentialRampToValueAtTime(2600, now + 0.06);
+                    osc.frequency.exponentialRampToValueAtTime(2100, now + 0.12);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+                    osc.start(now); osc.stop(now + 0.15);
                 }
             } catch (e) {}
         }
@@ -898,6 +938,86 @@
                 ctx.fillRect(7, 0, 1, 7); ctx.fillRect(3, 8, 1, 7); ctx.fillRect(12, 8, 1, 7);
                 ctx.fillStyle = '#3f7a3a';
                 ctx.fillRect(0, 0, 5, 2); ctx.fillRect(9, 8, 3, 3); ctx.fillRect(1, 12, 2, 3); ctx.fillRect(13, 2, 3, 2);
+            }),
+            obsidian: createPixelTexture(ctx => {
+                fillNoise(ctx, [26, 16, 40], 10, 220);
+                ctx.fillStyle = '#4c2a7a';
+                ctx.fillRect(2, 3, 3, 1); ctx.fillRect(9, 6, 4, 1); ctx.fillRect(4, 11, 3, 1); ctx.fillRect(11, 13, 2, 1);
+            }),
+            portal: createPixelTexture(ctx => {
+                fillNoise(ctx, [120, 40, 210], 40, 230);
+                ctx.fillStyle = 'rgba(236, 200, 255, 0.8)';
+                for (let i = 0; i < 9; i++) ctx.fillRect((i * 7) % 15, (i * 5) % 15, 2, 1);
+            }),
+            netherrack: createPixelTexture(ctx => {
+                fillNoise(ctx, [112, 36, 36], 22, 240);
+                ctx.fillStyle = '#4a1414';
+                ctx.fillRect(1, 4, 4, 1); ctx.fillRect(8, 9, 5, 1); ctx.fillRect(3, 13, 3, 1); ctx.fillRect(12, 2, 3, 1);
+            }),
+            soulSand: createPixelTexture(ctx => {
+                fillNoise(ctx, [88, 66, 50], 14, 250);
+                ctx.fillStyle = '#3b2a1e';
+                [[3, 4], [10, 3], [6, 10], [12, 11]].forEach(([x, y]) => { ctx.fillRect(x, y, 1, 1); ctx.fillRect(x + 2, y, 1, 1); ctx.fillRect(x, y + 2, 3, 1); });
+            }),
+            glowstone: createPixelTexture(ctx => {
+                fillNoise(ctx, [214, 160, 70], 30, 260);
+                ctx.fillStyle = '#fff3b0';
+                ctx.fillRect(2, 2, 3, 3); ctx.fillRect(9, 5, 4, 3); ctx.fillRect(4, 10, 3, 4); ctx.fillRect(11, 12, 3, 2);
+            }),
+            siftPortal: createPixelTexture(ctx => {
+                fillNoise(ctx, [40, 200, 190], 40, 280);
+                ctx.fillStyle = 'rgba(220, 255, 250, 0.85)';
+                for (let i = 0; i < 9; i++) ctx.fillRect((i * 5) % 15, (i * 7) % 15, 1, 2);
+            }),
+            // צבעי הסיפט: שטח בגווני סלמון-כתום ועצים בהירים
+            siftGrassTop: createPixelTexture(ctx => {
+                fillNoise(ctx, [236, 140, 112], 18, 290);
+                ctx.fillStyle = '#ffd3b6';
+                ctx.fillRect(3, 4, 1, 1); ctx.fillRect(11, 9, 1, 1); ctx.fillRect(6, 13, 1, 1);
+            }),
+            siftGrassSide: createPixelTexture(ctx => {
+                fillNoise(ctx, [196, 150, 128], 14, 300);
+                for (let x = 0; x < 16; x++) {
+                    ctx.fillStyle = x % 2 ? '#ec8c70' : '#de7c62';
+                    ctx.fillRect(x, 0, 1, 3 + ((x * 5) % 3));
+                }
+            }),
+            siftStone: createPixelTexture(ctx => {
+                fillNoise(ctx, [232, 196, 172], 14, 310);
+                ctx.fillStyle = '#c99a80';
+                ctx.fillRect(2, 5, 5, 1); ctx.fillRect(9, 11, 4, 1); ctx.fillRect(11, 2, 3, 1);
+            }),
+            siftMoss: createPixelTexture(ctx => {
+                fillNoise(ctx, [96, 88, 150], 18, 317);
+                ctx.fillStyle = '#5fd3c0';
+                [[2, 3], [9, 2], [5, 9], [12, 11], [1, 13], [13, 6]].forEach(([x, y]) => ctx.fillRect(x, y, 2, 1));
+            }),
+            siftLog: createPixelTexture(ctx => {
+                fillNoise(ctx, [244, 230, 214], 10, 315);
+                ctx.fillStyle = '#d9c2aa';
+                for (let x = 2; x < 16; x += 4) ctx.fillRect(x, 0, 1, 16);
+            }),
+            carapace: createPixelTexture(ctx => {
+                fillNoise(ctx, [176, 104, 40], 14, 320);
+                ctx.fillStyle = '#5c3210';
+                for (let y = 0; y < 16; y += 5) { ctx.fillRect(0, y, 16, 1); for (let x = (y % 10 ? 2 : 6); x < 16; x += 8) ctx.fillRect(x, y, 1, 5); }
+                ctx.fillStyle = '#e8a860'; ctx.fillRect(3, 2, 2, 1); ctx.fillRect(11, 7, 2, 1);
+            }),
+            amberOre: createPixelTexture(ctx => {
+                fillNoise(ctx, [150, 88, 34], 14, 330);
+                ctx.fillStyle = '#fbbf24';
+                ctx.fillRect(3, 3, 3, 3); ctx.fillRect(10, 6, 3, 2); ctx.fillRect(5, 11, 3, 3);
+                ctx.fillStyle = '#fff7cc'; ctx.fillRect(4, 4, 1, 1); ctx.fillRect(6, 12, 1, 1);
+            }),
+            siftCap: createPixelTexture(ctx => {
+                fillNoise(ctx, [255, 168, 120], 22, 340);
+                ctx.fillStyle = '#fff1e0';
+                ctx.fillRect(2, 3, 2, 2); ctx.fillRect(9, 2, 3, 2); ctx.fillRect(5, 9, 2, 2); ctx.fillRect(12, 11, 2, 2);
+            }),
+            netherGold: createPixelTexture(ctx => {
+                fillNoise(ctx, [112, 36, 36], 20, 270);
+                ctx.fillStyle = '#facc15';
+                ctx.fillRect(3, 3, 2, 2); ctx.fillRect(10, 4, 2, 2); ctx.fillRect(6, 9, 2, 2); ctx.fillRect(12, 12, 2, 2); ctx.fillRect(2, 12, 2, 1);
             })
         };
 
@@ -930,6 +1050,20 @@
             blockMaterials[ITEM.GOLD_ORE] = m(faceTextures.goldOre);
             blockMaterials[ITEM.CRYSTAL] = new THREE.MeshBasicMaterial({ map: faceTextures.crystal });
             blockMaterials[ITEM.MOSSY_BRICKS] = m(faceTextures.mossyBricks);
+            blockMaterials[ITEM.OBSIDIAN] = m(faceTextures.obsidian);
+            blockMaterials[ITEM.NETHER_PORTAL] = new THREE.MeshBasicMaterial({ map: faceTextures.portal, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false });
+            blockMaterials[ITEM.NETHERRACK] = m(faceTextures.netherrack);
+            blockMaterials[ITEM.SOUL_SAND] = m(faceTextures.soulSand);
+            blockMaterials[ITEM.GLOWSTONE] = new THREE.MeshBasicMaterial({ map: faceTextures.glowstone });
+            blockMaterials[ITEM.NETHER_GOLD_ORE] = m(faceTextures.netherGold);
+            blockMaterials[ITEM.SIFT_PORTAL] = new THREE.MeshBasicMaterial({ map: faceTextures.siftPortal, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false });
+            blockMaterials[ITEM.SIFT_GRASS] = [m(faceTextures.siftGrassSide), m(faceTextures.siftGrassSide), m(faceTextures.siftGrassTop), m(faceTextures.siftStone), m(faceTextures.siftGrassSide), m(faceTextures.siftGrassSide)];
+            blockMaterials[ITEM.SIFT_STONE] = m(faceTextures.siftStone);
+            blockMaterials[ITEM.CARAPACE] = m(faceTextures.carapace);
+            blockMaterials[ITEM.AMBER_ORE] = m(faceTextures.amberOre);
+            blockMaterials[ITEM.SIFT_CAP] = new THREE.MeshBasicMaterial({ map: faceTextures.siftCap });
+            blockMaterials[ITEM.SIFT_LOG] = m(faceTextures.siftLog);
+            blockMaterials[ITEM.SIFT_MOSS] = m(faceTextures.siftMoss);
         }
 
         const blockIconUrls = {
@@ -955,7 +1089,18 @@
             [ITEM.DEEP_STONE]: faceTextures.deepStone.image.toDataURL(),
             [ITEM.GOLD_ORE]: faceTextures.goldOre.image.toDataURL(),
             [ITEM.CRYSTAL]: faceTextures.crystal.image.toDataURL(),
-            [ITEM.MOSSY_BRICKS]: faceTextures.mossyBricks.image.toDataURL()
+            [ITEM.MOSSY_BRICKS]: faceTextures.mossyBricks.image.toDataURL(),
+            [ITEM.OBSIDIAN]: faceTextures.obsidian.image.toDataURL(),
+            [ITEM.NETHERRACK]: faceTextures.netherrack.image.toDataURL(),
+            [ITEM.SOUL_SAND]: faceTextures.soulSand.image.toDataURL(),
+            [ITEM.GLOWSTONE]: faceTextures.glowstone.image.toDataURL(),
+            [ITEM.NETHER_GOLD_ORE]: faceTextures.netherGold.image.toDataURL(),
+            [ITEM.SIFT_STONE]: faceTextures.siftStone.image.toDataURL(),
+            [ITEM.CARAPACE]: faceTextures.carapace.image.toDataURL(),
+            [ITEM.SIFT_CAP]: faceTextures.siftCap.image.toDataURL(),
+            [ITEM.SIFT_LOG]: faceTextures.siftLog.image.toDataURL(),
+            [ITEM.SIFT_MOSS]: faceTextures.siftMoss.image.toDataURL(),
+            [ITEM.AMBER_ORE]: faceTextures.amberOre.image.toDataURL()
         };
 
         // ==========================================
@@ -1122,9 +1267,14 @@
         // אחסון עולם אינסופי (Chunks & Sparse Edits)
         // ==========================================
         let worldSeed = Math.floor(Math.random() * 100000);
-        const chunks = new Map();
-        const worldMods = new Map();
-        const chunkModKeys = new Map();   // chunkKey -> Set(posKey) של שינויים ששייכים לצ'אנק
+        // כל מימד (עולם רגיל / נת'ר) מחזיק עותק משלו של המשתנים האלה – ראו switchDimension
+        let chunks = new Map();
+        let worldMods = new Map();
+        let chunkModKeys = new Map();     // chunkKey -> Set(posKey) של שינויים ששייכים לצ'אנק
+        let dimension = 'over';           // 'over' = עולם רגיל, 'nether' = נת'ר
+        let portals = [];                 // פורטלים במימד הנוכחי: {x, y, z, front:{x,y,z}}
+        const dimStore = {};              // מצב שמור של המימד הלא-פעיל
+        const NETHER_LAVA = 12;           // גובה ים הלבה בנת'ר
         const chunkMeshes = new Map();    // chunkKey -> [InstancedMesh] (רינדור מאוחד לכל צ'אנק)
         const chunkLights = new Map();    // chunkKey -> [{x,y,z,id}] מקורות אור בצ'אנק
         const dirtyChunks = new Set();
@@ -1232,6 +1382,8 @@
         function generateChunkData(cx, cz) {
             const key = chunkKey(cx, cz);
             if (chunks.has(key)) return chunks.get(key);
+            if (dimension === 'nether') return generateNetherChunk(cx, cz, key);
+            if (dimension === 'sift') return generateSiftChunk(cx, cz, key);
 
             const data = new Uint8Array(CHUNK_SIZE * WORLD_HEIGHT * CHUNK_SIZE);
             const setLocal = (lx, y, lz, id) => {
@@ -1310,6 +1462,23 @@
                         if (isOpenLocal(lx + 1, y, lz) || isOpenLocal(lx - 1, y, lz) || isOpenLocal(lx, y + 1, lz) ||
                             isOpenLocal(lx, y - 1, lz) || isOpenLocal(lx, y, lz + 1) || isOpenLocal(lx, y, lz - 1)) {
                             setLocal(lx, y, lz, ITEM.CRYSTAL);
+                        }
+                    }
+                }
+            }
+
+            // קרום אובסידיאן סביב אגמי הלבה העמוקים (מכאן משיגים אובסידיאן לפורטל)
+            const isLavaLocal = (lx, y, lz) => lx >= 0 && lx < CHUNK_SIZE && lz >= 0 && lz < CHUNK_SIZE && y >= 0 &&
+                data[lx + lz * CHUNK_SIZE + y * CHUNK_SIZE * CHUNK_SIZE] === ITEM.LAVA;
+            for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+                for (let lz = 0; lz < CHUNK_SIZE; lz++) {
+                    for (let y = 2; y <= 8; y++) {
+                        const cur = getLocal(lx, y, lz);
+                        if (cur !== ITEM.STONE && cur !== ITEM.DEEP_STONE) continue;
+                        if ((isLavaLocal(lx + 1, y, lz) || isLavaLocal(lx - 1, y, lz) || isLavaLocal(lx, y + 1, lz) ||
+                             isLavaLocal(lx, y, lz + 1) || isLavaLocal(lx, y, lz - 1)) &&
+                            hash3(cx * CHUNK_SIZE + lx, y, cz * CHUNK_SIZE + lz, 88) < 0.65) {
+                            setLocal(lx, y, lz, ITEM.OBSIDIAN);
                         }
                     }
                 }
@@ -1399,6 +1568,186 @@
             return data;
         }
 
+        // ---------- יצירת הנת'ר: מערות ענק של סלע אדום מעל ים לבה ----------
+        function generateNetherChunk(cx, cz, key) {
+            const S = CHUNK_SIZE, L = S * S, H = WORLD_HEIGHT;
+            const data = new Uint8Array(S * H * S);
+            const idx = (lx, y, lz) => lx + lz * S + y * L;
+            for (let lx = 0; lx < S; lx++) {
+                for (let lz = 0; lz < S; lz++) {
+                    const wx = cx * S + lx, wz = cz * S + lz;
+                    for (let y = 0; y < H; y++) {
+                        let b;
+                        if (y === 0 || y === H - 1) b = ITEM.BEDROCK;
+                        else if (y <= 3 && hash3(wx, y, wz, 5) < [0, 0.6, 0.3, 0.1][y]) b = ITEM.BEDROCK;
+                        else if (y >= H - 4 && hash3(wx, y, wz, 6) < [0.1, 0.3, 0.6][y - (H - 4)]) b = ITEM.BEDROCK;
+                        else {
+                            const n = noise3(wx * 0.035, y * 0.06, wz * 0.035, 401) * 0.7 + noise3(wx * 0.09, y * 0.12, wz * 0.09, 402) * 0.3;
+                            const mid = 1 - Math.abs((y - 26) / 24);
+                            if (n + mid * 0.3 > 0.66) b = y <= NETHER_LAVA ? ITEM.LAVA : ITEM.AIR;
+                            else if (noise3(wx * 0.3, y * 0.3, wz * 0.3, 403) > 0.8) b = ITEM.NETHER_GOLD_ORE;
+                            else if (y < 26 && noise3(wx * 0.12, y * 0.2, wz * 0.12, 404) > 0.72) b = ITEM.SOUL_SAND;
+                            else b = ITEM.NETHERRACK;
+                        }
+                        data[idx(lx, y, lz)] = b;
+                    }
+                }
+            }
+            // אשכולות אבן זוהרת שתלויים מהתקרה
+            for (let lx = 0; lx < S; lx++) {
+                for (let lz = 0; lz < S; lz++) {
+                    const wx = cx * S + lx, wz = cz * S + lz;
+                    for (let y = NETHER_LAVA + 4; y < H - 3; y++) {
+                        if (data[idx(lx, y, lz)] !== ITEM.AIR || data[idx(lx, y + 1, lz)] !== ITEM.NETHERRACK) continue;
+                        if (hash3(wx, y, wz, 405) > 0.035) continue;
+                        const len = 1 + Math.floor(hash3(wx, y, wz, 406) * 3);
+                        for (let k = 0; k < len && data[idx(lx, y - k, lz)] === ITEM.AIR; k++) data[idx(lx, y - k, lz)] = ITEM.GLOWSTONE;
+                    }
+                }
+            }
+            const mods = chunkModKeys.get(key);
+            if (mods) mods.forEach(pk => {
+                const [mx, my, mz] = pk.split(',').map(Number);
+                data[idx(mx - cx * S, my, mz - cz * S)] = worldMods.get(pk);
+            });
+            chunks.set(key, data);
+
+            // יצורי נת'ר על רצפות המערות
+            if (hash3(cx, 7, cz, 407) < 0.45) {
+                const lx = 2 + Math.floor(hash3(cx, 8, cz, 408) * 12), lz = 2 + Math.floor(hash3(cx, 9, cz, 409) * 12);
+                for (let y = H - 6; y > NETHER_LAVA; y--) {
+                    if (data[idx(lx, y, lz)] === ITEM.AIR && data[idx(lx, y + 1, lz)] === ITEM.AIR &&
+                        data[idx(lx, y - 1, lz)] !== ITEM.AIR && data[idx(lx, y - 1, lz)] !== ITEM.LAVA) {
+                        const r = hash3(cx, 10, cz, 410);
+                        spawnEntity(r < 0.55 ? 'zpig' : r < 0.8 ? 'magma' : 'nskeleton', cx * S + lx + 0.5, y + 0.05, cz * S + lz + 0.5);
+                        break;
+                    }
+                }
+            }
+            return data;
+        }
+
+        // ציפצופונים תמיד מגיעים בשלישייה – אחד במקום, ושניים לידו (אם יש שם קרקע)
+        function spawnChirperTrio(x, y, z) {
+            spawnEntity('chirper', x + 0.5, y + 0.05, z + 0.5);
+            const spots = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
+            let placed = 0;
+            for (const [dx, dz] of spots) {
+                if (placed >= 2) break;
+                const sx = x + dx * (placed + 1), sz = z + dz;
+                if (getBlock(sx, y, sz) === ITEM.AIR && getBlock(sx, y + 1, sz) === ITEM.AIR && isSolidBlockAt(sx, y - 1, sz)) {
+                    spawnEntity('chirper', sx + 0.5, y + 0.05, sz + 0.5);
+                    placed++;
+                }
+            }
+            // אין מקום פנוי לידו? כולם עומדים יחד באותה נקודה
+            for (; placed < 2; placed++) spawnEntity('chirper', x + 0.5 + (placed ? 0.3 : -0.3), y + 0.05, z + 0.5);
+        }
+
+        // ---------- יצירת הסיפט: איים מרחפים מעל תהום, שתי ביומות ----------
+        const siftBiome = (wx, wz) => smoothNoise(wx * 0.012 + 700, wz * 0.012 + 300) > 0.52 ? 'carapace' : 'meadow';
+        // השפלה: עולם נמוך ומעורפל מתחת לאיים (גובה 3–13), עם אגמים עד גובה 6
+        const SIFT_WATER = 6;
+        const SIFT_ISLAND_MIN = 19;   // האיים מתחילים מעל השפלה – יש ביניהם רווח
+        const siftGroundH = (wx, wz) => 3 + Math.floor(smoothNoise(wx * 0.04 + 900, wz * 0.04 + 100) * 7 + smoothNoise(wx * 0.11, wz * 0.11 + 50) * 3);
+        function siftSolid(wx, y, wz) {
+            if (y < SIFT_ISLAND_MIN || y > WORLD_HEIGHT - 6) return false;
+            const n = noise3(wx * 0.03, y * 0.05, wz * 0.03, 501) * 0.5 + noise3(wx * 0.065, y * 0.09, wz * 0.065, 502) * 0.5;
+            const fall = Math.abs(y - 28) / 16;
+            return n - fall * 0.3 > 0.47;
+        }
+        function generateSiftChunk(cx, cz, key) {
+            const S = CHUNK_SIZE, L = S * S, H = WORLD_HEIGHT;
+            const data = new Uint8Array(S * H * S);
+            const idx = (lx, y, lz) => lx + lz * S + y * L;
+            const tops = [];
+            for (let lx = 0; lx < S; lx++) {
+                for (let lz = 0; lz < S; lz++) {
+                    const wx = cx * S + lx, wz = cz * S + lz;
+                    const biome = siftBiome(wx, wz);
+                    // השפלה שבתחתית
+                    const g = siftGroundH(wx, wz);
+                    for (let y = 0; y <= Math.max(g, SIFT_WATER); y++) {
+                        let b;
+                        if (y === 0 || (y === 1 && hash3(wx, y, wz, 5) < 0.5)) b = ITEM.BEDROCK;
+                        else if (y > g) b = ITEM.WATER;                       // אגמי השפלה
+                        else if (y === g) b = g <= SIFT_WATER ? ITEM.SIFT_STONE : ITEM.SIFT_MOSS;
+                        else if (y > g - 3) b = ITEM.SIFT_STONE;
+                        else {
+                            b = ITEM.SIFT_STONE;
+                            if (noise3(wx * 0.3, y * 0.3, wz * 0.3, 513) > 0.8) b = ITEM.AMBER_ORE;
+                            else if (hash3(wx, y, wz, 514) < 0.012) b = ITEM.CRYSTAL;
+                        }
+                        data[idx(lx, y, lz)] = b;
+                    }
+                    if (g > SIFT_WATER) tops.push([lx, g, lz, 'lowland', wx, wz]);
+
+                    let depth = 0;
+                    for (let y = H - 6; y >= SIFT_ISLAND_MIN; y--) {
+                        if (!siftSolid(wx, y, wz)) { depth = 0; continue; }
+                        let b;
+                        if (biome === 'meadow') {
+                            b = depth === 0 ? ITEM.SIFT_GRASS : ITEM.SIFT_STONE;
+                            if (depth >= 3 && hash3(wx, y, wz, 503) < 0.008) b = ITEM.CRYSTAL; // קריסטלים – לבניית פורטל חזרה
+                        } else {
+                            b = ITEM.CARAPACE;
+                            if (depth >= 1 && noise3(wx * 0.3, y * 0.3, wz * 0.3, 504) > 0.79) b = ITEM.AMBER_ORE;
+                        }
+                        if (depth === 0) tops.push([lx, y, lz, biome, wx, wz]);
+                        data[idx(lx, y, lz)] = b;
+                        depth++;
+                    }
+                }
+            }
+            // קישוטים: עצי ענק בהירים באחו (נראים מרחוק), קוצי שריון בביומת השריון
+            const setIfAir = (x, y, z, b) => { if (x >= 0 && x < S && z >= 0 && z < S && y > 0 && y < H - 1 && data[idx(x, y, z)] === ITEM.AIR) data[idx(x, y, z)] = b; };
+            tops.forEach(([lx, y, lz, biome, wx, wz]) => {
+                const r = hash3(wx, y, wz, 505);
+                if (biome === 'meadow' && r < 0.02 && lx >= 4 && lx <= S - 5 && lz >= 4 && lz <= S - 5) {
+                    const h = Math.min(7 + Math.floor(hash3(wx, y, wz, 506) * 5), H - 6 - y);
+                    if (h < 5) return;
+                    // גזע עבה (2x2) וענפים
+                    for (let k = 1; k <= h; k++) for (const [ox, oz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) data[idx(lx + ox, y + k, lz + oz)] = ITEM.SIFT_LOG;
+                    // צמרת רחבה בשכבות
+                    const top = y + h;
+                    for (let dy = -2; dy <= 2; dy++) {
+                        const rad = dy === 2 ? 1.6 : dy === -2 ? 2.6 : 3.6;
+                        for (let dx = -4; dx <= 5; dx++) for (let dz = -4; dz <= 5; dz++) {
+                            const ddx = dx - 0.5, ddz = dz - 0.5;
+                            if (ddx * ddx + ddz * ddz <= rad * rad && hash3(wx + dx, top + dy, wz + dz, 511) < 0.92)
+                                setIfAir(lx + dx, top + dy, lz + dz, ITEM.SIFT_CAP);
+                        }
+                    }
+                } else if (biome === 'lowland' && r < 0.03 && lx >= 1 && lx <= S - 2 && lz >= 1 && lz <= S - 2) {
+                    // גבעולי פנס זוהרים – מאירים את השפלה המעורפלת
+                    const h = 3 + Math.floor(hash3(wx, y, wz, 515) * 3);
+                    if (y + h + 2 >= SIFT_ISLAND_MIN) return;
+                    for (let k = 1; k <= h; k++) data[idx(lx, y + k, lz)] = ITEM.SIFT_LOG;
+                    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) for (let dy = 0; dy <= 1; dy++)
+                        if (dy === 0 || (dx === 0 && dz === 0)) setIfAir(lx + dx, y + h + 1 + dy, lz + dz, ITEM.SIFT_CAP);
+                } else if (biome === 'carapace' && r < 0.03 && lx >= 1 && lx <= S - 2 && lz >= 1 && lz <= S - 2 && y < H - 12) {
+                    const h = 2 + Math.floor(hash3(wx, y, wz, 507) * 4);
+                    for (let k = 1; k <= h; k++) data[idx(lx, y + k, lz)] = ITEM.CARAPACE;
+                }
+            });
+            const mods = chunkModKeys.get(key);
+            if (mods) mods.forEach(pk => {
+                const [mx, my, mz] = pk.split(',').map(Number);
+                data[idx(mx - cx * S, my, mz - cz * S)] = worldMods.get(pk);
+            });
+            chunks.set(key, data);
+
+            // יצורים על פני האיים
+            if (tops.length && hash3(cx, 11, cz, 508) < 0.5) {
+                const t = tops[Math.floor(hash3(cx, 12, cz, 509) * tops.length)];
+                if (data[idx(t[0], t[1] + 1, t[2])] === ITEM.AIR) {
+                    if (t[3] === 'meadow' || t[3] === 'lowland') spawnChirperTrio(cx * S + t[0], t[1] + 1, cz * S + t[2]);
+                    else if (hash3(cx, 13, cz, 512) < 0.4) spawnEntity('shellguard', cx * S + t[0] + 0.5, t[1] + 1.05, cz * S + t[2] + 0.5);
+                }
+            }
+            return data;
+        }
+
         function getBlock(x, y, z) {
             x = Math.floor(x); y = Math.floor(y); z = Math.floor(z);
             if (y < 0 || y >= WORLD_HEIGHT) return ITEM.AIR;
@@ -1413,7 +1762,7 @@
 
         // בלוק "פתוח" = אפשר לראות דרכו את השכן
         function isSeeThrough(nb, b) {
-            return nb === ITEM.AIR || nb === ITEM.LEAVES || nb === ITEM.TORCH || nb === ITEM.GLASS || (nb === ITEM.WATER && b !== ITEM.WATER) || (nb === ITEM.LAVA && b !== ITEM.LAVA);
+            return nb === ITEM.AIR || nb === ITEM.LEAVES || nb === ITEM.TORCH || nb === ITEM.GLASS || (nb === ITEM.WATER && b !== ITEM.WATER) || (nb === ITEM.LAVA && b !== ITEM.LAVA) || (nb === ITEM.NETHER_PORTAL && b !== ITEM.NETHER_PORTAL) || (nb === ITEM.SIFT_PORTAL && b !== ITEM.SIFT_PORTAL);
         }
 
         const standardBoxGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -1421,8 +1770,13 @@
         const LIGHT_BLOCKS = {
             [ITEM.TORCH]: { color: 0xffb04a, intensity: 1.5, dist: 13 },
             [ITEM.CRYSTAL]: { color: 0xc084fc, intensity: 1.1, dist: 9 },
-            [ITEM.LAVA]: { color: 0xff5a10, intensity: 1.4, dist: 11 }
+            [ITEM.LAVA]: { color: 0xff5a10, intensity: 1.4, dist: 11 },
+            [ITEM.GLOWSTONE]: { color: 0xffd27a, intensity: 1.5, dist: 14 },
+            [ITEM.NETHER_PORTAL]: { color: 0xb05cff, intensity: 1.2, dist: 8 },
+            [ITEM.SIFT_PORTAL]: { color: 0x3ee0cf, intensity: 1.2, dist: 8 },
+            [ITEM.SIFT_CAP]: { color: 0xff8fd8, intensity: 1.0, dist: 10 }
         };
+        const isPortalBlock = b => b === ITEM.NETHER_PORTAL || b === ITEM.SIFT_PORTAL;
         const _m4 = new THREE.Matrix4();
 
         function removeChunkMesh(key) {
@@ -1489,7 +1843,7 @@
                 }
                 im.instanceMatrix.needsUpdate = true;
                 im.frustumCulled = false;
-                if (id === ITEM.WATER || id === ITEM.GLASS) im.renderOrder = 1;
+                if (id === ITEM.WATER || id === ITEM.GLASS || isPortalBlock(id)) im.renderOrder = 1;
                 scene.add(im);
                 meshes.push(im);
             });
@@ -1525,6 +1879,178 @@
             if (lz === 0) markChunkDirty(cx, cz - 1);
             if (lz === CHUNK_SIZE - 1) markChunkDirty(cx, cz + 1);
             // הבנייה מחדש מתבצעת פעם אחת לפריים (processDirtyChunks בלולאת המשחק)
+        }
+
+        // ==========================================
+        // מימדים ופורטלים
+        // ==========================================
+        function switchDimension(target) {
+            if (target === dimension) return;
+            // חיות מחמד מאולפות עוברות איתנו
+            const pets = entities.filter(e => e.tamed);
+            const stay = entities.filter(e => !e.tamed);
+            stay.forEach(e => { const m = mobMeshes.get(e.id); if (m) scene.remove(m); });
+            droppedItems.forEach(it => { const m = itemMeshes.get(it.id); if (m) scene.remove(m); });
+            projectiles.forEach(p => { const m = projectileMeshes.get(p.id); if (m) { scene.remove(m); projectileMeshes.delete(p.id); } });
+            dimStore[dimension] = { chunks, worldMods, chunkModKeys, portals, entities: stay, droppedItems, villages, temples };
+
+            [...chunkMeshes.keys()].forEach(removeChunkMesh);
+            dirtyChunks.clear();
+            chunkBuildQueue = [];
+
+            const st = dimStore[target] || { chunks: new Map(), worldMods: new Map(), chunkModKeys: new Map(), portals: [], entities: [], droppedItems: [], villages: [], temples: [] };
+            delete dimStore[target];
+            chunks = st.chunks; worldMods = st.worldMods; chunkModKeys = st.chunkModKeys; portals = st.portals;
+            entities = st.entities; droppedItems = st.droppedItems; villages = st.villages; temples = st.temples;
+            projectiles = [];
+            entities.forEach(e => { const m = mobMeshes.get(e.id); if (m) scene.add(m); });
+            droppedItems.forEach(it => { const m = itemMeshes.get(it.id); if (m) scene.add(m); });
+            entities.push(...pets);
+            dimension = target;
+            lastChunkUpdateX = 99999;
+            undergroundFactor = 0;
+            nearestLights = [];
+            lightScanTimer = 0;
+        }
+
+        // מציאת החלל שבתוך מסגרת אובסידיאן (במישור X או Z). מחזיר רשימת תאים או null
+        function findPortalInterior(x, y, z, axis, frameId) {
+            if (getBlock(x, y, z) !== ITEM.AIR) return null;
+            const cells = [[x, y, z]];
+            const seen = new Set([posKey(x, y, z)]);
+            for (let i = 0; i < cells.length; i++) {
+                const [cx, cy, cz] = cells[i];
+                const nbs = axis === 'x'
+                    ? [[cx + 1, cy, cz], [cx - 1, cy, cz], [cx, cy + 1, cz], [cx, cy - 1, cz]]
+                    : [[cx, cy, cz + 1], [cx, cy, cz - 1], [cx, cy + 1, cz], [cx, cy - 1, cz]];
+                for (const [nx, ny, nz] of nbs) {
+                    const k = posKey(nx, ny, nz);
+                    if (seen.has(k)) continue;
+                    const b = getBlock(nx, ny, nz);
+                    if (b === frameId) continue;
+                    if (b !== ITEM.AIR) return null;
+                    seen.add(k);
+                    cells.push([nx, ny, nz]);
+                    if (cells.length > 24) return null;
+                }
+            }
+            const us = cells.map(c => axis === 'x' ? c[0] : c[2]), ys = cells.map(c => c[1]);
+            const w = Math.max(...us) - Math.min(...us) + 1, h = Math.max(...ys) - Math.min(...ys) + 1;
+            if (w < 2 || h < 3 || w * h !== cells.length) return null;
+            return cells;
+        }
+
+        function registerPortal(cells, axis, sideSign, portalId) {
+            const minY = Math.min(...cells.map(c => c[1]));
+            const base = cells.filter(c => c[1] === minY);
+            const cx = base.reduce((s, c) => s + c[0], 0) / base.length + 0.5;
+            const cz = base.reduce((s, c) => s + c[2], 0) / base.length + 0.5;
+            const front = axis === 'x' ? { x: cx, y: minY, z: cz + sideSign * 1.2 } : { x: cx + sideSign * 1.2, y: minY, z: cz };
+            portals.push({ x: cx, y: minY, z: cz, front, id: portalId });
+        }
+
+        // אובסידיאן -> פורטל לנת'ר (סגול) • קריסטלים זוהרים -> פורטל לסיפט (טורקיז)
+        const PORTAL_FRAMES = {
+            [ITEM.OBSIDIAN]: { portal: ITEM.NETHER_PORTAL, name: 'אובסידיאן', dest: 'nether' },
+            [ITEM.CRYSTAL]: { portal: ITEM.SIFT_PORTAL, name: 'קריסטלים זוהרים', dest: 'sift' }
+        };
+        const FRAME_OF = { [ITEM.NETHER_PORTAL]: ITEM.OBSIDIAN, [ITEM.SIFT_PORTAL]: ITEM.CRYSTAL };
+
+        function tryLightPortal(hit) {
+            const kind = PORTAL_FRAMES[hit.blockId];
+            const sx = hit.x + hit.nx, sy = hit.y + hit.ny, sz = hit.z + hit.nz;
+            for (const axis of ['x', 'z']) {
+                const cells = findPortalInterior(sx, sy, sz, axis, hit.blockId);
+                if (cells) {
+                    cells.forEach(([x, y, z]) => setBlock(x, y, z, kind.portal));
+                    const side = axis === 'x' ? (player.pos.z >= sz + 0.5 ? 1 : -1) : (player.pos.x >= sx + 0.5 ? 1 : -1);
+                    registerPortal(cells, axis, side, kind.portal);
+                    playSound('bell');
+                    showToast('🌀 הפורטל נפתח! היכנסו לתוכו ועמדו רגע כדי לעבור');
+                    return true;
+                }
+            }
+            showToast(`🔥 צריך מסגרת סגורה של ${kind.name} (מבפנים לפחות 2 ברוחב ו-3 בגובה) – לחצו על המסגרת מבפנים`);
+            return false;
+        }
+
+        // כיבוי פורטל כששוברים את המסגרת שלו
+        function breakPortalNear(x, y, z) {
+            const start = [[x + 1, y, z], [x - 1, y, z], [x, y + 1, z], [x, y - 1, z], [x, y, z + 1], [x, y, z - 1]]
+                .filter(([a, b, c]) => isPortalBlock(getBlock(a, b, c)));
+            const queue = [...start], seen = new Set(queue.map(c => posKey(...c)));
+            while (queue.length && seen.size < 60) {
+                const [a, b, c] = queue.shift();
+                setBlock(a, b, c, ITEM.AIR);
+                [[a + 1, b, c], [a - 1, b, c], [a, b + 1, c], [a, b - 1, c], [a, b, c + 1], [a, b, c - 1]].forEach(n => {
+                    const k = posKey(...n);
+                    if (!seen.has(k) && isPortalBlock(getBlock(...n))) { seen.add(k); queue.push(n); }
+                });
+            }
+            if (start.length) portals = portals.filter(p => isPortalBlock(getBlock(Math.floor(p.x), p.y, Math.floor(p.z))));
+        }
+
+        // מציאת פורטל קרוב במימד הנוכחי או בניית פורטל חדש עם רציף בטוח
+        function findOrBuildPortal(tx, tz, portalId) {
+            const frameId = FRAME_OF[portalId];
+            let best = null, bestD = 48;
+            portals.forEach(p => {
+                const d = Math.hypot(p.x - tx, p.z - tz);
+                if (p.id === portalId && d < bestD && getBlock(Math.floor(p.x), p.y, Math.floor(p.z)) === portalId) { bestD = d; best = p; }
+            });
+            if (best) return best.front;
+
+            let y = -1;
+            if (dimension === 'nether') {
+                for (let yy = NETHER_LAVA + 3; yy < WORLD_HEIGHT - 8 && y < 0; yy++) {
+                    if (isSolidBlockAt(tx, yy - 1, tz) && getBlock(tx, yy, tz) === ITEM.AIR && getBlock(tx, yy + 1, tz) === ITEM.AIR && getBlock(tx, yy + 2, tz) === ITEM.AIR) y = yy;
+                }
+                if (y < 0) y = NETHER_LAVA + 10;
+            } else {
+                for (let yy = WORLD_HEIGHT - 8; yy > 1; yy--) {
+                    const b = getBlock(tx, yy, tz);
+                    if (b !== ITEM.AIR && b !== ITEM.LEAVES && b !== ITEM.WOOD && b !== ITEM.SIFT_CAP) { y = yy + 1; break; }
+                }
+                if (y < 0) y = dimension === 'sift' ? 30 : WATER_LEVEL + 2;
+            }
+            // רציף בטוח: בנת'ר אובסידיאן (מעל לבה), בסיפט אי קטן של דשא, בעולם הרגיל אבן
+            const platform = dimension === 'nether' ? ITEM.OBSIDIAN : dimension === 'sift' ? ITEM.SIFT_GRASS : ITEM.STONE;
+            // פינוי חדר, רציף ומסגרת פורטל (מישור X, הפנים x..x+1, y..y+2)
+            for (let dx = -2; dx <= 3; dx++) {
+                for (let dz = -2; dz <= 2; dz++) {
+                    const below = getBlock(tx + dx, y - 1, tz + dz);
+                    if (!isSolidBlockAt(tx + dx, y - 1, tz + dz) || below === ITEM.LAVA) setBlock(tx + dx, y - 1, tz + dz, platform);
+                    for (let dy = 0; dy <= 4; dy++) setBlock(tx + dx, y + dy, tz + dz, ITEM.AIR);
+                }
+            }
+            const cells = [];
+            for (let dx = -1; dx <= 2; dx++) {
+                for (let dy = -1; dy <= 3; dy++) {
+                    const frame = dx === -1 || dx === 2 || dy === -1 || dy === 3;
+                    if (frame) setBlock(tx + dx, y + dy, tz, frameId);
+                    else { setBlock(tx + dx, y + dy, tz, portalId); cells.push([tx + dx, y + dy, tz]); }
+                }
+            }
+            registerPortal(cells, 'x', 1, portalId);
+            return portals[portals.length - 1].front;
+        }
+
+        let portalTimer = 0, portalReady = true;
+        function travelThroughPortal(portalId) {
+            // מהעולם הרגיל: לפי סוג הפורטל. מכל מימד אחר: חזרה לעולם הרגיל
+            const to = dimension === 'over' ? (portalId === ITEM.SIFT_PORTAL ? 'sift' : 'nether') : 'over';
+            const scale = to === 'nether' ? 0.25 : (dimension === 'nether' ? 4 : 1);
+            const tx = Math.floor(player.pos.x * scale), tz = Math.floor(player.pos.z * scale);
+            switchDimension(to);
+            const dest = findOrBuildPortal(tx, tz, portalId);
+            player.pos.set(dest.x, dest.y + 0.05, dest.z);
+            player.vel.set(0, 0, 0);
+            entities.filter(e => e.tamed).forEach((e, i) => e.pos.set(dest.x + (i % 2 ? 1 : -1), dest.y + 0.3, dest.z + 1));
+            updateVisibleChunks(player.pos.x, player.pos.z, true);
+            portalTimer = 0;
+            portalReady = false;
+            playSound('bell');
+            showToast(to === 'nether' ? '🔥 הגעתם לנת\'ר! זהירות מהלבה' : to === 'sift' ? '🌸 ברוכים הבאים לסיפט! איים מרחפים – לא ליפול לתהום' : '🌍 חזרתם לעולם הרגיל');
         }
 
         function processDirtyChunks() {
@@ -1789,7 +2315,14 @@
             zombie: { name: 'זומבי', hp: 16, maxHp: 16, hostile: true, speed: 2.5, dmg: 3, color: 0x166534, w: 0.65, h: 1.85, drops: [{ id: ITEM.RAW_MEAT, count: 1 }, { id: ITEM.IRON_INGOT, count: 1 }] },
             skeleton: { name: 'שלד קשת', hp: 14, maxHp: 14, hostile: true, ranged: true, speed: 2.3, dmg: 3, color: 0xe2e8f0, w: 0.6, h: 1.85, drops: [{ id: ITEM.BONE, count: 3 }, { id: ITEM.ARROW, count: 3 }] },
             creeper: { name: 'קריפר', hp: 14, maxHp: 14, hostile: true, speed: 2.7, dmg: 8, color: 0x22c55e, w: 0.65, h: 1.65, drops: [{ id: ITEM.COAL, count: 2 }] },
-            spider: { name: 'עכביש ענק', hp: 12, maxHp: 12, hostile: true, speed: 3.4, dmg: 2, color: 0x1e1b4b, w: 0.9, h: 0.7, drops: [{ id: ITEM.STRING, count: 2 }] }
+            spider: { name: 'עכביש ענק', hp: 12, maxHp: 12, hostile: true, speed: 3.4, dmg: 2, color: 0x1e1b4b, w: 0.9, h: 0.7, drops: [{ id: ITEM.STRING, count: 2 }] },
+            // יצורי הנת'ר
+            zpig: { name: 'חזיר-זומבי', hp: 18, maxHp: 18, hostile: false, neutral: true, speed: 2.7, dmg: 5, color: 0xd98c8c, w: 0.65, h: 1.85, drops: [{ id: ITEM.GOLD_INGOT, count: 1 }, { id: ITEM.RAW_MEAT, count: 1 }] },
+            magma: { name: 'קוביית מאגמה', hp: 12, maxHp: 12, hostile: true, speed: 2.4, dmg: 4, color: 0x5a1a0a, w: 0.9, h: 0.9, drops: [{ id: ITEM.COAL, count: 2 }] },
+            // יצורי הסיפט
+            chirper: { name: 'ציפצופון', hp: 6, maxHp: 6, hostile: false, neutral: false, speed: 2.8, color: 0xfde4cf, w: 0.45, h: 0.6, drops: [{ id: ITEM.GEL, count: 2 }] },
+            shellguard: { name: 'שומר שריון', hp: 26, maxHp: 26, hostile: true, speed: 2.1, dmg: 3, color: 0x9a4d12, w: 1.0, h: 0.9, drops: [{ id: ITEM.AMBER, count: 1 }, { id: ITEM.LEATHER, count: 1 }] },
+            nskeleton: { name: 'שלד נת\'ר', hp: 18, maxHp: 18, hostile: true, ranged: true, speed: 2.5, dmg: 4, color: 0x27272a, w: 0.6, h: 1.85, drops: [{ id: ITEM.BONE, count: 3 }, { id: ITEM.COAL, count: 1 }] }
         };
 
         let nextEntityId = 1;
@@ -1800,7 +2333,56 @@
             const mat = new THREE.MeshLambertMaterial({ color: def.color });
             const eyeMat = new THREE.MeshBasicMaterial({ color: def.hostile ? 0xef4444 : 0x0f172a });
 
-            if (type === 'villager' || type === 'zombie' || type === 'skeleton' || type === 'creeper') {
+            if (type === 'chirper') {
+                // ציפצופון: יצור קטן ופרוותי דמוי ארנב עם אוזניים ארוכות וזנב כתום
+                const body = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.36, 0.5), mat);
+                body.position.y = 0.3;
+                group.add(body);
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.3, 0.3), mat);
+                head.position.set(0, 0.52, 0.26);
+                group.add(head);
+                const earMat = new THREE.MeshLambertMaterial({ color: 0xfb923c });
+                const ear1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.32, 0.06), earMat);
+                ear1.position.set(-0.09, 0.8, 0.22); ear1.rotation.z = 0.15;
+                const ear2 = ear1.clone(); ear2.position.x = 0.09; ear2.rotation.z = -0.15;
+                group.add(ear1, ear2);
+                const tail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.12), earMat);
+                tail.position.set(0, 0.38, -0.3);
+                group.add(tail);
+                const e1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.07, 0.04), new THREE.MeshBasicMaterial({ color: 0x1e1b4b }));
+                e1.position.set(-0.09, 0.56, 0.42);
+                const e2 = e1.clone(); e2.position.x = 0.09;
+                group.add(e1, e2);
+                const legs = [];
+                [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([sx, sz]) => {
+                    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 0.1), mat);
+                    leg.position.set(sx * 0.13, 0.07, sz * 0.15);
+                    group.add(leg); legs.push(leg);
+                });
+                group.userData.legs = legs;
+                return group;
+            }
+
+            if (type === 'magma') {
+                // קוביית מאגמה: גוש כהה עם פסי לבה זוהרים
+                const body = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.8, 0.9), mat);
+                body.position.y = 0.4;
+                group.add(body);
+                const glowMat = new THREE.MeshBasicMaterial({ color: 0xff7a18 });
+                [0.18, 0.5].forEach(y => {
+                    const band = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.07, 0.92), glowMat);
+                    band.position.y = y;
+                    group.add(band);
+                });
+                const e1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.05), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+                e1.position.set(-0.18, 0.62, 0.46);
+                const e2 = e1.clone(); e2.position.x = 0.18;
+                group.add(e1, e2);
+                group.userData.legs = [];
+                return group;
+            }
+
+            if (type === 'villager' || type === 'zombie' || type === 'skeleton' || type === 'creeper' || type === 'zpig' || type === 'nskeleton') {
                 const body = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.9, 0.32), mat);
                 body.position.y = 0.9;
                 group.add(body);
@@ -1947,7 +2529,7 @@
         // ==========================================
         function isSolidBlockAt(x, y, z) {
             const b = getBlock(x, y, z);
-            return b !== ITEM.AIR && b !== ITEM.WATER && b !== ITEM.LAVA && b !== ITEM.TORCH;
+            return b !== ITEM.AIR && b !== ITEM.WATER && b !== ITEM.LAVA && b !== ITEM.TORCH && !isPortalBlock(b);
         }
 
         function checkBoxCollision(pos, halfW, height) {
@@ -2011,7 +2593,7 @@
                 const p = origin.clone().addScaledVector(dir, d);
                 const bx = Math.floor(p.x), by = Math.floor(p.y), bz = Math.floor(p.z);
                 const b = getBlock(bx, by, bz);
-                if (b !== ITEM.AIR && b !== ITEM.WATER && b !== ITEM.LAVA) {
+                if (b !== ITEM.AIR && b !== ITEM.WATER && b !== ITEM.LAVA && !isPortalBlock(b)) {
                     return {
                         x: bx, y: by, z: bz, blockId: b,
                         nx: prevX - bx, ny: prevY - by, nz: prevZ - bz
@@ -2193,6 +2775,7 @@
                 if (hit.blockId === ITEM.CRAFTING_TABLE) { openStationModal('table'); return; }
                 if (hit.blockId === ITEM.FURNACE) { openStationModal('furnace'); return; }
                 if (hit.blockId === ITEM.BED) {
+                    if (dimension !== 'over') { showToast('🛏️ אפשר לישון רק בעולם הרגיל!'); return; }
                     player.spawnPoint.set(hit.x + 0.5, hit.y + 1.2, hit.z + 0.5);
                     const sunAngle = (worldTime / DAY_LENGTH) * Math.PI * 2;
                     const sunY = Math.sin(sunAngle);
@@ -2216,6 +2799,11 @@
                             e.gatherTarget = new THREE.Vector3(hit.x + 0.5, hit.y, hit.z + 0.5);
                         }
                     });
+                    return;
+                }
+                if (slot && slot.id === ITEM.LIGHTER) {
+                    if (PORTAL_FRAMES[hit.blockId]) tryLightPortal(hit);
+                    else showToast('🔥 המצית מדליק פורטל: מסגרת אובסידיאן = נת\'ר, מסגרת קריסטלים זוהרים = סיפט');
                     return;
                 }
                 if (hit.blockId === ITEM.CHEST) {
@@ -2278,6 +2866,34 @@
             const skyFactor = Math.max(0, Math.min(1, (sunY + 0.25) * 1.4));
             const curSky = skyNight.clone().lerp(skyDay, skyFactor);
 
+            if (dimension === 'sift') {
+                // סיפט: דמדומים נצחיים בגווני לבנדר-טורקיז
+                // ככל שיורדים לשפלה שמתחת לאיים – ערפל סגול-כחלחל וסמיך יותר, ופחות אור
+                const low = Math.max(0, Math.min(1, (SIFT_ISLAND_MIN - 1 - player.pos.y) / 7));
+                const siftSky = new THREE.Color(0xf3c4b0).lerp(new THREE.Color(0x5b4f86), low);
+                scene.background.copy(siftSky);
+                scene.fog.color.copy(siftSky);
+                scene.fog.density = 0.014 + low * 0.024;
+                ambientLight.color.setHex(0xfff0e6);
+                ambientLight.intensity = 0.72 - low * 0.3;
+                sunLight.intensity = 0.55 - low * 0.4;
+                undergroundFactor = 0;
+                currentSkyFactor = 0.6 - low * 0.45;
+                sunDisc.visible = false; moonDisc.visible = false; cloudsGroup.visible = false;
+            } else if (dimension === 'nether') {
+                // נת'ר: ערפל אדום, אור עמום וחם, בלי שמיים
+                const netherSky = new THREE.Color(0x3a0b08);
+                scene.background.copy(netherSky);
+                scene.fog.color.copy(netherSky);
+                scene.fog.density = 0.03;
+                ambientLight.color.setHex(0xffb38a);
+                ambientLight.intensity = 0.5;
+                sunLight.intensity = 0.12;
+                undergroundFactor = 0;
+                currentSkyFactor = 0.35;
+                sunDisc.visible = false; moonDisc.visible = false; cloudsGroup.visible = false;
+            } else {
+            ambientLight.color.setHex(0xffffff);
             // חושך תת-קרקעי: ככל שיורדים עמוק יותר מתחת לתקרת סלע – חשוך יותר
             const headY = Math.floor(player.pos.y + 1.6);
             const surf = getTerrainHeight(Math.floor(player.pos.x), Math.floor(player.pos.z));
@@ -2302,14 +2918,74 @@
                 caveTipShown = true;
                 showToast('🕳️ חשוך כאן! החזיקו לפיד ביד או הניחו לפידים (פחם + מקל) כדי להאיר');
             }
+            } // סוף סביבת העולם הרגיל
 
             sunDisc.position.set(player.pos.x + Math.cos(sunAngle) * 75, sunY * 75, player.pos.z - 25);
             sunDisc.lookAt(camera.position);
             moonDisc.position.set(player.pos.x - Math.cos(sunAngle) * 75, -sunY * 75, player.pos.z - 25);
             moonDisc.lookAt(camera.position);
 
+            // יצורי נת'ר מופיעים כל הזמן במערות הנת'ר
+            if (dimension === 'nether' && Math.random() < dt * 0.35 && entities.filter(e => !e.tamed).length < 12) {
+                for (let tries = 0; tries < 8; tries++) {
+                    const ang = Math.random() * Math.PI * 2;
+                    const dist = 12 + Math.random() * 10;
+                    const mx = Math.floor(player.pos.x + Math.cos(ang) * dist);
+                    const mz = Math.floor(player.pos.z + Math.sin(ang) * dist);
+                    const my = Math.floor(player.pos.y) + Math.floor(Math.random() * 13) - 6;
+                    if (my <= NETHER_LAVA || my >= WORLD_HEIGHT - 3) continue;
+                    if (getBlock(mx, my, mz) !== ITEM.AIR || getBlock(mx, my + 1, mz) !== ITEM.AIR || !isSolidBlockAt(mx, my - 1, mz)) continue;
+                    const r = Math.random();
+                    spawnEntity(r < 0.5 ? 'zpig' : r < 0.78 ? 'magma' : 'nskeleton', mx + 0.5, my + 0.05, mz + 0.5);
+                    break;
+                }
+            }
+
+            // יצורי הסיפט על האיים: ציפצופונים באחו, שומרי שריון בביומת השריון
+            if (dimension === 'sift' && Math.random() < dt * 0.25 && entities.filter(e => !e.tamed).length < 12) {
+                for (let tries = 0; tries < 8; tries++) {
+                    const ang = Math.random() * Math.PI * 2;
+                    const dist = 12 + Math.random() * 10;
+                    const mx = Math.floor(player.pos.x + Math.cos(ang) * dist);
+                    const mz = Math.floor(player.pos.z + Math.sin(ang) * dist);
+                    const my = Math.floor(player.pos.y) + Math.floor(Math.random() * 13) - 6;
+                    if (my < 7 || my >= WORLD_HEIGHT - 3) continue;
+                    if (getBlock(mx, my, mz) !== ITEM.AIR || getBlock(mx, my + 1, mz) !== ITEM.AIR || !isSolidBlockAt(mx, my - 1, mz)) continue;
+                    if (my < SIFT_ISLAND_MIN || siftBiome(mx, mz) === 'meadow') spawnChirperTrio(mx, my, mz);
+                    else if (entities.filter(e => e.type === 'shellguard' && e.pos.distanceTo(player.pos) < 30).length < 3)
+                        spawnEntity('shellguard', mx + 0.5, my + 0.05, mz + 0.5);
+                    break;
+                }
+            }
+
+            // ציפצופונים מצייצים כשמתקרבים אליהם
+            if (dimension === 'sift' && Math.random() < dt * 0.6) {
+                const near = entities.find(e => e.type === 'chirper' && e.pos.distanceTo(player.pos) < 10);
+                if (near) playSound('chirp');
+            }
+
+            // נפילה לתהום של הסיפט: נזק וחזרה לפורטל
+            if (dimension === 'sift' && player.pos.y < -6) {
+                hurtPlayer(6, 'נפלת לתהום של הסיפט!');
+                if (player.alive) {
+                    const p = portals[0];
+                    if (p) player.pos.set(p.front.x, p.front.y + 0.05, p.front.z);
+                    else player.pos.set(player.pos.x, 40, player.pos.z);
+                    player.vel.set(0, 0, 0);
+                    showToast('🌀 הסיפט החזיר אותך לפורטל');
+                }
+            }
+            // יצורים שנפלו מהאיים נעלמים
+            for (let i = entities.length - 1; i >= 0; i--) {
+                if (entities[i].pos.y < -20) {
+                    const m = mobMeshes.get(entities[i].id);
+                    if (m) { scene.remove(m); mobMeshes.delete(entities[i].id); }
+                    entities.splice(i, 1);
+                }
+            }
+
             // זימון מפלצות בלילה
-            if (isNight && entities.filter(e => MOB_DEFS[e.type].hostile).length < 10 && Math.random() < dt * 0.45) {
+            if (dimension === 'over' && isNight && entities.filter(e => MOB_DEFS[e.type].hostile).length < 10 && Math.random() < dt * 0.45) {
                 const ang = Math.random() * Math.PI * 2;
                 const dist = 16 + Math.random() * 14;
                 const mx = Math.floor(player.pos.x + Math.cos(ang) * dist);
@@ -2322,7 +2998,7 @@
             }
 
             // מפלצות במערות החשוכות (גם ביום) – לפידים יוצרים אזור בטוח
-            if (undergroundFactor > 0.6 && Math.random() < dt * 0.3 && entities.filter(e => MOB_DEFS[e.type].hostile).length < 8) {
+            if (dimension === 'over' && undergroundFactor > 0.6 && Math.random() < dt * 0.3 && entities.filter(e => MOB_DEFS[e.type].hostile).length < 8) {
                 for (let tries = 0; tries < 8; tries++) {
                     const ang = Math.random() * Math.PI * 2;
                     const dist = 10 + Math.random() * 10;
@@ -2348,7 +3024,8 @@
             if (keys['KeyA'] || keys['ArrowLeft']) moveDir.sub(right);
             if (moveDir.lengthSq() > 0) moveDir.normalize();
 
-            const speed = (keys['ShiftLeft'] || keys['ShiftRight']) ? 7.2 : 4.8;
+            let speed = (keys['ShiftLeft'] || keys['ShiftRight']) ? 7.2 : 4.8;
+            if (getBlock(player.pos.x, player.pos.y - 0.1, player.pos.z) === ITEM.SOUL_SAND) speed *= 0.5; // חול נשמות מאט
             const feetBlock = getBlock(player.pos.x, player.pos.y + 0.2, player.pos.z);
             const headBlock = getBlock(player.pos.x, player.pos.y + 1.62, player.pos.z);
             const headSubmerged = (headBlock === ITEM.WATER) || (player.pos.y + 1.62 <= WATER_LEVEL + 0.95 && (feetBlock === ITEM.WATER || headBlock === ITEM.WATER));
@@ -2357,6 +3034,23 @@
             // בדיקת לבה רותחת!
             if (feetBlock === ITEM.LAVA || headBlock === ITEM.LAVA) {
                 hurtPlayer(5, 'נשרפת בלבה רותחת!');
+            }
+
+            // מעבר בפורטל: עומדים בתוכו ~1.5 שניות (אחרי מעבר צריך לצאת ממנו לפני שעוברים שוב)
+            const portalHere = isPortalBlock(feetBlock) ? feetBlock : isPortalBlock(headBlock) ? headBlock : 0;
+            const inPortal = !!portalHere;
+            const portalFx = document.getElementById('portal-fx');
+            if (inPortal && portalReady) {
+                portalTimer += dt;
+                portalFx.style.background = portalHere === ITEM.SIFT_PORTAL
+                    ? 'radial-gradient(circle, rgba(90,240,220,0.35) 0%, rgba(20,150,140,0.9) 100%)'
+                    : 'radial-gradient(circle, rgba(190,90,255,0.35) 0%, rgba(110,20,200,0.9) 100%)';
+                portalFx.style.opacity = Math.min(0.85, portalTimer / 1.5 * 0.85);
+                if (portalTimer >= 1.5) { portalFx.style.opacity = 0; travelThroughPortal(portalHere); return; }
+            } else {
+                if (!inPortal) portalReady = true;
+                portalTimer = 0;
+                portalFx.style.opacity = 0;
             }
 
             // חמצן וטביעה במים (עם עדכון מיידי של תצוגת הבועות)
@@ -2471,6 +3165,7 @@
                         )) ? ITEM.WATER : ITEM.AIR;
 
                         setBlock(hit.x, hit.y, hit.z, replacement);
+                        if (PORTAL_FRAMES[brokenId]) breakPortalNear(hit.x, hit.y, hit.z);
                         playSound('break');
 
                         // אבן ובלוקים בסיסיים (דרגה 1) נאספים גם ביד – רק לאט יותר. עפרות קשות דורשות מכוש מתאים.
@@ -2682,7 +3377,12 @@
             document.getElementById('coords-display').textContent = `${Math.floor(player.pos.x)}, ${Math.floor(player.pos.y)}, ${Math.floor(player.pos.z)}`;
             document.getElementById('armor-display').textContent = `🛡️ הגנה: ${Math.round(getPlayerArmorReduction() * 100)}%`;
 
-            if (villages.length > 0) {
+            if (dimension === 'sift') {
+                const b = player.pos.y < SIFT_ISLAND_MIN - 1 ? '🌫️ השפלה' : siftBiome(Math.floor(player.pos.x), Math.floor(player.pos.z)) === 'meadow' ? '🌸 אחו' : '🐞 שריון';
+                document.getElementById('village-hint').textContent = `🌀 הסיפט • ביומה: ${b} • הפורטל הטורקיז מחזיר הביתה`;
+            } else if (dimension === 'nether') {
+                document.getElementById('village-hint').textContent = '🔥 אתם בנת\'ר – חפשו את הפורטל הסגול כדי לחזור';
+            } else if (villages.length > 0) {
                 let nearest = villages[0];
                 let minD = Math.hypot(nearest.x - player.pos.x, nearest.z - player.pos.z);
                 villages.forEach(v => {
@@ -2963,9 +3663,14 @@
         // ==========================================
         function initNewWorld() {
             worldSeed = Math.floor(Math.random() * 100000);
-            chunks.clear();
-            worldMods.clear();
-            chunkModKeys.clear();
+            // עולם חדש: מוחקים את שני המימדים וחוזרים לעולם הרגיל
+            Object.keys(dimStore).forEach(k => delete dimStore[k]);
+            dimension = 'over';
+            portals = [];
+            portalTimer = 0; portalReady = true;
+            chunks = new Map();
+            worldMods = new Map();
+            chunkModKeys = new Map();
             [...chunkMeshes.keys()].forEach(removeChunkMesh);
             chunkLights.clear();
             dirtyChunks.clear();
@@ -3123,8 +3828,11 @@
             player.hunger = player.maxHunger;
             player.oxygen = player.maxOxygen;
             player.alive = true;
+            if (dimension !== 'over') switchDimension('over');   // חוזרים לחיים בעולם הרגיל
             player.pos.copy(player.spawnPoint);
             player.vel.set(0, 0, 0);
+            updateVisibleChunks(player.pos.x, player.pos.z, true);
+            portalReady = false;
             document.getElementById('death-overlay').style.display = 'none';
             updateSurvivalHUD();
             safeRequestPointerLock();
