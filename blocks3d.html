@@ -1,0 +1,2806 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>מיינקראפט 3D - הישרדות</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: 'Rubik', sans-serif;
+        }
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0f172a;
+        }
+        #game-canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+        #screen-tint {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 8;
+            transition: background-color 0.15s ease;
+        }
+        #crosshair {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            width: 20px;
+            height: 20px;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 12;
+            display: none;
+        }
+        #crosshair::before, #crosshair::after {
+            content: '';
+            position: absolute;
+            background-color: rgba(255, 255, 255, 0.92);
+            box-shadow: 0 0 3px rgba(0, 0, 0, 0.9);
+        }
+        #crosshair::before { top: 9px; left: 0; width: 20px; height: 2px; }
+        #crosshair::after { top: 0; left: 9px; width: 2px; height: 20px; }
+
+        #mining-bar-container {
+            position: fixed;
+            top: calc(50% + 22px);
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80px;
+            height: 8px;
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            border-radius: 4px;
+            overflow: hidden;
+            display: none;
+            z-index: 12;
+            pointer-events: none;
+        }
+        #mining-bar-fill {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #facc15, #22c55e);
+        }
+
+        #bottom-hud {
+            position: fixed;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            z-index: 15;
+            pointer-events: none;
+            width: max-content;
+            max-width: 96vw;
+        }
+        #survival-bars {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            width: 100%;
+            padding: 0 4px;
+        }
+        #oxygen-row {
+            display: none;
+            justify-content: flex-end;
+            gap: 3px;
+            background: rgba(15, 23, 42, 0.65);
+            padding: 3px 8px;
+            border-radius: 8px;
+            align-self: flex-end;
+            border: 1px solid rgba(56, 189, 248, 0.4);
+        }
+        .stats-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            gap: 16px;
+        }
+        .stat-group {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            background: rgba(15, 23, 42, 0.65);
+            padding: 4px 8px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            font-size: 14px;
+            direction: ltr;
+        }
+        .stat-icon {
+            font-size: 14px;
+            line-height: 1;
+        }
+        .stat-icon.empty {
+            opacity: 0.22;
+            filter: grayscale(100%);
+        }
+        #selected-block-name {
+            background: rgba(0, 0, 0, 0.72);
+            color: #fff;
+            padding: 3px 12px;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 700;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            min-height: 26px;
+        }
+        #hotbar {
+            display: flex;
+            direction: ltr;
+            background: rgba(15, 23, 42, 0.85);
+            padding: 5px;
+            border-radius: 10px;
+            border: 3px solid #334155;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.65);
+            gap: 5px;
+            pointer-events: auto;
+        }
+        .hotbar-slot {
+            width: 50px;
+            height: 50px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 2px solid #475569;
+            border-radius: 6px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+        .hotbar-slot.active {
+            border-color: #facc15;
+            background: rgba(250, 204, 21, 0.22);
+            transform: scale(1.08) translateY(-3px);
+        }
+        .slot-key {
+            position: absolute;
+            top: 2px;
+            left: 4px;
+            font-size: 10px;
+            font-weight: 700;
+            color: #cbd5e1;
+        }
+        .slot-count {
+            position: absolute;
+            bottom: 2px;
+            right: 4px;
+            font-size: 12px;
+            font-weight: 900;
+            color: #ffffff;
+            text-shadow: 1px 1px 2px #000;
+        }
+        .slot-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            box-shadow: inset 0 0 0 1px rgba(0,0,0,0.35);
+        }
+
+        #hud-top-right {
+            position: fixed;
+            top: 14px;
+            right: 14px;
+            background: rgba(15, 23, 42, 0.78);
+            color: #f8fafc;
+            padding: 10px 14px;
+            border-radius: 10px;
+            font-size: 13px;
+            z-index: 14;
+            line-height: 1.6;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+        }
+        #hud-top-left {
+            position: fixed;
+            top: 14px;
+            left: 14px;
+            z-index: 14;
+        }
+        .hud-btn {
+            background: rgba(30, 41, 59, 0.9);
+            color: #f8fafc;
+            border: 2px solid #64748b;
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        .hud-btn:hover { background: #334155; border-color: #facc15; }
+
+        #interact-prompt {
+            position: fixed;
+            top: 58%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(15, 23, 42, 0.9);
+            color: #4ade80;
+            border: 1px solid #4ade80;
+            padding: 6px 14px;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 14px;
+            z-index: 15;
+            display: none;
+            pointer-events: none;
+        }
+        #toast-msg {
+            position: fixed;
+            top: 22%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(15, 23, 42, 0.92);
+            color: #facc15;
+            border: 1px solid #facc15;
+            padding: 8px 18px;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 15px;
+            z-index: 25;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease;
+        }
+
+        #crafting-modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(9, 13, 24, 0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 40;
+            padding: 16px;
+        }
+        .craft-card {
+            background: #1e293b;
+            border: 3px solid #475569;
+            border-radius: 14px;
+            padding: 20px;
+            max-width: 720px;
+            width: 100%;
+            color: #f8fafc;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        #backpack-grid {
+            display: grid;
+            grid-template-columns: repeat(9, 1fr);
+            gap: 6px;
+            background: #0f172a;
+            padding: 10px;
+            border-radius: 10px;
+            border: 1px solid #334155;
+            margin-bottom: 14px;
+            direction: ltr;
+        }
+        .bp-slot {
+            aspect-ratio: 1;
+            background: rgba(255, 255, 255, 0.06);
+            border: 2px solid #334155;
+            border-radius: 6px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+        .bp-slot:hover { border-color: #facc15; background: rgba(250, 204, 21, 0.14); }
+        .craft-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+            border-bottom: 1px solid #334155;
+            padding-bottom: 10px;
+        }
+        .craft-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 55vh;
+            overflow-y: auto;
+        }
+        .craft-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #0f172a;
+            border: 1px solid #334155;
+            padding: 10px 14px;
+            border-radius: 10px;
+            gap: 12px;
+        }
+        .craft-info { display: flex; align-items: center; gap: 12px; }
+        .craft-title { font-weight: 700; font-size: 15px; }
+        .craft-req { font-size: 12px; color: #94a3b8; }
+        .btn-craft {
+            background: #22c55e;
+            color: #fff;
+            border: none;
+            border-bottom: 3px solid #15803d;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .btn-craft:disabled { background: #334155; border-bottom-color: #1e293b; color: #64748b; cursor: not-allowed; }
+
+        .full-overlay {
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(circle at center, rgba(15, 23, 42, 0.88) 0%, rgba(5, 8, 17, 0.97) 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        #death-overlay {
+            display: none;
+            background: radial-gradient(circle at center, rgba(127, 29, 29, 0.9) 0%, rgba(20, 5, 5, 0.98) 100%);
+        }
+        .menu-card {
+            background: rgba(30, 41, 59, 0.95);
+            border: 3px solid #475569;
+            border-radius: 16px;
+            padding: 28px 34px;
+            max-width: 560px;
+            width: 100%;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+        }
+        h1 {
+            font-size: 2.3rem;
+            font-weight: 900;
+            margin-bottom: 8px;
+            background: linear-gradient(135deg, #4ade80, #facc15);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .subtitle { color: #cbd5e1; font-size: 0.98rem; margin-bottom: 20px; line-height: 1.5; }
+        .instructions-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            background: rgba(15, 23, 42, 0.75);
+            padding: 14px;
+            border-radius: 12px;
+            border: 1px solid #334155;
+            margin-bottom: 22px;
+            text-align: right;
+        }
+        .inst-item { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: #e2e8f0; }
+        .key-badge {
+            background: #334155;
+            border: 1px solid #64748b;
+            border-bottom-width: 3px;
+            color: #f8fafc;
+            padding: 2px 7px;
+            border-radius: 6px;
+            font-weight: 700;
+            font-size: 0.8rem;
+            min-width: 46px;
+            text-align: center;
+            direction: ltr;
+        }
+        .btn-group { display: flex; flex-direction: column; gap: 10px; }
+        .btn {
+            padding: 14px 24px;
+            font-size: 1.15rem;
+            font-weight: 700;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+        .btn:hover { filter: brightness(1.08); }
+        .btn-play {
+            background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+            color: white;
+            border-bottom: 4px solid #14532d;
+        }
+        .btn-regen {
+            background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+            color: #e2e8f0;
+            border: 1px solid #475569;
+            border-bottom: 4px solid #0f172a;
+            font-size: 0.95rem;
+            padding: 10px 18px;
+        }
+        @media (max-width: 640px) {
+            .instructions-grid { grid-template-columns: 1fr; }
+            .hotbar-slot { width: 36px; height: 36px; }
+            .slot-icon { width: 22px; height: 22px; }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="game-canvas"></canvas>
+    <div id="screen-tint"></div>
+    <div id="crosshair"></div>
+    <div id="mining-bar-container"><div id="mining-bar-fill"></div></div>
+    <div id="toast-msg"></div>
+
+    <div id="hud-top-right">
+        <span style="display:inline-block; background:#16a34a; color:#fff; font-weight:800; font-size:11px; padding:1px 6px; border-radius:4px; margin-bottom:4px;">עולם אינסופי • הישרדות</span>
+        <div>זמן: <strong id="time-display">יום 1 - ☀️ בוקר</strong></div>
+        <div>מיקום: <span id="coords-display" dir="ltr">0, 0, 0</span></div>
+        <div id="armor-display" style="color:#38bdf8; font-size:12px;">🛡️ הגנה: 0%</div>
+        <div id="village-hint" style="color:#facc15; font-size:12px;">🧭 כפר קרוב: מחשב...</div>
+        <div style="color:#94a3b8; font-size:12px;">E לשק • Q לזריקת פריט • ימני לשימוש</div>
+    </div>
+
+    <div id="hud-top-left">
+        <button id="open-craft-btn" class="hud-btn">🎒 שק ויצירה (E)</button>
+    </div>
+
+    <div id="interact-prompt">לחץ F או קליק ימני כדי לסחור עם הכפרי</div>
+
+    <div id="bottom-hud">
+        <div id="survival-bars">
+            <div id="oxygen-row"></div>
+            <div class="stats-row">
+                <div class="stat-group" id="health-bar" title="חיים"></div>
+                <div class="stat-group" id="hunger-bar" title="רעב"></div>
+            </div>
+        </div>
+        <div id="selected-block-name">ידיים ריקות</div>
+        <div id="hotbar"></div>
+    </div>
+
+    <div id="crafting-modal">
+        <div class="craft-card">
+            <div class="craft-header">
+                <h2 id="modal-title">🎒 השק שלי ויצירה</h2>
+                <button id="close-craft-btn" class="hud-btn" style="padding:4px 10px;">✕ סגור (E)</button>
+            </div>
+            <div style="margin-bottom: 6px; font-size: 13px; color: #cbd5e1; display:flex; justify-content:space-between;">
+                <span>🎒 <strong>תכולת השק (36 מקומות):</strong> לחץ להעברה לסרגל | <span style="color:#f87171;">קליק ימני לזריקה</span></span>
+                <span id="bp-count-label">0 / 36</span>
+            </div>
+            <div id="backpack-grid"></div>
+            <div id="smelt-section" style="display:none; background:#0f172a; border:1px solid #f97316; border-radius:10px; padding:12px; margin-bottom:14px;">
+                <div style="font-weight:700; color:#fb923c; margin-bottom:8px;">🔥 תנור התכה ובישול (דורש פחם או קרשי עץ)</div>
+                <div id="smelt-list" class="craft-list"></div>
+            </div>
+            <div style="font-weight:700; color:#4ade80; margin-bottom:8px; font-size:14px;" id="craft-section-title">🔨 אפשרויות יצירה (בהתאם לחומרים שבשק):</div>
+            <div class="craft-list" id="craft-list"></div>
+        </div>
+    </div>
+
+    <div id="overlay" class="full-overlay">
+        <div class="menu-card">
+            <h1>מיינקראפט: עולם אינסופי</h1>
+            <p class="subtitle">חקור עולם אינסופי עם כפרים ופעמונים, אלפקות ודובים ניטרליים, כלבים מאולפים, מקדשים עתיקים, בריכות לבה ושק גדול!</p>
+            <div class="instructions-grid">
+                <div class="inst-item"><span class="key-badge">WASD</span><span>תנועה (Shift לריצה)</span></div>
+                <div class="inst-item"><span class="key-badge">רווח</span><span>קפיצה / שחייה למעלה</span></div>
+                <div class="inst-item"><span class="key-badge">שמאלי</span><span>חציבה / תקיפה</span></div>
+                <div class="inst-item"><span class="key-badge">ימני</span><span>בנייה / אילוף / פעמון / שולחן</span></div>
+                <div class="inst-item"><span class="key-badge">E / Q</span><span>E תיק ויצירה • Q זריקת פריט</span></div>
+                <div class="inst-item"><span class="key-badge">1 - 9</span><span>בחירת פריט בסרגל</span></div>
+            </div>
+            <div class="btn-group">
+                <button id="play-btn" class="btn btn-play">▶ כנס לעולם מיד</button>
+                <button id="regen-btn" class="btn btn-regen">🌍 צור עולם חדש לגמרי</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="death-overlay" class="full-overlay">
+        <div class="menu-card" style="border-color: #ef4444;">
+            <h1 style="font-size: 2.8rem; background: none; -webkit-text-fill-color: #ef4444;">מתת!</h1>
+            <p style="color: #fca5a5; font-size: 1.2rem; font-weight: 700; margin-bottom: 10px;" id="death-reason">סיבת המוות</p>
+            <p class="subtitle" id="death-stats">שרדת 1 ימים.</p>
+            <div class="btn-group">
+                <button id="restart-hardcore-btn" class="btn btn-play">✨ חזור לחיים (Respawn)</button>
+                <button id="new-world-death-btn" class="btn btn-regen">🌍 צור עולם חדש</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // קבועים והגדרות עולם אינסופי (Infinite Chunks)
+        // ==========================================
+        const CHUNK_SIZE = 16;
+        const RENDER_DIST = 3;
+        const WORLD_HEIGHT = 28;
+        const WATER_LEVEL = 8;
+        const HOTBAR_SIZE = 9;
+        const BACKPACK_SIZE = 36;
+        const DAY_LENGTH = 420;
+
+        const ITEM = {
+            AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, WOOD: 4, LEAVES: 5,
+            SAND: 6, WATER: 7, PLANKS: 8, TORCH: 9, CRAFTING_TABLE: 10,
+            FURNACE: 11, COAL_ORE: 12, IRON_ORE: 13, DIAMOND_ORE: 14,
+            BED: 15, HAY: 16, BRICKS: 17, GLASS: 18, CHEST: 19, LAVA: 33, BEDROCK: 34, BELL: 35,
+            STICK: 20, COAL: 21, IRON_INGOT: 22, DIAMOND: 23,
+            RAW_MEAT: 24, COOKED_MEAT: 25, WOOL: 26, LEATHER: 27, FEATHER: 28,
+            BREAD: 29, GOLDEN_APPLE: 30, STRING: 31, BONE: 32,
+            WOOD_PICKAXE: 40, STONE_PICKAXE: 41, IRON_PICKAXE: 42, DIAMOND_PICKAXE: 43,
+            WOOD_SWORD: 50, STONE_SWORD: 51, IRON_SWORD: 52, DIAMOND_SWORD: 53,
+            WOOD_AXE: 54, STONE_AXE: 55, IRON_AXE: 56,
+            BONE_SWORD: 57, BONE_AXE: 58,
+            LEATHER_ARMOR: 60, IRON_ARMOR: 61, DIAMOND_ARMOR: 62,
+            BOW: 65, ARROW: 66
+        };
+
+        const ITEM_INFO = {
+            [ITEM.GRASS]: { name: 'בלוק דשא', isBlock: true, hardness: 0.5, drop: ITEM.DIRT },
+            [ITEM.DIRT]: { name: 'אדמה', isBlock: true, hardness: 0.45 },
+            [ITEM.STONE]: { name: 'אבן', isBlock: true, hardness: 1.4, reqPickaxe: 1 },
+            [ITEM.WOOD]: { name: 'גזע עץ אלון', isBlock: true, hardness: 1.1 },
+            [ITEM.LEAVES]: { name: 'עלי עץ', isBlock: true, hardness: 0.2 },
+            [ITEM.SAND]: { name: 'חול', isBlock: true, hardness: 0.45 },
+            [ITEM.WATER]: { name: 'מים', isBlock: true, hardness: 99 },
+            [ITEM.LAVA]: { name: 'לבה רותחת', isBlock: true, hardness: 99 },
+            [ITEM.BEDROCK]: { name: 'אבן תשתית (בלתי שבירה)', isBlock: true, hardness: 9999 },
+            [ITEM.BELL]: { name: 'פעמון הכפר', isBlock: true, hardness: 1.5 },
+            [ITEM.PLANKS]: { name: 'קרשי עץ', isBlock: true, hardness: 0.8 },
+            [ITEM.TORCH]: { name: 'לפיד מאיר', isBlock: true, hardness: 0.1 },
+            [ITEM.CRAFTING_TABLE]: { name: 'שולחן יצירה', isBlock: true, hardness: 1.0 },
+            [ITEM.FURNACE]: { name: 'תנור התכה', isBlock: true, hardness: 1.5, reqPickaxe: 1 },
+            [ITEM.COAL_ORE]: { name: 'עפרת פחם', isBlock: true, hardness: 1.8, reqPickaxe: 1, drop: ITEM.COAL },
+            [ITEM.IRON_ORE]: { name: 'עפרת ברזל', isBlock: true, hardness: 2.3, reqPickaxe: 2 },
+            [ITEM.DIAMOND_ORE]: { name: 'עפרת יהלום', isBlock: true, hardness: 3.2, reqPickaxe: 3, drop: ITEM.DIAMOND },
+            [ITEM.BED]: { name: 'מיטה (שומרת נקודת חזרה)', isBlock: true, hardness: 0.6 },
+            [ITEM.HAY]: { name: 'חבילת חציר', isBlock: true, hardness: 0.5 },
+            [ITEM.BRICKS]: { name: 'בלוק לבנים', isBlock: true, hardness: 1.6, reqPickaxe: 1 },
+            [ITEM.GLASS]: { name: 'בלוק זכוכית', isBlock: true, hardness: 0.3 },
+            [ITEM.CHEST]: { name: 'תיבת אחסון', isBlock: true, hardness: 1.0 },
+
+            [ITEM.STICK]: { name: 'מקל עץ', icon: '🥢', color: '#854d0e' },
+            [ITEM.COAL]: { name: 'פחם', icon: '🪨', color: '#1e293b' },
+            [ITEM.IRON_INGOT]: { name: 'מטיל ברזל', icon: '🪙', color: '#cbd5e1' },
+            [ITEM.DIAMOND]: { name: 'יהלום טהור', icon: '💎', color: '#38bdf8' },
+            [ITEM.RAW_MEAT]: { name: 'בשר נא', icon: '🥩', color: '#dc2626', food: 3 },
+            [ITEM.COOKED_MEAT]: { name: 'סטייק צלוי', icon: '🍖', color: '#78350f', food: 8 },
+            [ITEM.WOOL]: { name: 'צמר רך', icon: '🧶', color: '#f8fafc' },
+            [ITEM.LEATHER]: { name: 'עור', icon: '🟫', color: '#92400e' },
+            [ITEM.FEATHER]: { name: 'נוצה', icon: '🪶', color: '#e2e8f0' },
+            [ITEM.BREAD]: { name: 'כיכר לחם', icon: '🍞', color: '#d97706', food: 6 },
+            [ITEM.GOLDEN_APPLE]: { name: 'תפוח זהב קסום', icon: '🍏', color: '#facc15', food: 10, heal: 10 },
+            [ITEM.STRING]: { name: 'חוט עכביש', icon: '🕸️', color: '#cbd5e1' },
+            [ITEM.BONE]: { name: 'עצם (לאילוף זאב / נשק)', icon: '🦴', color: '#f1f5f9' },
+
+            [ITEM.WOOD_PICKAXE]: { name: 'מכוש עץ', icon: '⛏️', color: '#a16207', toolType: 'pickaxe', tier: 1, speed: 2.2, dmg: 3 },
+            [ITEM.STONE_PICKAXE]: { name: 'מכוש אבן', icon: '⛏️', color: '#64748b', toolType: 'pickaxe', tier: 2, speed: 3.6, dmg: 4 },
+            [ITEM.IRON_PICKAXE]: { name: 'מכוש ברזל', icon: '⛏️', color: '#e2e8f0', toolType: 'pickaxe', tier: 3, speed: 5.5, dmg: 5 },
+            [ITEM.DIAMOND_PICKAXE]: { name: 'מכוש יהלום', icon: '⛏️', color: '#38bdf8', toolType: 'pickaxe', tier: 4, speed: 8.5, dmg: 6 },
+
+            [ITEM.WOOD_SWORD]: { name: 'חרב עץ', icon: '🗡️', color: '#a16207', toolType: 'sword', dmg: 5 },
+            [ITEM.STONE_SWORD]: { name: 'חרב אבן', icon: '🗡️', color: '#64748b', toolType: 'sword', dmg: 7 },
+            [ITEM.IRON_SWORD]: { name: 'חרב ברזל', icon: '🗡️', color: '#e2e8f0', toolType: 'sword', dmg: 10 },
+            [ITEM.DIAMOND_SWORD]: { name: 'חרב יהלום', icon: '🗡️', color: '#38bdf8', toolType: 'sword', dmg: 14 },
+            [ITEM.BONE_SWORD]: { name: 'חרב עצמות מחוזקת', icon: '🦴', color: '#f8fafc', toolType: 'sword', dmg: 9 },
+
+            [ITEM.WOOD_AXE]: { name: 'גרזן עץ', icon: '🪓', color: '#a16207', toolType: 'axe', speed: 2.5, dmg: 4 },
+            [ITEM.STONE_AXE]: { name: 'גרזן אבן', icon: '🪓', color: '#64748b', toolType: 'axe', speed: 4.0, dmg: 6 },
+            [ITEM.IRON_AXE]: { name: 'גרזן ברזל', icon: '🪓', color: '#e2e8f0', toolType: 'axe', speed: 6.0, dmg: 8 },
+            [ITEM.BONE_AXE]: { name: 'גרזן קרב מעצם', icon: '🪓', color: '#f8fafc', toolType: 'axe', speed: 4.8, dmg: 8 },
+
+            [ITEM.LEATHER_ARMOR]: { name: 'סט שריון עור', icon: '🦺', color: '#92400e', armor: 0.25 },
+            [ITEM.IRON_ARMOR]: { name: 'סט שריון ברזל', icon: '🛡️', color: '#cbd5e1', armor: 0.50 },
+            [ITEM.DIAMOND_ARMOR]: { name: 'סט שריון יהלום', icon: '💠', color: '#38bdf8', armor: 0.75 },
+
+            [ITEM.BOW]: { name: 'קשת ציידים', icon: '🏹', color: '#b45309' },
+            [ITEM.ARROW]: { name: 'חצים', icon: '🏹', color: '#e2e8f0' }
+        };
+
+        const RECIPES = [
+            { out: ITEM.PLANKS, count: 4, req: [{ id: ITEM.WOOD, count: 1 }], table: false },
+            { out: ITEM.STICK, count: 4, req: [{ id: ITEM.PLANKS, count: 2 }], table: false },
+            { out: ITEM.CRAFTING_TABLE, count: 1, req: [{ id: ITEM.PLANKS, count: 4 }], table: false },
+            { out: ITEM.TORCH, count: 4, req: [{ id: ITEM.COAL, count: 1 }, { id: ITEM.STICK, count: 1 }], table: false },
+            { out: ITEM.WOOD_PICKAXE, count: 1, req: [{ id: ITEM.PLANKS, count: 3 }, { id: ITEM.STICK, count: 2 }], table: true },
+            { out: ITEM.WOOD_SWORD, count: 1, req: [{ id: ITEM.PLANKS, count: 2 }, { id: ITEM.STICK, count: 1 }], table: true },
+            { out: ITEM.WOOD_AXE, count: 1, req: [{ id: ITEM.PLANKS, count: 3 }, { id: ITEM.STICK, count: 2 }], table: true },
+            { out: ITEM.FURNACE, count: 1, req: [{ id: ITEM.STONE, count: 8 }], table: true },
+            { out: ITEM.CHEST, count: 1, req: [{ id: ITEM.PLANKS, count: 8 }], table: true },
+            { out: ITEM.STONE_PICKAXE, count: 1, req: [{ id: ITEM.STONE, count: 3 }, { id: ITEM.STICK, count: 2 }], table: true },
+            { out: ITEM.STONE_SWORD, count: 1, req: [{ id: ITEM.STONE, count: 2 }, { id: ITEM.STICK, count: 1 }], table: true },
+            { out: ITEM.STONE_AXE, count: 1, req: [{ id: ITEM.STONE, count: 3 }, { id: ITEM.STICK, count: 2 }], table: true },
+            { out: ITEM.BONE_SWORD, count: 1, req: [{ id: ITEM.BONE, count: 3 }, { id: ITEM.STICK, count: 1 }], table: true },
+            { out: ITEM.BONE_AXE, count: 1, req: [{ id: ITEM.BONE, count: 4 }, { id: ITEM.STICK, count: 2 }], table: true },
+            { out: ITEM.IRON_PICKAXE, count: 1, req: [{ id: ITEM.IRON_INGOT, count: 3 }, { id: ITEM.STICK, count: 2 }], table: true },
+            { out: ITEM.IRON_SWORD, count: 1, req: [{ id: ITEM.IRON_INGOT, count: 2 }, { id: ITEM.STICK, count: 1 }], table: true },
+            { out: ITEM.IRON_AXE, count: 1, req: [{ id: ITEM.IRON_INGOT, count: 3 }, { id: ITEM.STICK, count: 2 }], table: true },
+            { out: ITEM.DIAMOND_PICKAXE, count: 1, req: [{ id: ITEM.DIAMOND, count: 3 }, { id: ITEM.STICK, count: 2 }], table: true },
+            { out: ITEM.DIAMOND_SWORD, count: 1, req: [{ id: ITEM.DIAMOND, count: 2 }, { id: ITEM.STICK, count: 1 }], table: true },
+            { out: ITEM.BED, count: 1, req: [{ id: ITEM.WOOL, count: 3 }, { id: ITEM.PLANKS, count: 3 }], table: true },
+            { out: ITEM.HAY, count: 1, req: [{ id: ITEM.GRASS, count: 6 }], table: true },
+            { out: ITEM.BRICKS, count: 4, req: [{ id: ITEM.DIRT, count: 4 }, { id: ITEM.COAL, count: 1 }], table: true },
+            { out: ITEM.BREAD, count: 2, req: [{ id: ITEM.HAY, count: 1 }], table: true },
+            { out: ITEM.LEATHER_ARMOR, count: 1, req: [{ id: ITEM.LEATHER, count: 5 }], table: true },
+            { out: ITEM.IRON_ARMOR, count: 1, req: [{ id: ITEM.IRON_INGOT, count: 6 }], table: true },
+            { out: ITEM.DIAMOND_ARMOR, count: 1, req: [{ id: ITEM.DIAMOND, count: 6 }], table: true },
+            { out: ITEM.BOW, count: 1, req: [{ id: ITEM.STICK, count: 3 }, { id: ITEM.STRING, count: 2 }], table: true },
+            { out: ITEM.ARROW, count: 6, req: [{ id: ITEM.STICK, count: 1 }, { id: ITEM.FEATHER, count: 1 }, { id: ITEM.STONE, count: 1 }], table: true },
+            { out: ITEM.GOLDEN_APPLE, count: 1, req: [{ id: ITEM.DIAMOND, count: 1 }, { id: ITEM.COOKED_MEAT, count: 2 }], table: true }
+        ];
+
+        const SMELT_RECIPES = [
+            { inId: ITEM.RAW_MEAT, outId: ITEM.COOKED_MEAT, name: 'צליית בשר נא לסטייק' },
+            { inId: ITEM.IRON_ORE, outId: ITEM.IRON_INGOT, name: 'התכת עפרת ברזל למטיל' },
+            { inId: ITEM.SAND, outId: ITEM.GLASS, name: 'התכת חול לזכוכית שקופה' }
+        ];
+
+        // ==========================================
+        // אפקטים קוליים (Web Audio API)
+        // ==========================================
+        let audioCtx = null;
+        function playSound(type) {
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                if (type === 'hit') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(140 + Math.random() * 40, now);
+                    osc.frequency.exponentialRampToValueAtTime(55, now + 0.08);
+                    gain.gain.setValueAtTime(0.14, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+                    osc.start(now); osc.stop(now + 0.09);
+                } else if (type === 'break') {
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(210, now);
+                    osc.frequency.exponentialRampToValueAtTime(45, now + 0.14);
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+                    osc.start(now); osc.stop(now + 0.15);
+                } else if (type === 'place') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(180, now);
+                    osc.frequency.exponentialRampToValueAtTime(110, now + 0.09);
+                    gain.gain.setValueAtTime(0.16, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+                    osc.start(now); osc.stop(now + 0.1);
+                } else if (type === 'hurt') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(190, now);
+                    osc.frequency.linearRampToValueAtTime(75, now + 0.22);
+                    gain.gain.setValueAtTime(0.24, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+                    osc.start(now); osc.stop(now + 0.23);
+                } else if (type === 'eat') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(320, now);
+                    osc.frequency.setValueAtTime(420, now + 0.06);
+                    gain.gain.setValueAtTime(0.14, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+                    osc.start(now); osc.stop(now + 0.15);
+                } else if (type === 'bell') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(880, now);
+                    osc.frequency.exponentialRampToValueAtTime(440, now + 0.65);
+                    gain.gain.setValueAtTime(0.28, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+                    osc.start(now); osc.stop(now + 0.66);
+                }
+            } catch (e) {}
+        }
+
+        // ==========================================
+        // טקסטורות 16x16 מפורטות + צדדים שונים לבלוקים
+        // ==========================================
+        function createPixelTexture(drawFn, dataUrlOut = false) {
+            const c = document.createElement('canvas');
+            c.width = 16; c.height = 16;
+            const ctx = c.getContext('2d');
+            drawFn(ctx);
+            if (dataUrlOut) return c.toDataURL();
+            const tex = new THREE.CanvasTexture(c);
+            tex.magFilter = THREE.NearestFilter;
+            tex.minFilter = THREE.NearestFilter;
+            return tex;
+        }
+
+        function fillNoise(ctx, baseRgb, varAmt, seed = 1) {
+            let s = seed;
+            const rand = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+            for (let y = 0; y < 16; y++) {
+                for (let x = 0; x < 16; x++) {
+                    const d = Math.floor((rand() - 0.5) * varAmt * 2);
+                    ctx.fillStyle = `rgb(${Math.min(255,Math.max(0,baseRgb[0]+d))},${Math.min(255,Math.max(0,baseRgb[1]+d))},${Math.min(255,Math.max(0,baseRgb[2]+d))})`;
+                    ctx.fillRect(x, y, 1, 1);
+                }
+            }
+        }
+
+        const faceTextures = {
+            grassTop: createPixelTexture(ctx => fillNoise(ctx, [86, 168, 52], 22, 11)),
+            grassSide: createPixelTexture(ctx => {
+                fillNoise(ctx, [122, 85, 56], 18, 22);
+                for (let x = 0; x < 16; x++) {
+                    const h = 3 + ((x * 7) % 3);
+                    ctx.fillStyle = x % 2 === 0 ? '#55a630' : '#4a9328';
+                    ctx.fillRect(x, 0, 1, h);
+                }
+            }),
+            dirt: createPixelTexture(ctx => fillNoise(ctx, [122, 85, 56], 20, 33)),
+            stone: createPixelTexture(ctx => {
+                fillNoise(ctx, [126, 130, 135], 22, 44);
+                ctx.fillStyle = '#5e6268';
+                ctx.fillRect(2, 4, 4, 1); ctx.fillRect(9, 11, 5, 1);
+            }),
+            woodSide: createPixelTexture(ctx => {
+                fillNoise(ctx, [104, 76, 44], 16, 55);
+                ctx.fillStyle = '#4a3319';
+                for (let x = 1; x < 16; x += 3) ctx.fillRect(x, 0, 1, 16);
+            }),
+            woodTop: createPixelTexture(ctx => {
+                fillNoise(ctx, [175, 140, 88], 12, 66);
+                ctx.strokeStyle = '#6f4e28'; ctx.lineWidth = 1;
+                ctx.strokeRect(2.5, 2.5, 11, 11);
+                ctx.strokeRect(5.5, 5.5, 5, 5);
+            }),
+            leaves: createPixelTexture(ctx => {
+                fillNoise(ctx, [46, 125, 42], 26, 77);
+                ctx.fillStyle = '#1b4d18';
+                for (let i = 0; i < 18; i++) ctx.fillRect((i * 5) % 15, (i * 11) % 15, 2, 2);
+            }),
+            sand: createPixelTexture(ctx => fillNoise(ctx, [224, 210, 148], 14, 88)),
+            water: createPixelTexture(ctx => fillNoise(ctx, [36, 116, 224], 16, 99)),
+            lava: createPixelTexture(ctx => {
+                fillNoise(ctx, [234, 88, 12], 32, 991);
+                ctx.fillStyle = '#fde047';
+                ctx.fillRect(2, 3, 4, 2); ctx.fillRect(9, 10, 5, 3);
+                ctx.fillStyle = '#dc2626';
+                ctx.fillRect(1, 11, 5, 4); ctx.fillRect(10, 2, 4, 3);
+            }),
+            bedrock: createPixelTexture(ctx => {
+                fillNoise(ctx, [42, 42, 46], 25, 992);
+                ctx.fillStyle = '#09090b';
+                ctx.fillRect(1, 2, 4, 3); ctx.fillRect(8, 7, 5, 4); ctx.fillRect(3, 12, 6, 3);
+            }),
+            bell: createPixelTexture(ctx => {
+                fillNoise(ctx, [234, 179, 8], 20, 993);
+                ctx.fillStyle = '#78350f';
+                ctx.fillRect(0, 0, 16, 3);
+                ctx.fillStyle = '#fef08a';
+                ctx.fillRect(4, 4, 3, 8);
+            }),
+            planks: createPixelTexture(ctx => {
+                fillNoise(ctx, [176, 136, 80], 14, 101);
+                ctx.fillStyle = '#78552b';
+                ctx.fillRect(0, 3, 16, 1); ctx.fillRect(0, 7, 16, 1);
+                ctx.fillRect(0, 11, 16, 1); ctx.fillRect(0, 15, 16, 1);
+            }),
+            torch: createPixelTexture(ctx => {
+                ctx.fillStyle = '#78350f'; ctx.fillRect(6, 5, 4, 11);
+                ctx.fillStyle = '#facc15'; ctx.fillRect(6, 1, 4, 4);
+                ctx.fillStyle = '#f97316'; ctx.fillRect(7, 2, 2, 2);
+            }),
+            craftTop: createPixelTexture(ctx => {
+                fillNoise(ctx, [168, 120, 68], 12, 111);
+                ctx.fillStyle = '#451a03';
+                ctx.fillRect(0, 5, 16, 1); ctx.fillRect(0, 10, 16, 1);
+                ctx.fillRect(5, 0, 1, 16); ctx.fillRect(10, 0, 1, 16);
+            }),
+            craftSide: createPixelTexture(ctx => {
+                fillNoise(ctx, [146, 100, 54], 14, 112);
+                ctx.fillStyle = '#334155'; ctx.fillRect(3, 4, 3, 7);
+                ctx.fillStyle = '#94a3b8'; ctx.fillRect(10, 4, 3, 6);
+            }),
+            furnaceFront: createPixelTexture(ctx => {
+                fillNoise(ctx, [110, 114, 120], 18, 121);
+                ctx.fillStyle = '#1e293b'; ctx.fillRect(4, 3, 8, 3);
+                ctx.fillStyle = '#ea580c'; ctx.fillRect(4, 9, 8, 5);
+                ctx.fillStyle = '#facc15'; ctx.fillRect(6, 11, 4, 2);
+            }),
+            coalOre: createPixelTexture(ctx => {
+                fillNoise(ctx, [126, 130, 135], 20, 44);
+                ctx.fillStyle = '#18181b';
+                ctx.fillRect(3, 3, 3, 3); ctx.fillRect(10, 5, 3, 3); ctx.fillRect(5, 10, 4, 3);
+            }),
+            ironOre: createPixelTexture(ctx => {
+                fillNoise(ctx, [126, 130, 135], 20, 44);
+                ctx.fillStyle = '#e2b48a';
+                ctx.fillRect(3, 3, 3, 2); ctx.fillRect(10, 6, 3, 3); ctx.fillRect(4, 11, 4, 2);
+            }),
+            diamondOre: createPixelTexture(ctx => {
+                fillNoise(ctx, [126, 130, 135], 20, 44);
+                ctx.fillStyle = '#22d3ee';
+                ctx.fillRect(3, 4, 3, 3); ctx.fillRect(10, 4, 2, 3); ctx.fillRect(6, 10, 4, 3);
+            }),
+            bed: createPixelTexture(ctx => {
+                ctx.fillStyle = '#dc2626'; ctx.fillRect(0, 5, 16, 11);
+                ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, 16, 5);
+            }),
+            hay: createPixelTexture(ctx => {
+                fillNoise(ctx, [218, 178, 36], 18, 150);
+                ctx.fillStyle = '#b91c1c'; ctx.fillRect(0, 5, 16, 2); ctx.fillRect(0, 11, 16, 2);
+            }),
+            bricks: createPixelTexture(ctx => {
+                fillNoise(ctx, [168, 68, 54], 16, 160);
+                ctx.fillStyle = '#cbd5e1';
+                ctx.fillRect(0, 3, 16, 1); ctx.fillRect(0, 7, 16, 1); ctx.fillRect(0, 11, 16, 1); ctx.fillRect(0, 15, 16, 1);
+                ctx.fillRect(7, 0, 1, 4); ctx.fillRect(3, 4, 1, 4); ctx.fillRect(11, 4, 1, 4);
+            }),
+            glass: createPixelTexture(ctx => {
+                ctx.fillStyle = 'rgba(224, 242, 254, 0.35)';
+                ctx.fillRect(0, 0, 16, 16);
+                ctx.strokeStyle = '#bae6fd';
+                ctx.strokeRect(0.5, 0.5, 15, 15);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(3, 3, 2, 2); ctx.fillRect(5, 5, 1, 1);
+            }),
+            chest: createPixelTexture(ctx => {
+                fillNoise(ctx, [164, 114, 52], 14, 170);
+                ctx.strokeStyle = '#451a03'; ctx.strokeRect(0.5, 0.5, 15, 15);
+                ctx.fillStyle = '#451a03'; ctx.fillRect(0, 6, 16, 1);
+                ctx.fillStyle = '#cbd5e1'; ctx.fillRect(7, 5, 2, 3);
+            })
+        };
+
+        const blockMaterials = {};
+        function initBlockMaterials() {
+            const m = (tex, opts = {}) => new THREE.MeshLambertMaterial({ map: tex, ...opts });
+            blockMaterials[ITEM.GRASS] = [m(faceTextures.grassSide), m(faceTextures.grassSide), m(faceTextures.grassTop), m(faceTextures.dirt), m(faceTextures.grassSide), m(faceTextures.grassSide)];
+            blockMaterials[ITEM.DIRT] = m(faceTextures.dirt);
+            blockMaterials[ITEM.STONE] = m(faceTextures.stone);
+            blockMaterials[ITEM.WOOD] = [m(faceTextures.woodSide), m(faceTextures.woodSide), m(faceTextures.woodTop), m(faceTextures.woodTop), m(faceTextures.woodSide), m(faceTextures.woodSide)];
+            blockMaterials[ITEM.LEAVES] = m(faceTextures.leaves);
+            blockMaterials[ITEM.SAND] = m(faceTextures.sand);
+            blockMaterials[ITEM.WATER] = m(faceTextures.water, { transparent: true, opacity: 0.72 });
+            blockMaterials[ITEM.LAVA] = new THREE.MeshBasicMaterial({ map: faceTextures.lava });
+            blockMaterials[ITEM.BEDROCK] = m(faceTextures.bedrock);
+            blockMaterials[ITEM.BELL] = m(faceTextures.bell);
+            blockMaterials[ITEM.PLANKS] = m(faceTextures.planks);
+            blockMaterials[ITEM.TORCH] = new THREE.MeshBasicMaterial({ map: faceTextures.torch });
+            blockMaterials[ITEM.CRAFTING_TABLE] = [m(faceTextures.craftSide), m(faceTextures.craftSide), m(faceTextures.craftTop), m(faceTextures.planks), m(faceTextures.craftSide), m(faceTextures.craftSide)];
+            blockMaterials[ITEM.FURNACE] = [m(faceTextures.stone), m(faceTextures.stone), m(faceTextures.stone), m(faceTextures.stone), m(faceTextures.furnaceFront), m(faceTextures.stone)];
+            blockMaterials[ITEM.COAL_ORE] = m(faceTextures.coalOre);
+            blockMaterials[ITEM.IRON_ORE] = m(faceTextures.ironOre);
+            blockMaterials[ITEM.DIAMOND_ORE] = m(faceTextures.diamondOre);
+            blockMaterials[ITEM.BED] = m(faceTextures.bed);
+            blockMaterials[ITEM.HAY] = m(faceTextures.hay);
+            blockMaterials[ITEM.BRICKS] = m(faceTextures.bricks);
+            blockMaterials[ITEM.GLASS] = m(faceTextures.glass, { transparent: true, opacity: 0.65 });
+            blockMaterials[ITEM.CHEST] = m(faceTextures.chest);
+        }
+
+        const blockIconUrls = {
+            [ITEM.GRASS]: faceTextures.grassSide.image.toDataURL(),
+            [ITEM.DIRT]: faceTextures.dirt.image.toDataURL(),
+            [ITEM.STONE]: faceTextures.stone.image.toDataURL(),
+            [ITEM.WOOD]: faceTextures.woodSide.image.toDataURL(),
+            [ITEM.LEAVES]: faceTextures.leaves.image.toDataURL(),
+            [ITEM.SAND]: faceTextures.sand.image.toDataURL(),
+            [ITEM.PLANKS]: faceTextures.planks.image.toDataURL(),
+            [ITEM.TORCH]: faceTextures.torch.image.toDataURL(),
+            [ITEM.CRAFTING_TABLE]: faceTextures.craftTop.image.toDataURL(),
+            [ITEM.FURNACE]: faceTextures.furnaceFront.image.toDataURL(),
+            [ITEM.COAL_ORE]: faceTextures.coalOre.image.toDataURL(),
+            [ITEM.IRON_ORE]: faceTextures.ironOre.image.toDataURL(),
+            [ITEM.DIAMOND_ORE]: faceTextures.diamondOre.image.toDataURL(),
+            [ITEM.BED]: faceTextures.bed.image.toDataURL(),
+            [ITEM.HAY]: faceTextures.hay.image.toDataURL(),
+            [ITEM.BRICKS]: faceTextures.bricks.image.toDataURL(),
+            [ITEM.GLASS]: faceTextures.glass.image.toDataURL(),
+            [ITEM.CHEST]: faceTextures.chest.image.toDataURL(),
+            [ITEM.BELL]: faceTextures.bell.image.toDataURL()
+        };
+
+        // ==========================================
+        // סצנת Three.js, שמיים, שמש/ירח ויד תלת-ממדית
+        // ==========================================
+        const canvas = document.getElementById('game-canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x7dd3fc);
+        scene.fog = new THREE.FogExp2(0x7dd3fc, 0.015);
+
+        const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 140);
+        camera.rotation.order = 'YXZ';
+        scene.add(camera);
+
+        // יד/כלי בגוף ראשון (3D Viewmodel)
+        const handGroup = new THREE.Group();
+        const armMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(0.18, 0.18, 0.52),
+            new THREE.MeshLambertMaterial({ color: 0xd99b72 })
+        );
+        armMesh.position.set(0.32, -0.28, -0.45);
+        armMesh.rotation.set(0.25, -0.25, 0);
+        handGroup.add(armMesh);
+
+        const heldBlockMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(0.22, 0.22, 0.22),
+            new THREE.MeshLambertMaterial({ color: 0xffffff })
+        );
+        heldBlockMesh.position.set(0.34, -0.24, -0.48);
+        heldBlockMesh.rotation.set(0.2, 0.6, 0.1);
+        heldBlockMesh.visible = false;
+        handGroup.add(heldBlockMesh);
+
+        const heldToolMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(0.06, 0.38, 0.06),
+            new THREE.MeshLambertMaterial({ color: 0x38bdf8 })
+        );
+        heldToolMesh.position.set(0.34, -0.18, -0.48);
+        heldToolMesh.rotation.set(-0.45, 0.1, -0.15);
+        heldToolMesh.visible = false;
+        handGroup.add(heldToolMesh);
+
+        camera.add(handGroup);
+
+        function updateViewmodelItem() {
+            const slot = player.inventory[player.selectedSlot];
+            if (!slot) {
+                armMesh.visible = true;
+                heldBlockMesh.visible = false;
+                heldToolMesh.visible = false;
+                return;
+            }
+            const info = ITEM_INFO[slot.id];
+            if (info && info.isBlock && blockMaterials[slot.id]) {
+                armMesh.visible = false;
+                heldToolMesh.visible = false;
+                heldBlockMesh.material = blockMaterials[slot.id];
+                heldBlockMesh.visible = true;
+            } else {
+                armMesh.visible = false;
+                heldBlockMesh.visible = false;
+                heldToolMesh.material.color.set(info ? info.color : 0xffffff);
+                heldToolMesh.visible = true;
+            }
+        }
+
+        // תאורה, שמש, ירח ועננים
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.62);
+        scene.add(ambientLight);
+        const sunLight = new THREE.DirectionalLight(0xfffbeb, 0.9);
+        sunLight.position.set(45, 75, 35);
+        scene.add(sunLight);
+
+        const sunDisc = new THREE.Mesh(new THREE.BoxGeometry(7, 7, 1), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+        const moonDisc = new THREE.Mesh(new THREE.BoxGeometry(5.5, 5.5, 1), new THREE.MeshBasicMaterial({ color: 0xe2e8f0 }));
+        scene.add(sunDisc);
+        scene.add(moonDisc);
+
+        const cloudsGroup = new THREE.Group();
+        const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.78 });
+        for (let i = 0; i < 18; i++) {
+            const cMesh = new THREE.Mesh(new THREE.BoxGeometry(6 + (i % 4) * 3, 1.1, 4 + (i % 3) * 2), cloudMat);
+            cMesh.position.set((i * 19) % 120 - 60, 26 + (i % 2), (i * 23) % 120 - 60);
+            cloudsGroup.add(cMesh);
+        }
+        scene.add(cloudsGroup);
+
+        // מסגרת סימון בלוק (Block Selection Wireframe)
+        const selectionBox = new THREE.LineSegments(
+            new THREE.EdgesGeometry(new THREE.BoxGeometry(1.015, 1.015, 1.015)),
+            new THREE.LineBasicMaterial({ color: 0x0f172a })
+        );
+        selectionBox.visible = false;
+        scene.add(selectionBox);
+
+        // ==========================================
+        // אחסון עולם אינסופי (Chunks & Sparse Edits)
+        // ==========================================
+        let worldSeed = Math.floor(Math.random() * 100000);
+        const chunks = new Map();
+        const worldMods = new Map();
+        const blockMeshes = new Map();
+        const mobMeshes = new Map();
+        const itemMeshes = new Map();
+        const projectileMeshes = new Map();
+
+        let entities = [];
+        let droppedItems = [];
+        let projectiles = [];
+        let villages = [];
+        let temples = [];
+        let worldTime = DAY_LENGTH * 0.22;
+        let activeStation = 'hand';
+        let swingTimer = 0;
+
+        function chunkKey(cx, cz) { return `${cx},${cz}`; }
+        function posKey(x, y, z) { return `${x},${y},${z}`; }
+
+        function pseudoRandom2D(x, z) {
+            const n = Math.sin(x * 127.1 + z * 311.7 + worldSeed * 19.19) * 43758.5453;
+            return n - Math.floor(n);
+        }
+
+        function smoothNoise(x, z) {
+            const ix = Math.floor(x), iz = Math.floor(z);
+            const fx = x - ix, fz = z - iz;
+            const ux = fx * fx * (3 - 2 * fx);
+            const uz = fz * fz * (3 - 2 * fz);
+            const a = pseudoRandom2D(ix, iz);
+            const b = pseudoRandom2D(ix + 1, iz);
+            const c = pseudoRandom2D(ix, iz + 1);
+            const d = pseudoRandom2D(ix + 1, iz + 1);
+            return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
+        }
+
+        function getTerrainHeight(x, z) {
+            const h1 = smoothNoise(x * 0.045, z * 0.045) * 9;
+            const h2 = smoothNoise(x * 0.13 + 40, z * 0.13 + 40) * 3;
+            return Math.max(4, Math.min(WORLD_HEIGHT - 8, Math.floor(5 + h1 + h2)));
+        }
+
+        function generateChunkData(cx, cz) {
+            const key = chunkKey(cx, cz);
+            if (chunks.has(key)) return chunks.get(key);
+
+            const data = new Uint8Array(CHUNK_SIZE * WORLD_HEIGHT * CHUNK_SIZE);
+            const setLocal = (lx, y, lz, id) => {
+                if (lx >= 0 && lx < CHUNK_SIZE && y >= 0 && y < WORLD_HEIGHT && lz >= 0 && lz < CHUNK_SIZE) {
+                    data[lx + lz * CHUNK_SIZE + y * CHUNK_SIZE * CHUNK_SIZE] = id;
+                }
+            };
+            const getLocal = (lx, y, lz) => {
+                if (lx < 0 || lx >= CHUNK_SIZE || y < 0 || y >= WORLD_HEIGHT || lz < 0 || lz >= CHUNK_SIZE) return ITEM.AIR;
+                return data[lx + lz * CHUNK_SIZE + y * CHUNK_SIZE * CHUNK_SIZE];
+            };
+
+            for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+                for (let lz = 0; lz < CHUNK_SIZE; lz++) {
+                    const wx = cx * CHUNK_SIZE + lx;
+                    const wz = cz * CHUNK_SIZE + lz;
+                    const surfaceY = getTerrainHeight(wx, wz);
+
+                    for (let y = 0; y < WORLD_HEIGHT; y++) {
+                        let b = ITEM.AIR;
+                        if (y === 0) b = ITEM.BEDROCK;
+                        else if (y <= 2 && pseudoRandom2D(wx * 2.1 + y, wz * 2.1) < 0.35) b = ITEM.LAVA;
+                        else if (y < surfaceY - 3) {
+                            b = ITEM.STONE;
+                            const r = pseudoRandom2D(wx + y * 13, wz - y * 7);
+                            if (y <= 6 && r < 0.03) b = ITEM.DIAMOND_ORE;
+                            else if (y <= 11 && r < 0.065) b = ITEM.IRON_ORE;
+                            else if (r < 0.095) b = ITEM.COAL_ORE;
+                        } else if (y < surfaceY) {
+                            b = surfaceY <= WATER_LEVEL + 1 ? ITEM.SAND : ITEM.DIRT;
+                        } else if (y === surfaceY) {
+                            b = surfaceY <= WATER_LEVEL + 1 ? ITEM.SAND : ITEM.GRASS;
+                        } else if (y <= WATER_LEVEL) {
+                            b = ITEM.WATER;
+                        }
+                        setLocal(lx, y, lz, b);
+                    }
+                }
+            }
+
+            // עצים בצ'אנק
+            for (let lx = 2; lx < CHUNK_SIZE - 2; lx++) {
+                for (let lz = 2; lz < CHUNK_SIZE - 2; lz++) {
+                    const wx = cx * CHUNK_SIZE + lx;
+                    const wz = cz * CHUNK_SIZE + lz;
+                    const sy = getTerrainHeight(wx, wz);
+                    if (sy > WATER_LEVEL + 1 && pseudoRandom2D(wx * 3.1, wz * 3.1) < 0.025) {
+                        const th = 4 + Math.floor(pseudoRandom2D(wx, wz) * 2);
+                        for (let ty = 1; ty <= th; ty++) setLocal(lx, sy + ty, lz, ITEM.WOOD);
+                        for (let dx = -2; dx <= 2; dx++) {
+                            for (let dz = -2; dz <= 2; dz++) {
+                                for (let dy = th - 1; dy <= th + 1; dy++) {
+                                    if (Math.abs(dx) + Math.abs(dz) + Math.abs(dy - th) <= 3 && getLocal(lx + dx, sy + dy, lz + dz) === ITEM.AIR) {
+                                        setLocal(lx + dx, sy + dy, lz + dz, ITEM.LEAVES);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // החלת שינויי שחקן שמורים לצ'אנק זה
+            for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+                for (let lz = 0; lz < CHUNK_SIZE; lz++) {
+                    const wx = cx * CHUNK_SIZE + lx;
+                    const wz = cz * CHUNK_SIZE + lz;
+                    for (let y = 0; y < WORLD_HEIGHT; y++) {
+                        const pk = posKey(wx, y, wz);
+                        if (worldMods.has(pk)) setLocal(lx, y, lz, worldMods.get(pk));
+                    }
+                }
+            }
+
+            chunks.set(key, data);
+
+            // יצירת כפר גדול ומסודר עם באר, פעמון ואלפקות (בחלק מהצ'אנקים)
+            if (Math.abs(cx % 5) === 1 && Math.abs(cz % 5) === 1 && pseudoRandom2D(cx * 17, cz * 29) < 0.65) {
+                const vx = cx * CHUNK_SIZE + 8;
+                const vz = cz * CHUNK_SIZE + 8;
+                const vy = getTerrainHeight(vx, vz);
+                if (vy > WATER_LEVEL + 1 && !villages.some(v => Math.hypot(v.x - vx, v.z - vz) < 40)) {
+                    buildVillageAt(vx, vy, vz);
+                }
+            }
+
+            // יצירת מקדש עתיק נדיר ורחוק
+            if (Math.abs(cx) >= 5 && Math.abs(cz) >= 5 && Math.abs(cx % 9) === 4 && Math.abs(cz % 9) === 4 && pseudoRandom2D(cx * 41, cz * 53) < 0.4) {
+                const tx = cx * CHUNK_SIZE + 8;
+                const tz = cz * CHUNK_SIZE + 8;
+                const ty = getTerrainHeight(tx, tz);
+                if (ty > WATER_LEVEL + 1 && !temples.some(t => Math.hypot(t.x - tx, t.z - tz) < 80)) {
+                    buildTempleAt(tx, ty, tz);
+                }
+            }
+
+            // זימון מגוון בעלי חיים בצ'אנק החדש
+            const spawnAnimalInChunk = (type, chance) => {
+                if (pseudoRandom2D(cx * 11 + type.length, cz * 13) < chance) {
+                    const ax = cx * CHUNK_SIZE + 3 + Math.floor(pseudoRandom2D(cx, cz + 1) * 10);
+                    const az = cz * CHUNK_SIZE + 3 + Math.floor(pseudoRandom2D(cx + 2, cz) * 10);
+                    const ay = getTerrainHeight(ax, az);
+                    if (ay > WATER_LEVEL) spawnEntity(type, ax + 0.5, ay + 1, az + 0.5);
+                }
+            };
+            spawnAnimalInChunk('sheep', 0.45);
+            spawnAnimalInChunk('cow', 0.42);
+            spawnAnimalInChunk('pig', 0.42);
+            spawnAnimalInChunk('chicken', 0.45);
+            spawnAnimalInChunk('wolf', 0.32);
+            spawnAnimalInChunk('rabbit', 0.38);
+            spawnAnimalInChunk('horse', 0.28);
+            spawnAnimalInChunk('bear', 0.25);
+
+            return data;
+        }
+
+        function getBlock(x, y, z) {
+            x = Math.floor(x); y = Math.floor(y); z = Math.floor(z);
+            if (y < 0 || y >= WORLD_HEIGHT) return ITEM.AIR;
+            const pk = posKey(x, y, z);
+            if (worldMods.has(pk)) return worldMods.get(pk);
+            const cx = Math.floor(x / CHUNK_SIZE);
+            const cz = Math.floor(z / CHUNK_SIZE);
+            const data = generateChunkData(cx, cz);
+            const lx = ((x % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
+            const lz = ((z % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
+            return data[lx + lz * CHUNK_SIZE + y * CHUNK_SIZE * CHUNK_SIZE];
+        }
+
+        function isBlockExposed(x, y, z) {
+            const b = getBlock(x, y, z);
+            if (b === ITEM.AIR) return false;
+            const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+            for (const [dx, dy, dz] of dirs) {
+                const nb = getBlock(x + dx, y + dy, z + dz);
+                if (nb === ITEM.AIR || nb === ITEM.LEAVES || nb === ITEM.TORCH || nb === ITEM.GLASS || (nb === ITEM.WATER && b !== ITEM.WATER)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        const standardBoxGeo = new THREE.BoxGeometry(1, 1, 1);
+        const torchBoxGeo = new THREE.BoxGeometry(0.18, 0.65, 0.18);
+
+        function refreshSingleBlockMesh(x, y, z) {
+            const key = posKey(x, y, z);
+            const old = blockMeshes.get(key);
+            if (old) { scene.remove(old); blockMeshes.delete(key); }
+
+            const b = getBlock(x, y, z);
+            if (b === ITEM.AIR || !isBlockExposed(x, y, z)) return;
+
+            const mat = blockMaterials[b];
+            if (!mat) return;
+            const mesh = new THREE.Mesh(b === ITEM.TORCH ? torchBoxGeo : standardBoxGeo, mat);
+            mesh.position.set(x + 0.5, y + (b === ITEM.TORCH ? 0.325 : 0.5), z + 0.5);
+            scene.add(mesh);
+            blockMeshes.set(key, mesh);
+        }
+
+        function setBlock(x, y, z, id, updateVisuals = true) {
+            x = Math.floor(x); y = Math.floor(y); z = Math.floor(z);
+            if (y < 0 || y >= WORLD_HEIGHT) return;
+            worldMods.set(posKey(x, y, z), id);
+            const cx = Math.floor(x / CHUNK_SIZE);
+            const cz = Math.floor(z / CHUNK_SIZE);
+            const key = chunkKey(cx, cz);
+            if (chunks.has(key)) {
+                const lx = ((x % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
+                const lz = ((z % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
+                chunks.get(key)[lx + lz * CHUNK_SIZE + y * CHUNK_SIZE * CHUNK_SIZE] = id;
+            }
+            if (updateVisuals) {
+                refreshSingleBlockMesh(x, y, z);
+                refreshSingleBlockMesh(x+1, y, z); refreshSingleBlockMesh(x-1, y, z);
+                refreshSingleBlockMesh(x, y+1, z); refreshSingleBlockMesh(x, y-1, z);
+                refreshSingleBlockMesh(x, y, z+1); refreshSingleBlockMesh(x, y, z-1);
+            }
+        }
+
+        function buildVillageAt(vx, vy, vz) {
+            villages.push({ x: vx, y: vy, z: vz });
+
+            // יישור שטח הכפר וסלילת שבילים
+            for (let dx = -12; dx <= 12; dx++) {
+                for (let dz = -12; dz <= 12; dz++) {
+                    for (let y = 1; y < vy; y++) {
+                        const cur = getBlock(vx + dx, y, vz + dz);
+                        if (cur === ITEM.AIR || cur === ITEM.WATER) setBlock(vx + dx, y, vz + dz, ITEM.DIRT, false);
+                    }
+                    const isPath = Math.abs(dx) <= 1 || Math.abs(dz) <= 1;
+                    setBlock(vx + dx, vy, vz + dz, isPath ? ITEM.STONE : ITEM.GRASS, false);
+                    for (let y = vy + 1; y <= vy + 8; y++) {
+                        setBlock(vx + dx, y, vz + dz, ITEM.AIR, false);
+                    }
+                }
+            }
+
+            // באר מים ופעמון במרכז הכיכר
+            for (let dx = -1; dx <= 1; dx++) {
+                for (let dz = -1; dz <= 1; dz++) {
+                    setBlock(vx + dx, vy, vz + dz, ITEM.STONE, false);
+                    if (dx === 0 && dz === 0) {
+                        setBlock(vx, vy, vz, ITEM.WATER, false);
+                        setBlock(vx, vy - 1, vz, ITEM.WATER, false);
+                        setBlock(vx, vy + 3, vz, ITEM.PLANKS, false);
+                        setBlock(vx, vy + 2, vz, ITEM.BELL, false);
+                    } else if (Math.abs(dx) === 1 && Math.abs(dz) === 1) {
+                        setBlock(vx + dx, vy + 1, vz + dz, ITEM.WOOD, false);
+                        setBlock(vx + dx, vy + 2, vz + dz, ITEM.WOOD, false);
+                        setBlock(vx + dx, vy + 3, vz + dz, ITEM.PLANKS, false);
+                    } else {
+                        setBlock(vx + dx, vy + 1, vz + dz, ITEM.STONE, false);
+                    }
+                }
+            }
+
+            // פנסי רחוב
+            [[-4, -4], [4, -4], [-4, 4], [4, 4]].forEach(([lx, lz]) => {
+                setBlock(vx + lx, vy + 1, vz + lz, ITEM.WOOD, false);
+                setBlock(vx + lx, vy + 2, vz + lz, ITEM.WOOD, false);
+                setBlock(vx + lx, vy + 3, vz + lz, ITEM.TORCH, false);
+            });
+
+            // 4 בתי כפריים מאובזרים
+            const houses = [
+                { ox: -10, oz: -10, doorSide: 'south' },
+                { ox: 4, oz: -10, doorSide: 'south' },
+                { ox: -10, oz: 4, doorSide: 'north' },
+                { ox: 4, oz: 4, doorSide: 'north' }
+            ];
+
+            houses.forEach((h, idx) => {
+                const hx = vx + h.ox, hz = vz + h.oz;
+                for (let dx = 0; dx < 6; dx++) {
+                    for (let dz = 0; dz < 6; dz++) {
+                        setBlock(hx + dx, vy, hz + dz, ITEM.PLANKS, false);
+                        for (let dy = 1; dy <= 3; dy++) {
+                            const isCorner = (dx === 0 || dx === 5) && (dz === 0 || dz === 5);
+                            const isWall = dx === 0 || dx === 5 || dz === 0 || dz === 5;
+                            const isDoor = (h.doorSide === 'south' && dz === 5 && dx === 2 && dy <= 2) ||
+                                           (h.doorSide === 'north' && dz === 0 && dx === 2 && dy <= 2);
+                            const isWindow = isWall && !isCorner && !isDoor && dy === 2 && (dx === 2 || dx === 3 || dz === 2 || dz === 3);
+
+                            if (isDoor) setBlock(hx + dx, vy + dy, hz + dz, ITEM.AIR, false);
+                            else if (isCorner) setBlock(hx + dx, vy + dy, hz + dz, ITEM.WOOD, false);
+                            else if (isWindow) setBlock(hx + dx, vy + dy, hz + dz, ITEM.GLASS, false);
+                            else if (isWall) setBlock(hx + dx, vy + dy, hz + dz, ITEM.PLANKS, false);
+                            else setBlock(hx + dx, vy + dy, hz + dz, ITEM.AIR, false);
+                        }
+                        setBlock(hx + dx, vy + 4, hz + dz, ITEM.BRICKS, false);
+                    }
+                }
+                setBlock(hx + 1, vy + 1, hz + 1, ITEM.BED, false);
+                setBlock(hx + 4, vy + 1, hz + 1, idx % 2 === 0 ? ITEM.CRAFTING_TABLE : ITEM.FURNACE, false);
+                setBlock(hx + 4, vy + 1, hz + 4, ITEM.CHEST, false);
+                setBlock(hx + 2, vy + 3, hz + 2, ITEM.TORCH, false);
+                spawnEntity('villager', hx + 2.5, vy + 1.2, hz + 2.5);
+            });
+
+            // חבילות חציר ואלפקות ניטרליות של הכפר
+            setBlock(vx - 6, vy + 1, vz, ITEM.HAY, false);
+            setBlock(vx - 6, vy + 2, vz, ITEM.HAY, false);
+            setBlock(vx + 6, vy + 1, vz, ITEM.HAY, false);
+            spawnEntity('llama', vx - 3.5, vy + 1.2, vz + 2.5);
+            spawnEntity('llama', vx + 3.5, vy + 1.2, vz - 2.5);
+        }
+
+        function buildTempleAt(tx, ty, tz) {
+            temples.push({ x: tx, y: ty, z: tz });
+            for (let level = 0; level < 5; level++) {
+                const r = 5 - level;
+                for (let dx = -r; dx <= r; dx++) {
+                    for (let dz = -r; dz <= r; dz++) {
+                        const isEdge = Math.abs(dx) === r || Math.abs(dz) === r;
+                        if (level === 0) setBlock(tx + dx, ty, tz + dz, ITEM.STONE, false);
+                        if (isEdge || level === 4) {
+                            setBlock(tx + dx, ty + 1 + level, tz + dz, level % 2 === 0 ? ITEM.SAND : ITEM.BRICKS, false);
+                        } else {
+                            setBlock(tx + dx, ty + 1 + level, tz + dz, ITEM.AIR, false);
+                        }
+                    }
+                }
+            }
+            setBlock(tx, ty + 1, tz + 5, ITEM.AIR, false);
+            setBlock(tx, ty + 2, tz + 5, ITEM.AIR, false);
+            setBlock(tx, ty + 1, tz, ITEM.CHEST, false);
+            setBlock(tx - 1, ty + 2, tz, ITEM.TORCH, false);
+            setBlock(tx + 1, ty + 2, tz, ITEM.TORCH, false);
+            spawnEntity('skeleton', tx + 2.5, ty + 1.2, tz - 2.5);
+        }
+
+        let lastChunkUpdateX = 99999, lastChunkUpdateZ = 99999;
+        function updateVisibleChunks(px, pz, force = false) {
+            const pcx = Math.floor(px / CHUNK_SIZE);
+            const pcz = Math.floor(pz / CHUNK_SIZE);
+            if (!force && pcx === lastChunkUpdateX && pcz === lastChunkUpdateZ) return;
+            lastChunkUpdateX = pcx; lastChunkUpdateZ = pcz;
+
+            const maxBlockDist = (RENDER_DIST + 1) * CHUNK_SIZE;
+            for (const [key, mesh] of blockMeshes.entries()) {
+                const [bx, , bz] = key.split(',').map(Number);
+                if (Math.abs(bx - px) > maxBlockDist || Math.abs(bz - pz) > maxBlockDist) {
+                    scene.remove(mesh);
+                    blockMeshes.delete(key);
+                }
+            }
+
+            for (let dx = -RENDER_DIST; dx <= RENDER_DIST; dx++) {
+                for (let dz = -RENDER_DIST; dz <= RENDER_DIST; dz++) {
+                    const cx = pcx + dx, cz = pcz + dz;
+                    generateChunkData(cx, cz);
+                    for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+                        for (let lz = 0; lz < CHUNK_SIZE; lz++) {
+                            const wx = cx * CHUNK_SIZE + lx;
+                            const wz = cz * CHUNK_SIZE + lz;
+                            for (let y = 0; y < WORLD_HEIGHT; y++) {
+                                const pk = posKey(wx, y, wz);
+                                if (!blockMeshes.has(pk) && isBlockExposed(wx, y, wz)) {
+                                    refreshSingleBlockMesh(wx, y, wz);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ==========================================
+        // שחקן, שק 36 מקומות, וזריקת חפצים
+        // ==========================================
+        const player = {
+            pos: new THREE.Vector3(0.5, 16, 0.5),
+            vel: new THREE.Vector3(0, 0, 0),
+            spawnPoint: new THREE.Vector3(0.5, 16, 0.5),
+            yaw: 0, pitch: 0,
+            onGround: false, inWater: false,
+            hp: 20, maxHp: 20,
+            hunger: 20, maxHunger: 20,
+            oxygen: 10, maxOxygen: 10,
+            alive: true, daysSurvived: 1,
+            hurtTimer: 0, hungerTimer: 0, drownTimer: 0,
+            selectedSlot: 0,
+            inventory: new Array(BACKPACK_SIZE).fill(null)
+        };
+
+        function addItemToInventory(id, count = 1) {
+            for (let i = 0; i < BACKPACK_SIZE; i++) {
+                if (player.inventory[i] && player.inventory[i].id === id && player.inventory[i].count < 64) {
+                    const space = 64 - player.inventory[i].count;
+                    const add = Math.min(space, count);
+                    player.inventory[i].count += add;
+                    count -= add;
+                    if (count <= 0) { updateHotbarUI(); updateViewmodelItem(); return true; }
+                }
+            }
+            for (let i = 0; i < BACKPACK_SIZE; i++) {
+                if (!player.inventory[i]) {
+                    const add = Math.min(64, count);
+                    player.inventory[i] = { id, count: add };
+                    count -= add;
+                    if (count <= 0) { updateHotbarUI(); updateViewmodelItem(); return true; }
+                }
+            }
+            updateHotbarUI(); updateViewmodelItem();
+            return false;
+        }
+
+        function countItemInInventory(id) {
+            let total = 0;
+            for (const slot of player.inventory) if (slot && slot.id === id) total += slot.count;
+            return total;
+        }
+
+        function removeItemFromInventory(id, count) {
+            for (let i = BACKPACK_SIZE - 1; i >= 0; i--) {
+                const slot = player.inventory[i];
+                if (slot && slot.id === id) {
+                    const take = Math.min(slot.count, count);
+                    slot.count -= take; count -= take;
+                    if (slot.count <= 0) player.inventory[i] = null;
+                    if (count <= 0) break;
+                }
+            }
+            updateHotbarUI(); updateViewmodelItem();
+        }
+
+        function getPlayerArmorReduction() {
+            let maxArmor = 0;
+            for (const slot of player.inventory) {
+                if (slot && ITEM_INFO[slot.id] && ITEM_INFO[slot.id].armor) {
+                    maxArmor = Math.max(maxArmor, ITEM_INFO[slot.id].armor);
+                }
+            }
+            return maxArmor;
+        }
+
+        function dropItemFromSlot(slotIdx, throwForward = false) {
+            const slot = player.inventory[slotIdx];
+            if (!slot) return;
+            const dropId = slot.id;
+            slot.count--;
+            if (slot.count <= 0) player.inventory[slotIdx] = null;
+
+            const dir = new THREE.Vector3();
+            camera.getWorldDirection(dir);
+            const dropPos = player.pos.clone().add(new THREE.Vector3(0, 1.2, 0)).addScaledVector(dir, throwForward ? 1.6 : 1.1);
+            const itemObj = spawnDroppedItem(dropId, dropPos.x, dropPos.y, dropPos.z, 1);
+            itemObj.pickupDelay = 1.6;
+            if (throwForward) itemObj.vel = dir.multiplyScalar(5.5).add(new THREE.Vector3(0, 2.2, 0));
+
+            playSound('place');
+            showToast(`זרקת ${ITEM_INFO[dropId].name}`);
+            updateHotbarUI();
+            updateViewmodelItem();
+            if (document.getElementById('crafting-modal').style.display === 'flex') renderBackpack();
+        }
+
+        // ==========================================
+        // חיות, כלבים, כפריים ומפלצות (מודלים מרובי-חלקים)
+        // ==========================================
+        const MOB_DEFS = {
+            sheep: { name: 'כבשה', hp: 8, maxHp: 8, hostile: false, neutral: false, speed: 2.0, color: 0xf8fafc, w: 0.7, h: 0.9, drops: [{ id: ITEM.WOOL, count: 2 }, { id: ITEM.RAW_MEAT, count: 1 }] },
+            cow: { name: 'פרה', hp: 10, maxHp: 10, hostile: false, neutral: false, speed: 1.8, color: 0x78350f, w: 0.8, h: 1.1, drops: [{ id: ITEM.LEATHER, count: 2 }, { id: ITEM.RAW_MEAT, count: 2 }] },
+            pig: { name: 'חזיר', hp: 8, maxHp: 8, hostile: false, neutral: false, speed: 2.1, color: 0xf472b6, w: 0.7, h: 0.8, drops: [{ id: ITEM.RAW_MEAT, count: 2 }] },
+            chicken: { name: 'תרנגולת', hp: 5, maxHp: 5, hostile: false, neutral: false, speed: 2.5, color: 0xffffff, w: 0.5, h: 0.65, drops: [{ id: ITEM.FEATHER, count: 2 }, { id: ITEM.RAW_MEAT, count: 1 }] },
+            rabbit: { name: 'ארנב', hp: 4, maxHp: 4, hostile: false, neutral: false, speed: 3.1, color: 0xd6d3d1, w: 0.45, h: 0.55, drops: [{ id: ITEM.LEATHER, count: 1 }] },
+            horse: { name: 'סוס פרא', hp: 16, maxHp: 16, hostile: false, neutral: false, speed: 2.9, color: 0x92400e, w: 0.85, h: 1.45, drops: [{ id: ITEM.LEATHER, count: 3 }] },
+            wolf: { name: 'זאב יער', hp: 12, maxHp: 12, hostile: false, neutral: true, speed: 3.6, dmg: 3, color: 0x94a3b8, w: 0.65, h: 0.85, drops: [{ id: ITEM.BONE, count: 1 }] },
+            bear: { name: 'דוב יער', hp: 22, maxHp: 22, hostile: false, neutral: true, speed: 2.8, dmg: 5, color: 0x451a03, w: 1.0, h: 1.35, drops: [{ id: ITEM.RAW_MEAT, count: 3 }, { id: ITEM.LEATHER, count: 2 }] },
+            llama: { name: 'אלפקת כפר', hp: 15, maxHp: 15, hostile: false, neutral: true, spitAttack: true, speed: 2.3, dmg: 3, color: 0xfef3c7, w: 0.75, h: 1.5, drops: [{ id: ITEM.LEATHER, count: 2 }, { id: ITEM.WOOL, count: 1 }] },
+            villager: { name: 'תושב כפר', hp: 20, maxHp: 20, hostile: false, neutral: true, speed: 1.9, dmg: 3, color: 0x92400e, w: 0.65, h: 1.85, drops: [{ id: ITEM.BREAD, count: 2 }] },
+            zombie: { name: 'זומבי', hp: 16, maxHp: 16, hostile: true, speed: 2.5, dmg: 3, color: 0x166534, w: 0.65, h: 1.85, drops: [{ id: ITEM.RAW_MEAT, count: 1 }, { id: ITEM.IRON_INGOT, count: 1 }] },
+            skeleton: { name: 'שלד קשת', hp: 14, maxHp: 14, hostile: true, ranged: true, speed: 2.3, dmg: 3, color: 0xe2e8f0, w: 0.6, h: 1.85, drops: [{ id: ITEM.BONE, count: 3 }, { id: ITEM.ARROW, count: 3 }] },
+            creeper: { name: 'קריפר', hp: 14, maxHp: 14, hostile: true, speed: 2.7, dmg: 8, color: 0x22c55e, w: 0.65, h: 1.65, drops: [{ id: ITEM.COAL, count: 2 }] },
+            spider: { name: 'עכביש ענק', hp: 12, maxHp: 12, hostile: true, speed: 3.4, dmg: 2, color: 0x1e1b4b, w: 0.9, h: 0.7, drops: [{ id: ITEM.STRING, count: 2 }] }
+        };
+
+        let nextEntityId = 1;
+
+        function createMobMesh(type) {
+            const def = MOB_DEFS[type];
+            const group = new THREE.Group();
+            const mat = new THREE.MeshLambertMaterial({ color: def.color });
+            const eyeMat = new THREE.MeshBasicMaterial({ color: def.hostile ? 0xef4444 : 0x0f172a });
+
+            if (type === 'villager' || type === 'zombie' || type === 'skeleton' || type === 'creeper') {
+                const body = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.9, 0.32), mat);
+                body.position.y = 0.9;
+                group.add(body);
+
+                const headColor = type === 'villager' ? 0xd99b72 : def.color;
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.48, 0.48), new THREE.MeshLambertMaterial({ color: headColor }));
+                head.position.y = 1.6;
+                group.add(head);
+
+                const e1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.05), eyeMat);
+                e1.position.set(-0.12, 1.63, 0.25);
+                const e2 = e1.clone(); e2.position.x = 0.12;
+                group.add(e1, e2);
+
+                if (type === 'villager') {
+                    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.18, 0.12), new THREE.MeshLambertMaterial({ color: 0xb87a52 }));
+                    nose.position.set(0, 1.54, 0.28);
+                    group.add(nose);
+                }
+
+                const leg1 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.5, 0.22), mat);
+                leg1.position.set(-0.14, 0.25, 0);
+                const leg2 = leg1.clone(); leg2.position.x = 0.14;
+                group.add(leg1, leg2);
+                group.userData.legs = [leg1, leg2];
+            } else {
+                const bodyH = def.h * 0.55;
+                const bodyL = def.w * 1.45;
+                const body = new THREE.Mesh(new THREE.BoxGeometry(def.w, bodyH, bodyL), mat);
+                body.position.y = def.h * 0.52;
+                group.add(body);
+
+                const headSize = def.w * 0.65;
+                const head = new THREE.Mesh(new THREE.BoxGeometry(headSize, headSize, headSize), mat);
+                head.position.set(0, type === 'llama' ? def.h * 0.95 : def.h * 0.68, bodyL * 0.55);
+                group.add(head);
+
+                if (type === 'llama') {
+                    const neck = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.6, 0.28), mat);
+                    neck.position.set(0, def.h * 0.75, bodyL * 0.45);
+                    group.add(neck);
+                    const carpet = new THREE.Mesh(new THREE.BoxGeometry(def.w + 0.04, 0.15, bodyL * 0.6), new THREE.MeshLambertMaterial({ color: 0x0284c7 }));
+                    carpet.position.set(0, def.h * 0.72, 0);
+                    group.add(carpet);
+                }
+
+                const e1 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.05), eyeMat);
+                e1.position.set(-headSize * 0.26, head.position.y + 0.04, head.position.z + headSize * 0.51);
+                const e2 = e1.clone(); e2.position.x = headSize * 0.26;
+                group.add(e1, e2);
+
+                const legH = def.h * 0.35;
+                const legs = [];
+                [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([sx, sz]) => {
+                    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, legH, 0.16), mat);
+                    leg.position.set(sx * def.w * 0.32, legH * 0.5, sz * bodyL * 0.34);
+                    group.add(leg);
+                    legs.push(leg);
+                });
+                group.userData.legs = legs;
+
+                if (type === 'wolf') {
+                    const collar = new THREE.Mesh(new THREE.BoxGeometry(headSize + 0.05, 0.1, headSize + 0.05), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+                    collar.position.set(0, head.position.y - headSize * 0.35, head.position.z - 0.05);
+                    collar.visible = false;
+                    group.add(collar);
+                    group.userData.collar = collar;
+                }
+            }
+            return group;
+        }
+
+        function spawnEntity(type, x, y, z) {
+            const def = MOB_DEFS[type];
+            if (!def) return null;
+            const ent = {
+                id: nextEntityId++,
+                type,
+                pos: new THREE.Vector3(x, y, z),
+                vel: new THREE.Vector3(0, 0, 0),
+                yaw: Math.random() * Math.PI * 2,
+                hp: def.hp,
+                maxHp: def.maxHp,
+                tamed: false,
+                aggro: false,
+                aiTimer: Math.random() * 2,
+                attackCooldown: 0,
+                hurtTimer: 0,
+                walkPhase: Math.random() * 6
+            };
+            entities.push(ent);
+            const mesh = createMobMesh(type);
+            mesh.position.copy(ent.pos);
+            scene.add(mesh);
+            mobMeshes.set(ent.id, mesh);
+            return ent;
+        }
+
+        function spawnDroppedItem(id, x, y, z, count = 1) {
+            const itemObj = {
+                id: nextEntityId++,
+                itemId: id,
+                count,
+                pos: new THREE.Vector3(x, y, z),
+                vel: new THREE.Vector3((Math.random() - 0.5) * 2, 2.5, (Math.random() - 0.5) * 2),
+                pickupDelay: 0.4,
+                age: 0
+            };
+            droppedItems.push(itemObj);
+
+            const info = ITEM_INFO[id];
+            const mat = (info && info.isBlock && blockMaterials[id])
+                ? blockMaterials[id]
+                : new THREE.MeshLambertMaterial({ color: info ? info.color : 0xfacc15 });
+            const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 0.32), mat);
+            mesh.position.copy(itemObj.pos);
+            scene.add(mesh);
+            itemMeshes.set(itemObj.id, mesh);
+            return itemObj;
+        }
+
+        function spawnProjectile(ownerType, pos, dir, speed, dmg, color) {
+            const proj = {
+                id: nextEntityId++,
+                ownerType,
+                pos: pos.clone(),
+                vel: dir.clone().normalize().multiplyScalar(speed),
+                dmg,
+                age: 0
+            };
+            projectiles.push(proj);
+            const mesh = new THREE.Mesh(
+                new THREE.BoxGeometry(0.16, 0.16, 0.45),
+                new THREE.MeshBasicMaterial({ color })
+            );
+            mesh.position.copy(proj.pos);
+            mesh.lookAt(proj.pos.clone().add(proj.vel));
+            scene.add(mesh);
+            projectileMeshes.set(proj.id, mesh);
+        }
+
+        // ==========================================
+        // פיזיקה, התנגשויות ו-Raycasting
+        // ==========================================
+        function isSolidBlockAt(x, y, z) {
+            const b = getBlock(x, y, z);
+            return b !== ITEM.AIR && b !== ITEM.WATER && b !== ITEM.LAVA && b !== ITEM.TORCH;
+        }
+
+        function checkBoxCollision(pos, halfW, height) {
+            const minX = Math.floor(pos.x - halfW);
+            const maxX = Math.floor(pos.x + halfW);
+            const minY = Math.floor(pos.y);
+            const maxY = Math.floor(pos.y + height - 0.05);
+            const minZ = Math.floor(pos.z - halfW);
+            const maxZ = Math.floor(pos.z + halfW);
+
+            for (let x = minX; x <= maxX; x++) {
+                for (let y = minY; y <= maxY; y++) {
+                    for (let z = minZ; z <= maxZ; z++) {
+                        if (isSolidBlockAt(x, y, z)) return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        function moveWithCollision(pos, vel, dt, halfW, height) {
+            let onGround = false;
+
+            if (checkBoxCollision(pos, halfW, height)) {
+                pos.x += vel.x * dt;
+                pos.z += vel.z * dt;
+                pos.y += vel.y * dt;
+                return false;
+            }
+
+            pos.x += vel.x * dt;
+            if (checkBoxCollision(pos, halfW, height)) {
+                pos.x -= vel.x * dt;
+                vel.x = 0;
+            }
+
+            pos.z += vel.z * dt;
+            if (checkBoxCollision(pos, halfW, height)) {
+                pos.z -= vel.z * dt;
+                vel.z = 0;
+            }
+
+            pos.y += vel.y * dt;
+            if (checkBoxCollision(pos, halfW, height)) {
+                if (vel.y < 0) onGround = true;
+                pos.y -= vel.y * dt;
+                vel.y = 0;
+            }
+            return onGround;
+        }
+
+        function raycastVoxel(maxDist = 5.5) {
+            const origin = camera.position.clone();
+            const dir = new THREE.Vector3();
+            camera.getWorldDirection(dir);
+
+            const step = 0.05;
+            let prevX = Math.floor(origin.x), prevY = Math.floor(origin.y), prevZ = Math.floor(origin.z);
+
+            for (let d = 0; d <= maxDist; d += step) {
+                const p = origin.clone().addScaledVector(dir, d);
+                const bx = Math.floor(p.x), by = Math.floor(p.y), bz = Math.floor(p.z);
+                const b = getBlock(bx, by, bz);
+                if (b !== ITEM.AIR && b !== ITEM.WATER && b !== ITEM.LAVA) {
+                    return {
+                        x: bx, y: by, z: bz, blockId: b,
+                        nx: prevX - bx, ny: prevY - by, nz: prevZ - bz
+                    };
+                }
+                prevX = bx; prevY = by; prevZ = bz;
+            }
+            return null;
+        }
+
+        function raycastEntity(maxDist = 4.2) {
+            const origin = camera.position.clone();
+            const dir = new THREE.Vector3();
+            camera.getWorldDirection(dir);
+
+            let bestEnt = null;
+            let bestDist = maxDist;
+
+            for (const ent of entities) {
+                const def = MOB_DEFS[ent.type];
+                const center = ent.pos.clone().add(new THREE.Vector3(0, def.h * 0.5, 0));
+                const toEnt = center.clone().sub(origin);
+                const proj = toEnt.dot(dir);
+                if (proj < 0 || proj > bestDist) continue;
+                const perpSq = toEnt.lengthSq() - proj * proj;
+                const radius = Math.max(def.w, def.h * 0.55) * 0.85;
+                if (perpSq <= radius * radius) {
+                    bestDist = proj;
+                    bestEnt = ent;
+                }
+            }
+            return bestEnt;
+        }
+
+        // ==========================================
+        // פעולות שחקן: חציבה, תקיפה, בנייה, אילוף ופעמון
+        // ==========================================
+        let isLeftMouseDown = false;
+        let miningTarget = null;
+        let miningProgress = 0;
+
+        function hurtPlayer(amount, reason = 'נהרגת בקרב') {
+            if (!player.alive || player.hurtTimer > 0) return;
+            const reduced = Math.max(1, Math.round(amount * (1 - getPlayerArmorReduction())));
+            player.hp = Math.max(0, player.hp - reduced);
+            player.hurtTimer = 0.55;
+            playSound('hurt');
+            updateSurvivalHUD();
+
+            if (player.hp <= 0) {
+                player.alive = false;
+                document.exitPointerLock?.();
+                document.getElementById('death-reason').textContent = reason;
+                document.getElementById('death-stats').textContent = `שרדת ${player.daysSurvived} ימים בעולם.`;
+                document.getElementById('death-overlay').style.display = 'flex';
+            }
+        }
+
+        function damageEntity(ent, dmg) {
+            const def = MOB_DEFS[ent.type];
+            ent.hp -= dmg;
+            ent.hurtTimer = 0.35;
+            playSound('hit');
+
+            // יצורים ניטרליים (אלפקה, דוב, זאב לא מאולף, וויליג'ר) תוקפים בחזרה רק אם מרביצים להם!
+            if (def.neutral && !ent.tamed) {
+                ent.aggro = true;
+                if (ent.type === 'villager') {
+                    entities.forEach(other => {
+                        if (other.type === 'villager' && other.pos.distanceTo(ent.pos) < 18) other.aggro = true;
+                    });
+                    showToast('⚠️ הכפרי כועס ותוקף בחזרה!');
+                } else if (ent.type === 'llama') {
+                    showToast('🦙 האלפקה התרגזה ועומדת לירוק עליך!');
+                } else if (ent.type === 'bear') {
+                    showToast('🐻 הדוב התעצבן ותוקף בחזרה!');
+                }
+            }
+
+            // כלבים מאולפים עוזרים להילחם
+            if (!ent.tamed) {
+                entities.forEach(ally => {
+                    if (ally.tamed && ally.pos.distanceTo(player.pos) < 18) ally.targetEnt = ent;
+                });
+            }
+
+            // דחיפה אחורה
+            const push = ent.pos.clone().sub(player.pos).setY(0).normalize();
+            ent.vel.x = push.x * 5;
+            ent.vel.z = push.z * 5;
+            ent.vel.y = 3.2;
+
+            if (ent.hp <= 0) {
+                if (def.drops) {
+                    def.drops.forEach(d => {
+                        const qty = Math.max(1, Math.floor(Math.random() * d.count) + 1);
+                        spawnDroppedItem(d.id, ent.pos.x, ent.pos.y + 0.5, ent.pos.z, qty);
+                    });
+                }
+                const mesh = mobMeshes.get(ent.id);
+                if (mesh) { scene.remove(mesh); mobMeshes.delete(ent.id); }
+                entities = entities.filter(e => e.id !== ent.id);
+            }
+        }
+
+        function handleLeftClickAction() {
+            swingTimer = 0.25;
+            const hitEnt = raycastEntity(4.2);
+            if (hitEnt) {
+                const slot = player.inventory[player.selectedSlot];
+                const info = slot ? ITEM_INFO[slot.id] : null;
+                const dmg = (info && info.dmg) ? info.dmg : 2;
+                damageEntity(hitEnt, dmg);
+                return;
+            }
+        }
+
+        function handleRightClickAction() {
+            swingTimer = 0.25;
+            const slot = player.inventory[player.selectedSlot];
+            const info = slot ? ITEM_INFO[slot.id] : null;
+
+            // אינטראקציה עם יצור קרוב (אילוף זאב בעצם / מסחר עם כפרי)
+            const targetEnt = raycastEntity(4.0);
+            if (targetEnt) {
+                if (targetEnt.type === 'wolf' && !targetEnt.tamed && slot && slot.id === ITEM.BONE) {
+                    removeItemFromInventory(ITEM.BONE, 1);
+                    if (Math.random() < 0.7) {
+                        targetEnt.tamed = true;
+                        targetEnt.aggro = false;
+                        targetEnt.hp = targetEnt.maxHp;
+                        const mesh = mobMeshes.get(targetEnt.id);
+                        if (mesh && mesh.userData.collar) mesh.userData.collar.visible = true;
+                        playSound('eat');
+                        showToast('🐶 אילפת כלב נאמן! הוא ילך איתך ויגן עליך!');
+                    } else {
+                        showToast('🦴 הזאב אכל את העצם... נסה שוב!');
+                    }
+                    return;
+                }
+                if (targetEnt.type === 'villager') {
+                    if (targetEnt.aggro) {
+                        showToast('😠 הכפרי כועס עליך ולא מוכן לסחור!');
+                    } else {
+                        openStationModal('villager');
+                    }
+                    return;
+                }
+            }
+
+            // ירי בקשת
+            if (slot && slot.id === ITEM.BOW) {
+                if (countItemInInventory(ITEM.ARROW) > 0) {
+                    removeItemFromInventory(ITEM.ARROW, 1);
+                    const dir = new THREE.Vector3();
+                    camera.getWorldDirection(dir);
+                    spawnProjectile('player', camera.position.clone().addScaledVector(dir, 0.7), dir, 22, 8, 0xfacc15);
+                    playSound('hit');
+                } else {
+                    showToast('🏹 אין לך חצים בשק!');
+                }
+                return;
+            }
+
+            // אכילת מזון
+            if (info && info.food && player.hunger < player.maxHunger) {
+                removeItemFromInventory(slot.id, 1);
+                player.hunger = Math.min(player.maxHunger, player.hunger + info.food);
+                if (info.heal) player.hp = Math.min(player.maxHp, player.hp + info.heal);
+                playSound('eat');
+                updateSurvivalHUD();
+                showToast(`אכלת ${info.name}!`);
+                return;
+            }
+
+            // אינטראקציה עם בלוק מיוחד או הנחת בלוק
+            const hit = raycastVoxel(5.5);
+            if (hit) {
+                if (hit.blockId === ITEM.CRAFTING_TABLE) { openStationModal('table'); return; }
+                if (hit.blockId === ITEM.FURNACE) { openStationModal('furnace'); return; }
+                if (hit.blockId === ITEM.BED) {
+                    player.spawnPoint.set(hit.x + 0.5, hit.y + 1.2, hit.z + 0.5);
+                    const sunAngle = (worldTime / DAY_LENGTH) * Math.PI * 2;
+                    const sunY = Math.sin(sunAngle);
+                    if (sunY <= 0.1) {
+                        const currentDay = Math.floor(worldTime / DAY_LENGTH);
+                        worldTime = (currentDay + 1) * DAY_LENGTH + DAY_LENGTH * 0.15;
+                        player.hp = Math.min(player.maxHp, player.hp + 6);
+                        updateSurvivalHUD();
+                        playSound('eat');
+                        showToast('💤 ישנת טוב! בוקר טוב, נקודת החזרה נשמרה!');
+                    } else {
+                        showToast('🛏️ נקודת החזרה נשמרה! (אפשר לישון רק בלילה)');
+                    }
+                    return;
+                }
+                if (hit.blockId === ITEM.BELL) {
+                    playSound('bell');
+                    showToast('🔔 צלצלת בפעמון הכפר! הכפריים מתאספים לכיכר');
+                    entities.forEach(e => {
+                        if (e.type === 'villager' && e.pos.distanceTo(player.pos) < 35) {
+                            e.gatherTarget = new THREE.Vector3(hit.x + 0.5, hit.y, hit.z + 0.5);
+                        }
+                    });
+                    return;
+                }
+                if (hit.blockId === ITEM.CHEST) {
+                    setBlock(hit.x, hit.y, hit.z, ITEM.AIR);
+                    const rewards = [ITEM.DIAMOND, ITEM.IRON_INGOT, ITEM.GOLDEN_APPLE, ITEM.BREAD, ITEM.ARROW];
+                    const chosen = rewards[Math.floor(Math.random() * rewards.length)];
+                    spawnDroppedItem(chosen, hit.x + 0.5, hit.y + 0.5, hit.z + 0.5, 2);
+                    playSound('break');
+                    showToast('📦 פתחת תיבת אוצר!');
+                    return;
+                }
+
+                // הנחת בלוק חדש
+                if (info && info.isBlock && slot.id !== ITEM.WATER && slot.id !== ITEM.LAVA) {
+                    const px = hit.x + hit.nx, py = hit.y + hit.ny, pz = hit.z + hit.nz;
+                    const pBoxMinX = player.pos.x - 0.32, pBoxMaxX = player.pos.x + 0.32;
+                    const pBoxMinY = player.pos.y, pBoxMaxY = player.pos.y + 1.75;
+                    const pBoxMinZ = player.pos.z - 0.32, pBoxMaxZ = player.pos.z + 0.32;
+                    const overlapsPlayer = (px + 1 > pBoxMinX && px < pBoxMaxX && py + 1 > pBoxMinY && py < pBoxMaxY && pz + 1 > pBoxMinZ && pz < pBoxMaxZ);
+
+                    if (!overlapsPlayer && getBlock(px, py, pz) === ITEM.AIR) {
+                        setBlock(px, py, pz, slot.id);
+                        removeItemFromInventory(slot.id, 1);
+                        playSound('place');
+                    }
+                }
+            }
+        }
+
+        // ==========================================
+        // עדכון לולאת משחק, שחייה/טביעה, לבה, יצורים וכלבים
+        // ==========================================
+        const keys = {};
+        let prevTime = performance.now();
+
+        function updateGame(dt) {
+            if (!player.alive) return;
+
+            // מחזור יום ולילה
+            worldTime = (worldTime + dt) % DAY_LENGTH;
+            const dayProgress = worldTime / DAY_LENGTH;
+            const sunAngle = dayProgress * Math.PI * 2;
+            const sunY = Math.sin(sunAngle);
+            const isNight = sunY < -0.1;
+
+            player.daysSurvived = Math.floor(worldTime / DAY_LENGTH) + 1;
+            const phaseText = sunY > 0.35 ? '☀️ יום' : (sunY > -0.1 ? '🌅 שקיעה' : '🌙 לילה');
+            document.getElementById('time-display').textContent = `יום ${player.daysSurvived} - ${phaseText}`;
+
+            const skyDay = new THREE.Color(0x7dd3fc);
+            const skyNight = new THREE.Color(0x090d16);
+            const skyFactor = Math.max(0, Math.min(1, (sunY + 0.25) * 1.4));
+            const curSky = skyNight.clone().lerp(skyDay, skyFactor);
+            scene.background.copy(curSky);
+            scene.fog.color.copy(curSky);
+            ambientLight.intensity = 0.25 + skyFactor * 0.45;
+            sunLight.intensity = Math.max(0.1, skyFactor * 0.9);
+
+            sunDisc.position.set(player.pos.x + Math.cos(sunAngle) * 75, sunY * 75, player.pos.z - 25);
+            sunDisc.lookAt(camera.position);
+            moonDisc.position.set(player.pos.x - Math.cos(sunAngle) * 75, -sunY * 75, player.pos.z - 25);
+            moonDisc.lookAt(camera.position);
+
+            // זימון מפלצות בלילה
+            if (isNight && entities.filter(e => MOB_DEFS[e.type].hostile).length < 10 && Math.random() < dt * 0.45) {
+                const ang = Math.random() * Math.PI * 2;
+                const dist = 16 + Math.random() * 14;
+                const mx = Math.floor(player.pos.x + Math.cos(ang) * dist);
+                const mz = Math.floor(player.pos.z + Math.sin(ang) * dist);
+                const my = getTerrainHeight(mx, mz);
+                if (my > WATER_LEVEL) {
+                    const mTypes = ['zombie', 'skeleton', 'creeper', 'spider'];
+                    spawnEntity(mTypes[Math.floor(Math.random() * mTypes.length)], mx + 0.5, my + 1, mz + 0.5);
+                }
+            }
+
+            // תנועת שחקן, בדיקת מים/טביעה ולבה
+            const forward = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+            const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+            const moveDir = new THREE.Vector3();
+            if (keys['KeyW'] || keys['ArrowUp']) moveDir.add(forward);
+            if (keys['KeyS'] || keys['ArrowDown']) moveDir.sub(forward);
+            if (keys['KeyD'] || keys['ArrowRight']) moveDir.add(right);
+            if (keys['KeyA'] || keys['ArrowLeft']) moveDir.sub(right);
+            if (moveDir.lengthSq() > 0) moveDir.normalize();
+
+            const speed = (keys['ShiftLeft'] || keys['ShiftRight']) ? 7.2 : 4.8;
+            const feetBlock = getBlock(player.pos.x, player.pos.y + 0.2, player.pos.z);
+            const headBlock = getBlock(player.pos.x, player.pos.y + 1.62, player.pos.z);
+            const headSubmerged = (headBlock === ITEM.WATER) || (player.pos.y + 1.62 <= WATER_LEVEL + 0.95 && (feetBlock === ITEM.WATER || headBlock === ITEM.WATER));
+            player.inWater = (feetBlock === ITEM.WATER || headSubmerged);
+
+            // בדיקת לבה רותחת!
+            if (feetBlock === ITEM.LAVA || headBlock === ITEM.LAVA) {
+                hurtPlayer(5, 'נשרפת בלבה רותחת!');
+            }
+
+            // חמצן וטביעה במים (עם עדכון מיידי של תצוגת הבועות)
+            const prevOxygenCeil = Math.ceil(player.oxygen);
+            if (headSubmerged) {
+                player.oxygen = Math.max(0, player.oxygen - dt * 1.15);
+                if (player.oxygen <= 0) {
+                    player.drownTimer += dt;
+                    if (player.drownTimer >= 1.0) {
+                        player.drownTimer = 0;
+                        hurtPlayer(2, 'טבעת במצולות!');
+                    }
+                }
+            } else {
+                player.oxygen = Math.min(player.maxOxygen, player.oxygen + dt * 3.5);
+                player.drownTimer = 0;
+            }
+            if (Math.ceil(player.oxygen) !== prevOxygenCeil || headSubmerged) {
+                updateSurvivalHUD();
+            }
+
+            if (player.inWater) {
+                player.vel.x = moveDir.x * speed * 0.65;
+                player.vel.z = moveDir.z * speed * 0.65;
+                if (keys['Space']) {
+                    player.vel.y = 4.2;
+                } else {
+                    player.vel.y = player.oxygen <= 0 ? -2.2 : -1.2;
+                }
+            } else {
+                player.vel.x = moveDir.x * speed;
+                player.vel.z = moveDir.z * speed;
+                if (keys['Space'] && player.onGround) {
+                    player.vel.y = 7.8;
+                    player.onGround = false;
+                }
+                player.vel.y -= 22 * dt;
+            }
+
+            player.onGround = moveWithCollision(player.pos, player.vel, dt, 0.32, 1.75);
+            if (player.pos.y < -5) hurtPlayer(20, 'נפלת אל מחוץ לעולם!');
+
+            camera.position.set(player.pos.x, player.pos.y + 1.62, player.pos.z);
+            camera.rotation.y = player.yaw;
+            camera.rotation.x = player.pitch;
+
+            // אנימציית יד
+            if (swingTimer > 0) {
+                swingTimer -= dt;
+                handGroup.rotation.x = -Math.sin((0.25 - swingTimer) * Math.PI * 4) * 0.65;
+            } else {
+                handGroup.rotation.x = 0;
+            }
+
+            // גוון מסך (מתחת למים / פגיעה)
+            const tint = document.getElementById('screen-tint');
+            if (player.hurtTimer > 0) {
+                player.hurtTimer -= dt;
+                tint.style.backgroundColor = 'rgba(220, 38, 38, 0.32)';
+            } else if (headSubmerged) {
+                tint.style.backgroundColor = 'rgba(14, 116, 144, 0.38)';
+            } else {
+                tint.style.backgroundColor = 'transparent';
+            }
+
+            // רעב והתאוששות חיים
+            player.hungerTimer += dt;
+            if (player.hungerTimer >= 18) {
+                player.hungerTimer = 0;
+                if (player.hunger > 0) player.hunger--;
+                else hurtPlayer(1, 'גוועת ברעב!');
+                if (player.hunger >= 16 && player.hp < player.maxHp) player.hp++;
+                updateSurvivalHUD();
+            }
+
+            // חציבת בלוקים בלחיצה ממושכת
+            const hit = raycastVoxel(5.5);
+            if (hit) {
+                selectionBox.visible = true;
+                selectionBox.position.set(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5);
+            } else {
+                selectionBox.visible = false;
+            }
+
+            const miningBar = document.getElementById('mining-bar-container');
+            if (isLeftMouseDown && hit && !raycastEntity(4.2)) {
+                const info = ITEM_INFO[hit.blockId];
+                if (info && info.hardness < 90) {
+                    if (!miningTarget || miningTarget.x !== hit.x || miningTarget.y !== hit.y || miningTarget.z !== hit.z) {
+                        miningTarget = { x: hit.x, y: hit.y, z: hit.z };
+                        miningProgress = 0;
+                    }
+                    const slot = player.inventory[player.selectedSlot];
+                    const tool = slot ? ITEM_INFO[slot.id] : null;
+                    let mult = 1.0;
+                    if (tool && tool.toolType === 'pickaxe' && (hit.blockId === ITEM.STONE || hit.blockId === ITEM.COAL_ORE || hit.blockId === ITEM.IRON_ORE || hit.blockId === ITEM.DIAMOND_ORE || hit.blockId === ITEM.FURNACE)) mult = tool.speed;
+                    if (tool && tool.toolType === 'axe' && (hit.blockId === ITEM.WOOD || hit.blockId === ITEM.PLANKS)) mult = tool.speed;
+
+                    miningProgress += (dt * mult) / info.hardness;
+                    miningBar.style.display = 'block';
+                    document.getElementById('mining-bar-fill').style.width = `${Math.min(100, miningProgress * 100)}%`;
+
+                    if (miningProgress >= 1) {
+                        const brokenId = hit.blockId;
+                        // אם חופרים מתחת לפני המים, הבלוק מתמלא מיד במים!
+                        const replacement = (hit.y <= WATER_LEVEL && (
+                            getBlock(hit.x + 1, hit.y, hit.z) === ITEM.WATER ||
+                            getBlock(hit.x - 1, hit.y, hit.z) === ITEM.WATER ||
+                            getBlock(hit.x, hit.y, hit.z + 1) === ITEM.WATER ||
+                            getBlock(hit.x, hit.y, hit.z - 1) === ITEM.WATER ||
+                            getBlock(hit.x, hit.y + 1, hit.z) === ITEM.WATER
+                        )) ? ITEM.WATER : ITEM.AIR;
+
+                        setBlock(hit.x, hit.y, hit.z, replacement);
+                        playSound('break');
+
+                        const canHarvest = !info.reqPickaxe || (tool && tool.toolType === 'pickaxe' && tool.tier >= info.reqPickaxe);
+                        if (canHarvest) {
+                            const dropId = info.drop !== undefined ? info.drop : brokenId;
+                            if (dropId !== ITEM.AIR) spawnDroppedItem(dropId, hit.x + 0.5, hit.y + 0.5, hit.z + 0.5, 1);
+                        }
+                        miningTarget = null;
+                        miningProgress = 0;
+                        miningBar.style.display = 'none';
+                    }
+                }
+            } else {
+                miningTarget = null;
+                miningProgress = 0;
+                miningBar.style.display = 'none';
+            }
+
+            // עדכון יצורים, כלבים מאולפים ואלפקות
+            const tamedDogs = entities.filter(e => e.tamed);
+            entities.forEach(ent => {
+                const def = MOB_DEFS[ent.type];
+                const mesh = mobMeshes.get(ent.id);
+                if (!mesh) return;
+
+                ent.attackCooldown = Math.max(0, ent.attackCooldown - dt);
+                ent.hurtTimer = Math.max(0, ent.hurtTimer - dt);
+
+                const distToPlayer = ent.pos.distanceTo(player.pos);
+                let moveVec = new THREE.Vector3();
+
+                if (ent.tamed) {
+                    // כלב מאולף: מיקום ייחודי במעגל סביב השחקן + דחייה מכלבים אחרים כדי שלא ייתקעו!
+                    const dogIdx = tamedDogs.indexOf(ent);
+                    const angleOffset = (dogIdx * (Math.PI * 2 / Math.max(1, tamedDogs.length))) + 0.8;
+                    const followGoal = new THREE.Vector3(
+                        player.pos.x + Math.cos(angleOffset) * 2.4,
+                        player.pos.y,
+                        player.pos.z + Math.sin(angleOffset) * 2.4
+                    );
+
+                    if (ent.targetEnt && ent.targetEnt.hp > 0) {
+                        const toT = ent.targetEnt.pos.clone().sub(ent.pos).setY(0);
+                        if (toT.length() > 1.3) moveVec.copy(toT.normalize());
+                        else if (ent.attackCooldown <= 0) {
+                            damageEntity(ent.targetEnt, 5);
+                            ent.attackCooldown = 0.9;
+                        }
+                    } else if (distToPlayer > 22) {
+                        ent.pos.copy(followGoal).setY(player.pos.y + 0.5);
+                    } else if (ent.pos.distanceTo(followGoal) > 1.4) {
+                        moveVec.copy(followGoal.sub(ent.pos).setY(0).normalize());
+                    }
+
+                    // הפרדה פיזית בין כלבים מאולפים
+                    tamedDogs.forEach(otherDog => {
+                        if (otherDog.id !== ent.id) {
+                            const sep = ent.pos.clone().sub(otherDog.pos).setY(0);
+                            const d = sep.length();
+                            if (d > 0.01 && d < 1.3) moveVec.add(sep.normalize().multiplyScalar(1.5));
+                        }
+                    });
+                } else if (def.hostile || (def.neutral && ent.aggro)) {
+                    // מפלצת או יצור ניטרלי שהרביצו לו (אלפקה, דוב, כפרי, זאב)
+                    if (distToPlayer < 20) {
+                        const toP = player.pos.clone().sub(ent.pos).setY(0);
+                        const d = toP.length();
+                        if (def.spitAttack) {
+                            // אלפקה יורקת רק כשהיא כועסת (aggro), מכל טווח עד 15 מטר!
+                            if (d > 4.2) moveVec.copy(toP.normalize());
+                            ent.yaw = Math.atan2(toP.x, toP.z);
+                            if (d < 15 && ent.attackCooldown <= 0) {
+                                const aim = player.pos.clone().add(new THREE.Vector3(0, 1.1, 0)).sub(ent.pos.clone().add(new THREE.Vector3(0, 1.3, 0)));
+                                spawnProjectile('mob', ent.pos.clone().add(new THREE.Vector3(0, 1.3, 0)), aim, 13, def.dmg || 3, 0xe0f2fe);
+                                ent.attackCooldown = 1.6;
+                                playSound('hit');
+                            }
+                        } else if (def.ranged) {
+                            if (d > 7) moveVec.copy(toP.normalize());
+                            ent.yaw = Math.atan2(toP.x, toP.z);
+                            if (d < 16 && ent.attackCooldown <= 0) {
+                                const aim = player.pos.clone().add(new THREE.Vector3(0, 1.1, 0)).sub(ent.pos.clone().add(new THREE.Vector3(0, 1.4, 0)));
+                                spawnProjectile('mob', ent.pos.clone().add(new THREE.Vector3(0, 1.4, 0)), aim, 15, def.dmg || 3, 0xf8fafc);
+                                ent.attackCooldown = 2.0;
+                            }
+                        } else {
+                            if (d > 1.35) {
+                                moveVec.copy(toP.normalize());
+                            } else if (ent.attackCooldown <= 0) {
+                                hurtPlayer(def.dmg || 3, `נהרגת על ידי ${def.name}!`);
+                                ent.attackCooldown = 1.1;
+                            }
+                        }
+                    }
+                } else {
+                    // שיטוט רגוע לחיות שלוות וליצורים ניטרליים שלא הותקפו
+                    ent.aiTimer -= dt;
+                    if (ent.aiTimer <= 0) {
+                        ent.aiTimer = 2 + Math.random() * 3;
+                        ent.wanderDir = Math.random() < 0.65
+                            ? new THREE.Vector3(Math.cos(Math.random() * 6.28), 0, Math.sin(Math.random() * 6.28))
+                            : new THREE.Vector3();
+                    }
+                    if (ent.gatherTarget) {
+                        const toG = ent.gatherTarget.clone().sub(ent.pos).setY(0);
+                        if (toG.length() > 2.5) moveVec.copy(toG.normalize());
+                        else ent.gatherTarget = null;
+                    } else if (ent.wanderDir) {
+                        moveVec.copy(ent.wanderDir);
+                    }
+                }
+
+                if (moveVec.lengthSq() > 0.01) {
+                    moveVec.normalize();
+                    ent.vel.x = moveVec.x * def.speed;
+                    ent.vel.z = moveVec.z * def.speed;
+                    ent.yaw = Math.atan2(moveVec.x, moveVec.z);
+                    ent.walkPhase += dt * 9;
+
+                    // קפיצה מעל מדרגה
+                    const frontX = ent.pos.x + moveVec.x * 0.65;
+                    const frontZ = ent.pos.z + moveVec.z * 0.65;
+                    if (isSolidBlockAt(frontX, ent.pos.y + 0.2, frontZ) && !isSolidBlockAt(frontX, ent.pos.y + 1.2, frontZ) && ent.onGround) {
+                        ent.vel.y = 6.8;
+                    }
+                } else {
+                    ent.vel.x *= 0.8;
+                    ent.vel.z *= 0.8;
+                }
+
+                const inWaterMob = getBlock(ent.pos.x, ent.pos.y + 0.3, ent.pos.z) === ITEM.WATER;
+                if (inWaterMob) ent.vel.y = 2.2;
+                else ent.vel.y -= 20 * dt;
+
+                ent.onGround = moveWithCollision(ent.pos, ent.vel, dt, def.w * 0.45, def.h);
+                mesh.position.copy(ent.pos);
+                mesh.rotation.y = ent.yaw;
+
+                if (mesh.userData.legs) {
+                    mesh.userData.legs.forEach((leg, i) => {
+                        leg.rotation.x = Math.sin(ent.walkPhase + (i % 2 === 0 ? 0 : Math.PI)) * 0.45;
+                    });
+                }
+            });
+
+            // עדכון קליעים / יריקות אלפקה / חצים
+            for (let i = projectiles.length - 1; i >= 0; i--) {
+                const p = projectiles[i];
+                p.age += dt;
+                p.vel.y -= 6 * dt;
+                p.pos.addScaledVector(p.vel, dt);
+                const mesh = projectileMeshes.get(p.id);
+                if (mesh) mesh.position.copy(p.pos);
+
+                let hitSomething = false;
+                if (isSolidBlockAt(p.pos.x, p.pos.y, p.pos.z) || p.age > 4) hitSomething = true;
+
+                if (!hitSomething && p.ownerType === 'mob') {
+                    if (p.pos.distanceTo(player.pos.clone().add(new THREE.Vector3(0, 1.0, 0))) < 0.85) {
+                        hurtPlayer(p.dmg, 'נפגעת מיריקה / חץ!');
+                        hitSomething = true;
+                    }
+                } else if (!hitSomething && p.ownerType === 'player') {
+                    for (const ent of entities) {
+                        if (p.pos.distanceTo(ent.pos.clone().add(new THREE.Vector3(0, 0.8, 0))) < 0.9) {
+                            damageEntity(ent, p.dmg);
+                            hitSomething = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (hitSomething) {
+                    if (mesh) { scene.remove(mesh); projectileMeshes.delete(p.id); }
+                    projectiles.splice(i, 1);
+                }
+            }
+
+            // עדכון חפצים שנפלו ואיסופם
+            for (let i = droppedItems.length - 1; i >= 0; i--) {
+                const item = droppedItems[i];
+                item.age += dt;
+                item.pickupDelay = Math.max(0, item.pickupDelay - dt);
+                item.vel.y -= 16 * dt;
+                moveWithCollision(item.pos, item.vel, dt, 0.16, 0.32);
+
+                const mesh = itemMeshes.get(item.id);
+                if (mesh) {
+                    mesh.position.set(item.pos.x, item.pos.y + 0.2 + Math.sin(item.age * 4) * 0.08, item.pos.z);
+                    mesh.rotation.y += dt * 2.2;
+                }
+
+                if (item.pickupDelay <= 0 && item.pos.distanceTo(player.pos.clone().add(new THREE.Vector3(0, 0.7, 0))) < 1.65) {
+                    if (addItemToInventory(item.itemId, item.count)) {
+                        playSound('eat');
+                        if (mesh) { scene.remove(mesh); itemMeshes.delete(item.id); }
+                        droppedItems.splice(i, 1);
+                    }
+                }
+            }
+
+            // עדכון צ'אנקים ו-HUD
+            updateVisibleChunks(player.pos.x, player.pos.z);
+            document.getElementById('coords-display').textContent = `${Math.floor(player.pos.x)}, ${Math.floor(player.pos.y)}, ${Math.floor(player.pos.z)}`;
+            document.getElementById('armor-display').textContent = `🛡️ הגנה: ${Math.round(getPlayerArmorReduction() * 100)}%`;
+
+            if (villages.length > 0) {
+                let nearest = villages[0];
+                let minD = Math.hypot(nearest.x - player.pos.x, nearest.z - player.pos.z);
+                villages.forEach(v => {
+                    const d = Math.hypot(v.x - player.pos.x, v.z - player.pos.z);
+                    if (d < minD) { minD = d; nearest = v; }
+                });
+                document.getElementById('village-hint').textContent = `🧭 כפר קרוב: ${Math.round(minD)} מ' (${nearest.x}, ${nearest.z})`;
+            }
+
+            // פרומפט אינטראקציה
+            const promptEl = document.getElementById('interact-prompt');
+            const lookEnt = raycastEntity(4.0);
+            if (lookEnt && lookEnt.type === 'villager') {
+                promptEl.style.display = 'block';
+                promptEl.textContent = lookEnt.aggro ? '😠 הכפרי כועס!' : 'לחץ F או קליק ימני לסחר עם הכפרי';
+            } else if (lookEnt && lookEnt.type === 'wolf' && !lookEnt.tamed) {
+                promptEl.style.display = 'block';
+                promptEl.textContent = 'החזק עצם ולחץ קליק ימני לאילוף הזאב 🦴';
+            } else if (hit && hit.blockId === ITEM.BELL) {
+                promptEl.style.display = 'block';
+                promptEl.textContent = 'לחץ קליק ימני לצלצול בפעמון הכפר 🔔';
+            } else {
+                promptEl.style.display = 'none';
+            }
+        }
+
+        // ==========================================
+        // ממשק משתמש (Hotbar, שק, יצירה, תנור ומסחר)
+        // ==========================================
+        function showToast(msg) {
+            const el = document.getElementById('toast-msg');
+            el.textContent = msg;
+            el.style.opacity = '1';
+            clearTimeout(el._timer);
+            el._timer = setTimeout(() => { el.style.opacity = '0'; }, 2400);
+        }
+
+        function updateSurvivalHUD() {
+            const hb = document.getElementById('health-bar');
+            const fb = document.getElementById('hunger-bar');
+            const ob = document.getElementById('oxygen-row');
+
+            hb.innerHTML = '';
+            for (let i = 0; i < 10; i++) {
+                const span = document.createElement('span');
+                span.className = 'stat-icon' + (player.hp >= (i + 1) * 2 - 1 ? '' : ' empty');
+                span.textContent = '❤️';
+                hb.appendChild(span);
+            }
+
+            fb.innerHTML = '';
+            for (let i = 0; i < 10; i++) {
+                const span = document.createElement('span');
+                span.className = 'stat-icon' + (player.hunger >= (i + 1) * 2 - 1 ? '' : ' empty');
+                span.textContent = '🍖';
+                fb.appendChild(span);
+            }
+
+            if (player.oxygen < player.maxOxygen) {
+                ob.style.display = 'flex';
+                ob.innerHTML = '';
+                const filledBubbles = Math.ceil(player.oxygen);
+                for (let i = 0; i < 10; i++) {
+                    const span = document.createElement('span');
+                    span.className = 'stat-icon' + (filledBubbles >= i + 1 ? '' : ' empty');
+                    span.textContent = '🫧';
+                    ob.appendChild(span);
+                }
+            } else {
+                ob.style.display = 'none';
+            }
+        }
+
+        function renderSlotVisual(slot, container) {
+            if (!slot) return;
+            const info = ITEM_INFO[slot.id];
+            const iconDiv = document.createElement('div');
+            iconDiv.className = 'slot-icon';
+            if (info && info.isBlock && blockIconUrls[slot.id]) {
+                iconDiv.style.backgroundImage = `url(${blockIconUrls[slot.id]})`;
+                iconDiv.style.backgroundSize = 'cover';
+            } else {
+                iconDiv.style.backgroundColor = info ? info.color : '#334155';
+                iconDiv.textContent = info ? info.icon : '?';
+            }
+            container.appendChild(iconDiv);
+
+            if (slot.count > 1) {
+                const cnt = document.createElement('span');
+                cnt.className = 'slot-count';
+                cnt.textContent = slot.count;
+                container.appendChild(cnt);
+            }
+        }
+
+        function updateHotbarUI() {
+            const hb = document.getElementById('hotbar');
+            hb.innerHTML = '';
+            for (let i = 0; i < HOTBAR_SIZE; i++) {
+                const div = document.createElement('div');
+                div.className = 'hotbar-slot' + (i === player.selectedSlot ? ' active' : '');
+                const key = document.createElement('span');
+                key.className = 'slot-key';
+                key.textContent = i + 1;
+                div.appendChild(key);
+                renderSlotVisual(player.inventory[i], div);
+                div.onclick = () => {
+                    player.selectedSlot = i;
+                    updateHotbarUI();
+                    updateViewmodelItem();
+                };
+                hb.appendChild(div);
+            }
+            const sel = player.inventory[player.selectedSlot];
+            document.getElementById('selected-block-name').textContent = sel ? ITEM_INFO[sel.id].name : 'ידיים ריקות';
+        }
+
+        function renderBackpack() {
+            const grid = document.getElementById('backpack-grid');
+            grid.innerHTML = '';
+            let used = 0;
+            for (let i = 0; i < BACKPACK_SIZE; i++) {
+                const slot = player.inventory[i];
+                if (slot) used++;
+                const div = document.createElement('div');
+                div.className = 'bp-slot';
+                if (i < HOTBAR_SIZE) div.style.borderColor = '#64748b';
+                renderSlotVisual(slot, div);
+
+                div.onclick = () => {
+                    if (!slot) return;
+                    const temp = player.inventory[player.selectedSlot];
+                    player.inventory[player.selectedSlot] = slot;
+                    player.inventory[i] = temp;
+                    updateHotbarUI();
+                    updateViewmodelItem();
+                    renderBackpack();
+                };
+                div.oncontextmenu = (e) => {
+                    e.preventDefault();
+                    dropItemFromSlot(i, false);
+                };
+                grid.appendChild(div);
+            }
+            document.getElementById('bp-count-label').textContent = `${used} / ${BACKPACK_SIZE}`;
+        }
+
+        function openStationModal(mode = 'hand') {
+            activeStation = mode;
+            document.exitPointerLock?.();
+            const modal = document.getElementById('crafting-modal');
+            const title = document.getElementById('modal-title');
+            const smeltSec = document.getElementById('smelt-section');
+            const craftList = document.getElementById('craft-list');
+            const craftTitle = document.getElementById('craft-section-title');
+
+            modal.style.display = 'flex';
+            renderBackpack();
+            smeltSec.style.display = 'none';
+            craftList.innerHTML = '';
+
+            if (mode === 'villager') {
+                title.textContent = '🧑‍🌾 מסחר עם תושב הכפר';
+                craftTitle.textContent = '🤝 הצעות החלפה זמינות בכפר:';
+                const trades = [
+                    { giveId: ITEM.COAL, giveCnt: 6, getId: ITEM.BREAD, getCnt: 3 },
+                    { giveId: ITEM.IRON_INGOT, giveCnt: 3, getId: ITEM.IRON_SWORD, getCnt: 1 },
+                    { giveId: ITEM.WOOL, giveCnt: 5, getId: ITEM.ARROW, getCnt: 8 },
+                    { giveId: ITEM.DIAMOND, giveCnt: 2, getId: ITEM.GOLDEN_APPLE, getCnt: 1 }
+                ];
+                trades.forEach(tr => {
+                    const hasEnough = countItemInInventory(tr.giveId) >= tr.giveCnt;
+                    const row = document.createElement('div');
+                    row.className = 'craft-item';
+                    row.innerHTML = `
+                        <div class="craft-info">
+                            <div>
+                                <div class="craft-title">קבל: ${ITEM_INFO[tr.getId].name} (x${tr.getCnt})</div>
+                                <div class="craft-req">תמורת: ${ITEM_INFO[tr.giveId].name} (x${tr.giveCnt})</div>
+                            </div>
+                        </div>
+                    `;
+                    const btn = document.createElement('button');
+                    btn.className = 'btn-craft';
+                    btn.textContent = 'החלף';
+                    btn.disabled = !hasEnough;
+                    btn.onclick = () => {
+                        removeItemFromInventory(tr.giveId, tr.giveCnt);
+                        addItemToInventory(tr.getId, tr.getCnt);
+                        playSound('eat');
+                        openStationModal('villager');
+                    };
+                    row.appendChild(btn);
+                    craftList.appendChild(row);
+                });
+                return;
+            }
+
+            if (mode === 'furnace') {
+                title.textContent = '🔥 תנור התכה ובישול';
+                smeltSec.style.display = 'block';
+                const smeltList = document.getElementById('smelt-list');
+                smeltList.innerHTML = '';
+                const hasFuel = countItemInInventory(ITEM.COAL) >= 1 || countItemInInventory(ITEM.PLANKS) >= 2;
+                SMELT_RECIPES.forEach(sr => {
+                    const hasIn = countItemInInventory(sr.inId) >= 1;
+                    const row = document.createElement('div');
+                    row.className = 'craft-item';
+                    row.innerHTML = `<div><div class="craft-title">${sr.name}</div><div class="craft-req">דורש: 1 ${ITEM_INFO[sr.inId].name} + דלק (פחם/קרשים)</div></div>`;
+                    const btn = document.createElement('button');
+                    btn.className = 'btn-craft';
+                    btn.textContent = 'בשל / התך';
+                    btn.disabled = !(hasIn && hasFuel);
+                    btn.onclick = () => {
+                        removeItemFromInventory(sr.inId, 1);
+                        if (countItemInInventory(ITEM.COAL) >= 1) removeItemFromInventory(ITEM.COAL, 1);
+                        else removeItemFromInventory(ITEM.PLANKS, 2);
+                        addItemToInventory(sr.outId, 1);
+                        playSound('eat');
+                        openStationModal('furnace');
+                    };
+                    row.appendChild(btn);
+                    smeltList.appendChild(row);
+                });
+            } else {
+                title.textContent = mode === 'table' ? '🔨 שולחן יצירה מתקדם' : '🎒 השק שלי ויצירה מהירה';
+            }
+
+            craftTitle.textContent = mode === 'table'
+                ? '🔨 כל מתכוני היצירה (שולחן עבודה):'
+                : '🔨 יצירה מהירה ביד (הנח שולחן יצירה לכלים מתקדמים):';
+
+            RECIPES.filter(r => mode === 'table' || !r.table).forEach(rec => {
+                const canCraft = rec.req.every(rq => countItemInInventory(rq.id) >= rq.count);
+                const reqText = rec.req.map(rq => `${ITEM_INFO[rq.id].name} (${countItemInInventory(rq.id)}/${rq.count})`).join(' • ');
+                const row = document.createElement('div');
+                row.className = 'craft-item';
+                row.innerHTML = `
+                    <div class="craft-info">
+                        <div>
+                            <div class="craft-title">${ITEM_INFO[rec.out].name} (x${rec.count})</div>
+                            <div class="craft-req">${reqText}</div>
+                        </div>
+                    </div>
+                `;
+                const btn = document.createElement('button');
+                btn.className = 'btn-craft';
+                btn.textContent = 'צור';
+                btn.disabled = !canCraft;
+                btn.onclick = () => {
+                    rec.req.forEach(rq => removeItemFromInventory(rq.id, rq.count));
+                    addItemToInventory(rec.out, rec.count);
+                    playSound('place');
+                    openStationModal(mode);
+                };
+                row.appendChild(btn);
+                craftList.appendChild(row);
+            });
+        }
+
+        function closeStationModal() {
+            document.getElementById('crafting-modal').style.display = 'none';
+            safeRequestPointerLock();
+        }
+
+        function safeRequestPointerLock() {
+            setTimeout(() => {
+                try {
+                    const p = canvas.requestPointerLock?.();
+                    if (p && p.catch) p.catch(() => {});
+                } catch (e) {}
+            }, 60);
+        }
+
+        // ==========================================
+        // אתחול עולם ואירועי קלט
+        // ==========================================
+        function initNewWorld() {
+            worldSeed = Math.floor(Math.random() * 100000);
+            chunks.clear();
+            worldMods.clear();
+            blockMeshes.forEach(m => scene.remove(m));
+            blockMeshes.clear();
+            mobMeshes.forEach(m => scene.remove(m));
+            mobMeshes.clear();
+            itemMeshes.forEach(m => scene.remove(m));
+            itemMeshes.clear();
+            projectileMeshes.forEach(m => scene.remove(m));
+            projectileMeshes.clear();
+
+            entities = [];
+            droppedItems = [];
+            projectiles = [];
+            villages = [];
+            temples = [];
+            lastChunkUpdateX = 99999;
+
+            // חיפוש נקודת התחלה יבשה מעל פני המים
+            let spawnX = 0, spawnZ = 0;
+            let startY = getTerrainHeight(spawnX, spawnZ);
+            if (startY <= WATER_LEVEL) {
+                outerSearch:
+                for (let r = 2; r <= 48; r += 2) {
+                    for (let dx = -r; dx <= r; dx += 2) {
+                        for (let dz = -r; dz <= r; dz += 2) {
+                            const h = getTerrainHeight(dx, dz);
+                            if (h > WATER_LEVEL) {
+                                spawnX = dx;
+                                spawnZ = dz;
+                                startY = h;
+                                break outerSearch;
+                            }
+                        }
+                    }
+                }
+            }
+
+            player.pos.set(spawnX + 0.5, startY + 1.05, spawnZ + 0.5);
+            player.spawnPoint.copy(player.pos);
+            player.vel.set(0, 0, 0);
+            player.hp = 20;
+            player.hunger = 20;
+            player.oxygen = 10;
+            player.alive = true;
+            player.inventory = new Array(BACKPACK_SIZE).fill(null);
+
+            updateVisibleChunks(spawnX, spawnZ, true);
+
+            // פינוי עלים/גזעים באזור ההתחלה כדי שלא תתחיל תקוע בתוך עץ
+            for (let dx = -1; dx <= 1; dx++) {
+                for (let dz = -1; dz <= 1; dz++) {
+                    for (let dy = 1; dy <= 3; dy++) {
+                        const b = getBlock(spawnX + dx, startY + dy, spawnZ + dz);
+                        if (b === ITEM.LEAVES || b === ITEM.WOOD) {
+                            setBlock(spawnX + dx, startY + dy, spawnZ + dz, ITEM.AIR, true);
+                        }
+                    }
+                }
+            }
+
+            updateSurvivalHUD();
+            updateHotbarUI();
+            updateViewmodelItem();
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        window.addEventListener('keydown', e => {
+            keys[e.code] = true;
+            if (e.code >= 'Digit1' && e.code <= 'Digit9') {
+                player.selectedSlot = parseInt(e.code.replace('Digit', ''), 10) - 1;
+                updateHotbarUI();
+                updateViewmodelItem();
+            }
+            if (e.code === 'KeyE') {
+                const modal = document.getElementById('crafting-modal');
+                if (modal.style.display === 'flex') closeStationModal();
+                else if (player.alive) openStationModal('hand');
+            }
+            if (e.code === 'KeyQ' && document.pointerLockElement === canvas) {
+                dropItemFromSlot(player.selectedSlot, true);
+            }
+            if (e.code === 'KeyF' && document.pointerLockElement === canvas) {
+                const ent = raycastEntity(4.0);
+                if (ent && ent.type === 'villager' && !ent.aggro) openStationModal('villager');
+            }
+        });
+
+        window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+        window.addEventListener('wheel', e => {
+            if (document.pointerLockElement !== canvas) return;
+            player.selectedSlot = (player.selectedSlot + (e.deltaY > 0 ? 1 : -1) + HOTBAR_SIZE) % HOTBAR_SIZE;
+            updateHotbarUI();
+            updateViewmodelItem();
+        });
+
+        document.addEventListener('mousemove', e => {
+            if (document.pointerLockElement === canvas && player.alive) {
+                player.yaw -= e.movementX * 0.0022;
+                player.pitch = Math.max(-Math.PI / 2 + 0.05, Math.min(Math.PI / 2 - 0.05, player.pitch - e.movementY * 0.0022));
+            }
+        });
+
+        canvas.addEventListener('mousedown', e => {
+            if (!player.alive) return;
+            if (document.pointerLockElement !== canvas) {
+                safeRequestPointerLock();
+                return;
+            }
+            if (e.button === 0) {
+                isLeftMouseDown = true;
+                handleLeftClickAction();
+            } else if (e.button === 2) {
+                handleRightClickAction();
+            }
+        });
+
+        window.addEventListener('mouseup', e => {
+            if (e.button === 0) isLeftMouseDown = false;
+        });
+
+        window.addEventListener('contextmenu', e => e.preventDefault());
+
+        document.addEventListener('pointerlockchange', () => {
+            const locked = document.pointerLockElement === canvas;
+            document.getElementById('crosshair').style.display = locked ? 'block' : 'none';
+        });
+
+        document.getElementById('open-craft-btn').onclick = () => openStationModal('hand');
+        document.getElementById('close-craft-btn').onclick = closeStationModal;
+
+        document.getElementById('play-btn').onclick = () => {
+            document.getElementById('overlay').style.display = 'none';
+            safeRequestPointerLock();
+        };
+
+        document.getElementById('regen-btn').onclick = () => {
+            initNewWorld();
+            document.getElementById('overlay').style.display = 'none';
+            safeRequestPointerLock();
+        };
+
+        document.getElementById('restart-hardcore-btn').onclick = () => {
+            player.hp = player.maxHp;
+            player.hunger = player.maxHunger;
+            player.oxygen = player.maxOxygen;
+            player.alive = true;
+            player.pos.copy(player.spawnPoint);
+            player.vel.set(0, 0, 0);
+            document.getElementById('death-overlay').style.display = 'none';
+            updateSurvivalHUD();
+            safeRequestPointerLock();
+        };
+
+        document.getElementById('new-world-death-btn').onclick = () => {
+            initNewWorld();
+            document.getElementById('death-overlay').style.display = 'none';
+            safeRequestPointerLock();
+        };
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const now = performance.now();
+            const dt = Math.min(0.05, (now - prevTime) / 1000);
+            prevTime = now;
+
+            if (document.getElementById('overlay').style.display === 'none' &&
+                document.getElementById('crafting-modal').style.display !== 'flex') {
+                updateGame(dt);
+            }
+            renderer.render(scene, camera);
+        }
+
+        window.onload = () => {
+            initBlockMaterials();
+            initNewWorld();
+            animate();
+        };
+    </script>
+</body>
+</html>
