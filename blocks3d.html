@@ -440,6 +440,61 @@
             .hotbar-slot { width: 36px; height: 36px; }
             .slot-icon { width: 22px; height: 22px; }
         }
+
+        /* ===== שליטה במגע (טלפון / טאבלט) ===== */
+        #touch-ui, .touch-only { display: none; }
+        body.touch #touch-ui, body.touch .touch-only { display: block; }
+        body.touch .desktop-only { display: none !important; }
+        body.touch .instructions-grid.touch-only { display: grid; }
+        body.touch, body.touch * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+        #touch-look { position: fixed; inset: 0; z-index: 9; touch-action: none; }
+        #touch-joy {
+            position: fixed; left: 22px; bottom: 140px; width: 120px; height: 120px; z-index: 16;
+            border-radius: 50%; background: rgba(15, 23, 42, 0.35); border: 3px solid rgba(255, 255, 255, 0.35);
+            touch-action: none;
+        }
+        #touch-joy .knob {
+            position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px;
+            border-radius: 50%; background: rgba(255, 255, 255, 0.55); border: 2px solid rgba(255, 255, 255, 0.85);
+            pointer-events: none;
+        }
+        .tbtn {
+            position: fixed; z-index: 16; touch-action: none;
+            width: 62px; height: 62px; border-radius: 50%;
+            background: rgba(15, 23, 42, 0.55); border: 2px solid rgba(255, 255, 255, 0.45);
+            color: #fff; font-size: 26px; display: flex; align-items: center; justify-content: center;
+        }
+        .tbtn.held { background: rgba(250, 204, 21, 0.55); }
+        #tb-mine { right: 22px; bottom: 210px; width: 74px; height: 74px; font-size: 32px; }
+        #tb-use { right: 110px; bottom: 236px; }
+        #tb-jump { right: 26px; bottom: 136px; }
+        #tb-down { right: 104px; bottom: 150px; width: 52px; height: 52px; font-size: 22px; }
+        #touch-top { position: fixed; top: 60px; left: 14px; z-index: 16; display: flex; gap: 6px; }
+        #touch-top .tbtn { position: static; width: 44px; height: 44px; font-size: 20px; border-radius: 10px; }
+        body.touch #hud-top-right { font-size: 11px; padding: 6px 10px; line-height: 1.4; max-width: 46vw; }
+        body.touch #hud-top-right .desktop-only { display: none; }
+        body.touch .menu-card { max-height: 94vh; overflow-y: auto; }
+        @media (max-height: 500px) {
+            /* טלפון לרוחב – פקדים נמוכים יותר */
+            #touch-joy { bottom: 24px; }
+            #tb-mine { bottom: 96px; }
+            #tb-use { bottom: 120px; }
+            #tb-jump { bottom: 20px; }
+            #tb-down { bottom: 30px; }
+            body.touch #hud-top-right #village-hint, body.touch #hud-top-right #armor-display { display: none; }
+            body.touch .hotbar-slot { width: 32px; height: 32px; }
+            body.touch .slot-icon { width: 20px; height: 20px; }
+            body.touch #bottom-hud { bottom: 6px; gap: 3px; }
+        }
+        @media (max-height: 500px) and (max-width: 760px) {
+            /* טלפון קטן לרוחב – הפקדים מעל הסרגל */
+            #touch-joy { bottom: 112px; width: 100px; height: 100px; }
+            #touch-joy .knob { width: 46px; height: 46px; margin: -23px 0 0 -23px; }
+            #tb-jump { bottom: 112px; }
+            #tb-down { bottom: 118px; }
+            #tb-mine { bottom: 180px; width: 64px; height: 64px; font-size: 28px; }
+            #tb-use { bottom: 186px; }
+        }
     </style>
 </head>
 <body>
@@ -457,7 +512,22 @@
         <div>מיקום: <span id="coords-display" dir="ltr">0, 0, 0</span></div>
         <div id="armor-display" style="color:#38bdf8; font-size:12px;">🛡️ הגנה: 0%</div>
         <div id="village-hint" style="color:#facc15; font-size:12px;">🧭 כפר קרוב: מחשב...</div>
-        <div style="color:#94a3b8; font-size:12px;">E לשק • Q לזריקת פריט • ימני לשימוש</div>
+        <div class="desktop-only" style="color:#94a3b8; font-size:12px;">E לשק • Q לזריקת פריט • ימני לשימוש</div>
+    </div>
+
+    <div id="touch-ui">
+        <div id="touch-look"></div>
+        <div id="touch-joy"><div class="knob"></div></div>
+        <div class="tbtn" id="tb-mine" title="חציבה / תקיפה">⛏️</div>
+        <div class="tbtn" id="tb-use" title="בנייה / שימוש">✋</div>
+        <div class="tbtn" id="tb-jump" title="קפיצה">⬆️</div>
+        <div class="tbtn" id="tb-down" title="למטה / התגנבות">⬇️</div>
+        <div id="touch-top">
+            <div class="tbtn" id="tb-pause" title="תפריט">⏸️</div>
+            <div class="tbtn" id="tb-drop" title="זריקת פריט">🗑️</div>
+            <div class="tbtn" id="tb-talk" title="מסחר עם כפרי">💬</div>
+            <div class="tbtn" id="tb-mode" title="הישרדות / יצירתי">🎨</div>
+        </div>
     </div>
 
     <div id="hud-top-left">
@@ -502,7 +572,15 @@
         <div class="menu-card">
             <h1>מיינקראפט: עולם אינסופי</h1>
             <p class="subtitle">חקור עולם אינסופי עם כפרים ופעמונים, אלפקות ודובים ניטרליים, כלבים מאולפים, מקדשים עתיקים, בריכות לבה ושק גדול!</p>
-            <div class="instructions-grid">
+            <div class="instructions-grid touch-only">
+                <div class="inst-item"><span class="key-badge">🕹️</span><span>ג'ויסטיק משמאל = הליכה</span></div>
+                <div class="inst-item"><span class="key-badge">👆</span><span>גרירה על המסך = הסתכלות</span></div>
+                <div class="inst-item"><span class="key-badge">נגיעה</span><span>נגיעה קצרה = בנייה / שימוש • החזקה = חציבה</span></div>
+                <div class="inst-item"><span class="key-badge">⛏️ ✋</span><span>⛏️ חציבה / תקיפה • ✋ בנייה / אכילה / מסחר</span></div>
+                <div class="inst-item"><span class="key-badge">⬆️ ⬇️</span><span>קפיצה / שחייה • ביצירתי: לחיצה כפולה על ⬆️ = תעופה</span></div>
+                <div class="inst-item"><span class="key-badge">🎒 🗑️</span><span>שק ויצירה • זריקת פריט • נגיעה בסרגל = בחירה</span></div>
+            </div>
+            <div class="instructions-grid desktop-only">
                 <div class="inst-item"><span class="key-badge">WASD</span><span>תנועה (Shift לריצה)</span></div>
                 <div class="inst-item"><span class="key-badge">רווח</span><span>קפיצה / שחייה למעלה</span></div>
                 <div class="inst-item"><span class="key-badge">שמאלי</span><span>חציבה / תקיפה</span></div>
@@ -2652,6 +2730,8 @@
         // פעולות שחקן: חציבה, תקיפה, בנייה, אילוף ופעמון
         // ==========================================
         let isLeftMouseDown = false;
+        // מכשיר מגע: המצביע הראשי הוא אצבע (טלפון/טאבלט). מחשב עם מסך מגע עובר למצב מגע בנגיעה הראשונה.
+        let IS_TOUCH = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
         let miningTarget = null;
         let miningProgress = 0;
 
@@ -3905,10 +3985,10 @@
                 if (modal.style.display === 'flex') closeStationModal();
                 else if (player.alive) openStationModal('hand');
             }
-            if (e.code === 'KeyQ' && document.pointerLockElement === canvas) {
+            if (e.code === 'KeyQ' && (document.pointerLockElement === canvas || IS_TOUCH)) {
                 dropItemFromSlot(player.selectedSlot, true);
             }
-            if (e.code === 'KeyF' && document.pointerLockElement === canvas) {
+            if (e.code === 'KeyF' && (document.pointerLockElement === canvas || IS_TOUCH)) {
                 const ent = raycastEntity(4.0);
                 if (ent && ent.type === 'villager' && !ent.aggro) openStationModal('villager');
             }
@@ -3952,7 +4032,7 @@
 
         document.addEventListener('pointerlockchange', () => {
             const locked = document.pointerLockElement === canvas;
-            document.getElementById('crosshair').style.display = locked ? 'block' : 'none';
+            document.getElementById('crosshair').style.display = (locked || IS_TOUCH) ? 'block' : 'none';
         });
 
         document.getElementById('open-craft-btn').onclick = () => openStationModal('hand');
@@ -3989,6 +4069,121 @@
             document.getElementById('death-overlay').style.display = 'none';
             withLoadingScreen(() => { initNewWorld(); safeRequestPointerLock(); });
         };
+
+        // ==========================================
+        // שליטה במגע – ג'ויסטיק, גרירה להסתכלות, כפתורים
+        // ==========================================
+        function fireKey(code, down) {
+            window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code }));
+        }
+
+        function bindHoldButton(id, onDown, onUp) {
+            const el = document.getElementById(id);
+            el.addEventListener('pointerdown', e => {
+                e.preventDefault();
+                try { el.setPointerCapture(e.pointerId); } catch (_) {}
+                el.classList.add('held');
+                onDown();
+            });
+            const up = e => {
+                if (!el.classList.contains('held')) return;
+                el.classList.remove('held');
+                if (onUp) onUp();
+            };
+            el.addEventListener('pointerup', up);
+            el.addEventListener('pointercancel', up);
+        }
+
+        let touchSetupDone = false;
+        function enableTouchControls() {
+            IS_TOUCH = true;
+            document.body.classList.add('touch');
+            document.getElementById('crosshair').style.display = 'block';
+            if (touchSetupDone) return;
+            touchSetupDone = true;
+
+            // --- ג'ויסטיק תנועה ---
+            const joy = document.getElementById('touch-joy');
+            const knob = joy.querySelector('.knob');
+            let joyPointer = null;
+            const setJoy = (cx, cy) => {
+                const r = joy.getBoundingClientRect();
+                const R = r.width / 2;
+                let dx = (cx - (r.left + R)) / R, dy = (cy - (r.top + R)) / R;
+                const len = Math.hypot(dx, dy);
+                if (len > 1) { dx /= len; dy /= len; }
+                knob.style.transform = `translate(${dx * R * 0.6}px, ${dy * R * 0.6}px)`;
+                keys['KeyW'] = dy < -0.35; keys['KeyS'] = dy > 0.35;
+                keys['KeyA'] = dx < -0.35; keys['KeyD'] = dx > 0.35;
+            };
+            const resetJoy = () => {
+                joyPointer = null;
+                knob.style.transform = '';
+                keys['KeyW'] = keys['KeyS'] = keys['KeyA'] = keys['KeyD'] = false;
+            };
+            joy.addEventListener('pointerdown', e => {
+                e.preventDefault();
+                joyPointer = e.pointerId;
+                try { joy.setPointerCapture(e.pointerId); } catch (_) {}
+                setJoy(e.clientX, e.clientY);
+            });
+            joy.addEventListener('pointermove', e => { if (e.pointerId === joyPointer) setJoy(e.clientX, e.clientY); });
+            joy.addEventListener('pointerup', e => { if (e.pointerId === joyPointer) resetJoy(); });
+            joy.addEventListener('pointercancel', e => { if (e.pointerId === joyPointer) resetJoy(); });
+
+            // --- גרירה על המסך = הסתכלות; נגיעה קצרה = שימוש; החזקה = חציבה ---
+            const look = document.getElementById('touch-look');
+            let lookPointer = null, lastX = 0, lastY = 0, startX = 0, startY = 0, startT = 0, moved = false, holdMining = false, holdTimer = null;
+            look.addEventListener('pointerdown', e => {
+                e.preventDefault();
+                if (lookPointer !== null || !player.alive) return;
+                lookPointer = e.pointerId;
+                try { look.setPointerCapture(e.pointerId); } catch (_) {}
+                lastX = startX = e.clientX; lastY = startY = e.clientY;
+                startT = performance.now(); moved = false; holdMining = false;
+                holdTimer = setTimeout(() => {
+                    if (lookPointer === null || moved) return;
+                    holdMining = true;
+                    isLeftMouseDown = true;
+                    handleLeftClickAction();
+                }, 320);
+            });
+            look.addEventListener('pointermove', e => {
+                if (e.pointerId !== lookPointer) return;
+                const dx = e.clientX - lastX, dy = e.clientY - lastY;
+                lastX = e.clientX; lastY = e.clientY;
+                if (Math.hypot(e.clientX - startX, e.clientY - startY) > 12) moved = true;
+                if (!player.alive) return;
+                player.yaw -= dx * 0.0055;
+                player.pitch = Math.max(-Math.PI / 2 + 0.05, Math.min(Math.PI / 2 - 0.05, player.pitch - dy * 0.0055));
+            });
+            const lookUp = e => {
+                if (e.pointerId !== lookPointer) return;
+                lookPointer = null;
+                clearTimeout(holdTimer);
+                if (holdMining) { isLeftMouseDown = false; holdMining = false; return; }
+                if (!moved && performance.now() - startT < 320 && player.alive) handleRightClickAction();
+            };
+            look.addEventListener('pointerup', lookUp);
+            look.addEventListener('pointercancel', lookUp);
+
+            // --- כפתורים ---
+            bindHoldButton('tb-mine', () => { if (!player.alive) return; isLeftMouseDown = true; handleLeftClickAction(); }, () => { isLeftMouseDown = false; });
+            bindHoldButton('tb-use', () => { if (player.alive) handleRightClickAction(); });
+            bindHoldButton('tb-jump', () => fireKey('Space', true), () => fireKey('Space', false));
+            bindHoldButton('tb-down', () => fireKey('ShiftLeft', true), () => fireKey('ShiftLeft', false));
+            bindHoldButton('tb-drop', () => fireKey('KeyQ', true), () => fireKey('KeyQ', false));
+            bindHoldButton('tb-talk', () => fireKey('KeyF', true), () => fireKey('KeyF', false));
+            bindHoldButton('tb-mode', () => fireKey('KeyG', true), () => fireKey('KeyG', false));
+            bindHoldButton('tb-pause', () => {
+                for (const k in keys) keys[k] = false;
+                isLeftMouseDown = false;
+                document.getElementById('overlay').style.display = 'flex';
+            });
+        }
+        if (IS_TOUCH) enableTouchControls();
+        // מחשב עם מסך מגע: עוברים לשליטה במגע ברגע שנוגעים במסך
+        window.addEventListener('touchstart', () => { if (!touchSetupDone) enableTouchControls(); }, { passive: true });
 
         function animate() {
             requestAnimationFrame(animate);
