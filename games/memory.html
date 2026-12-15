@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>זיכרון אימוג'י</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{min-height:100%;background:linear-gradient(160deg,#0f3b5c,#1b1240);color:#fff;font-family:system-ui,"Segoe UI",Arial,sans-serif;-webkit-user-select:none;user-select:none}
+  body{display:flex;flex-direction:column;align-items:center;padding:14px 10px;gap:12px;min-height:100vh}
+  h1{font-size:clamp(22px,5vw,32px)}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  .pill{background:rgba(255,255,255,.1);border-radius:999px;padding:6px 14px;font-weight:700;font-size:15px}
+  .levels{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .levels button,.big{border:0;border-radius:12px;padding:8px 14px;font-weight:800;font-size:15px;cursor:pointer;background:#334155;color:#fff}
+  .levels button.on{background:#22c55e}
+  .big{background:linear-gradient(#f59e0b,#d97706);font-size:18px;padding:12px 26px}
+  #grid{display:grid;gap:8px;width:min(96vw,560px)}
+  .card{aspect-ratio:3/4;perspective:600px;cursor:pointer}
+  .inner{position:relative;width:100%;height:100%;transition:transform .35s;transform-style:preserve-3d}
+  .card.open .inner,.card.done .inner{transform:rotateY(180deg)}
+  .face{position:absolute;inset:0;border-radius:12px;display:flex;align-items:center;justify-content:center;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+  .back{background:linear-gradient(135deg,#6366f1,#a855f7);box-shadow:inset 0 0 0 3px rgba(255,255,255,.25)}
+  .back::after{content:"?";font-size:min(7vw,34px);font-weight:900;opacity:.6}
+  .front{background:#f8fafc;transform:rotateY(180deg);font-size:min(9vw,44px)}
+  .card.done .front{background:#bbf7d0;animation:pop .4s}
+  .card.bad .front{background:#fecaca}
+  @keyframes pop{50%{transform:rotateY(180deg) scale(1.12)}}
+  #win{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:5}
+  #win .box{background:#1e293b;border-radius:20px;padding:26px 30px;text-align:center;display:flex;flex-direction:column;gap:12px;max-width:90vw}
+  #win h2{font-size:30px}
+</style>
+</head>
+<body>
+<h1>🧠 זיכרון אימוג'י</h1>
+<div class="levels" id="levels"></div>
+<div class="bar">
+  <span class="pill">⏱️ <span id="time">0</span> שנ'</span>
+  <span class="pill">👆 מהלכים: <span id="moves">0</span></span>
+  <span class="pill">🏆 שיא: <span id="best">—</span></span>
+</div>
+<div id="grid"></div>
+<button class="big" id="restart">🔄 משחק חדש</button>
+<div id="win"><div class="box">
+  <h2>🎉 כל הכבוד!</h2>
+  <div id="winText"></div>
+  <button class="big" id="again">שחק שוב</button>
+</div></div>
+<script>
+const LEVELS = [
+  { name: 'קל', cols: 4, pairs: 6 },
+  { name: 'בינוני', cols: 4, pairs: 8 },
+  { name: 'קשה', cols: 5, pairs: 10 },
+  { name: 'אלוף', cols: 6, pairs: 15 },
+];
+const EMOJI = ['🐶','🐱','🦊','🐼','🐸','🦁','🐵','🐙','🦄','🐝','🐢','🦖','🍕','🍩','🍉','🍓','⚽','🏀','🚀','🎸','🎈','🌈','⭐','🍀','🔥','💎','🎲','🧁','🐳','🦋'];
+let level = +localStorage.getItem('gimi_memory_level') || 0;
+let first = null, lock = false, moves = 0, found = 0, t0 = 0, timer = null;
+const $ = id => document.getElementById(id);
+
+LEVELS.forEach((l, i) => {
+  const b = document.createElement('button');
+  b.textContent = l.name + ' (' + l.pairs * 2 + ')';
+  b.onclick = () => { level = i; localStorage.setItem('gimi_memory_level', i); start(); };
+  $('levels').appendChild(b);
+});
+
+let audio = null;
+function tone(f, d = 0.1, type = 'sine') {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = type; o.frequency.value = f; g.gain.value = 0.06;
+    g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + d);
+    o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + d);
+  } catch (e) {}
+}
+
+function bestKey() { return 'gimi_best_memory_' + level; }
+function showBest() {
+  const b = JSON.parse(localStorage.getItem(bestKey()) || 'null');
+  $('best').textContent = b ? b.moves + ' מהלכים / ' + b.time + ' שנ\'' : '—';
+}
+
+function start() {
+  const L = LEVELS[level];
+  [...$('levels').children].forEach((b, i) => b.classList.toggle('on', i === level));
+  const pool = EMOJI.slice().sort(() => Math.random() - .5).slice(0, L.pairs);
+  const deck = pool.concat(pool).sort(() => Math.random() - .5);
+  const g = $('grid'); g.innerHTML = '';
+  g.style.gridTemplateColumns = `repeat(${L.cols}, 1fr)`;
+  g.style.width = `min(96vw, ${L.cols * 100}px, calc((100vh - 230px) * ${L.cols} / ${Math.ceil(deck.length / L.cols)} * 0.75))`;
+  deck.forEach(em => {
+    const c = document.createElement('div');
+    c.className = 'card'; c.dataset.em = em;
+    c.innerHTML = `<div class="inner"><div class="face back"></div><div class="face front">${em}</div></div>`;
+    c.addEventListener('click', () => flip(c));
+    g.appendChild(c);
+  });
+  first = null; lock = false; moves = 0; found = 0;
+  $('moves').textContent = 0; $('time').textContent = 0;
+  clearInterval(timer); timer = null;
+  $('win').style.display = 'none';
+  showBest();
+}
+
+function flip(c) {
+  if (lock || c === first || c.classList.contains('done') || c.classList.contains('open')) return;
+  if (!timer) { t0 = Date.now(); timer = setInterval(() => $('time').textContent = Math.floor((Date.now() - t0) / 1000), 250); }
+  c.classList.add('open'); tone(500, 0.05, 'triangle');
+  if (!first) { first = c; return; }
+  moves++; $('moves').textContent = moves;
+  const a = first; first = null;
+  if (a.dataset.em === c.dataset.em) {
+    setTimeout(() => { a.classList.add('done'); c.classList.add('done'); tone(784, 0.15); }, 250);
+    found++;
+    if (found === LEVELS[level].pairs) setTimeout(win, 700);
+  } else {
+    lock = true;
+    setTimeout(() => { a.classList.add('bad'); c.classList.add('bad'); tone(200, 0.12, 'square'); }, 300);
+    setTimeout(() => { a.classList.remove('open', 'bad'); c.classList.remove('open', 'bad'); lock = false; }, 900);
+  }
+}
+
+function win() {
+  clearInterval(timer);
+  const time = Math.floor((Date.now() - t0) / 1000);
+  const b = JSON.parse(localStorage.getItem(bestKey()) || 'null');
+  const record = !b || moves < b.moves || (moves === b.moves && time < b.time);
+  if (record) localStorage.setItem(bestKey(), JSON.stringify({ moves, time }));
+  const stars = moves <= LEVELS[level].pairs * 1.4 ? '⭐⭐⭐' : moves <= LEVELS[level].pairs * 2 ? '⭐⭐' : '⭐';
+  $('winText').innerHTML = `<div style="font-size:34px">${stars}</div>${moves} מהלכים ב-${time} שניות${record ? '<br><b style="color:#facc15">🏆 שיא חדש!</b>' : ''}`;
+  $('win').style.display = 'flex';
+  [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.18), i * 110));
+  showBest();
+}
+
+$('restart').onclick = start;
+$('again').onclick = start;
+start();
+</script>
+</body>
+</html>

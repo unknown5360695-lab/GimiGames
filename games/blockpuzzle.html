@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>פאזל הבלוקים</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;background:#1a1033;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font-family:system-ui,"Segoe UI",Arial,sans-serif}
+  body{display:flex;align-items:center;justify-content:center}
+  canvas{display:block}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const W = 420, H = 700, DPR = Math.min(2, window.devicePixelRatio || 1);
+cv.width = W * DPR; cv.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+let scale = 1;
+function fit() { scale = Math.min(innerWidth / W, innerHeight / H); cv.style.width = W * scale + 'px'; cv.style.height = H * scale + 'px'; }
+addEventListener('resize', fit); fit();
+
+const N = 8, CELL = 46, BX = (W - N * CELL) / 2, BY = 110;
+const TRAY_Y = BY + N * CELL + 30, TRAY_H = 150, MINI = 24;
+const BEST_KEY = 'gimi_best_blockpuzzle';
+let best = +localStorage.getItem(BEST_KEY) || 0;
+
+const SHAPES = [
+  [[0,0]],
+  [[0,0],[1,0]], [[0,0],[0,1]],
+  [[0,0],[1,0],[2,0]], [[0,0],[0,1],[0,2]],
+  [[0,0],[1,0],[2,0],[3,0]], [[0,0],[0,1],[0,2],[0,3]],
+  [[0,0],[1,0],[2,0],[3,0],[4,0]], [[0,0],[0,1],[0,2],[0,3],[0,4]],
+  [[0,0],[1,0],[0,1],[1,1]],
+  [[0,0],[1,0],[2,0],[0,1],[1,1],[2,1],[0,2],[1,2],[2,2]],
+  [[0,0],[0,1],[1,1]], [[1,0],[0,1],[1,1]], [[0,0],[1,0],[0,1]], [[0,0],[1,0],[1,1]],
+  [[0,0],[0,1],[0,2],[1,2],[2,2]], [[2,0],[2,1],[2,2],[1,2],[0,2]], [[0,0],[1,0],[2,0],[0,1],[0,2]], [[0,0],[1,0],[2,0],[2,1],[2,2]],
+  [[0,0],[1,0],[2,0],[1,1]], [[1,0],[0,1],[1,1],[2,1]],
+  [[0,0],[1,0],[1,1],[2,1]], [[1,0],[2,0],[0,1],[1,1]],
+  [[0,0],[0,1],[1,1],[1,2]], [[1,0],[1,1],[0,1],[0,2]],
+];
+const PALETTE = ['#f43f5e', '#f97316', '#facc15', '#4ade80', '#22d3ee', '#818cf8', '#e879f9'];
+
+let board, tray, score, combo, over, drag = null, parts = [], floatTexts = [], shake = 0;
+
+function newGame() {
+  board = Array.from({ length: N }, () => Array(N).fill(null));
+  score = 0; combo = 0; over = false; parts = []; floatTexts = [];
+  refill();
+}
+function randPiece() {
+  // צורות קטנות מופיעות קצת יותר בהתחלה
+  const s = SHAPES[Math.floor(Math.random() * SHAPES.length)];
+  const w = Math.max(...s.map(c => c[0])) + 1, h = Math.max(...s.map(c => c[1])) + 1;
+  return { cells: s, w, h, color: PALETTE[Math.floor(Math.random() * PALETTE.length)] };
+}
+function refill() { tray = [randPiece(), randPiece(), randPiece()]; checkOver(); }
+
+function fits(p, gx, gy) {
+  for (const [cx, cy] of p.cells) {
+    const x = gx + cx, y = gy + cy;
+    if (x < 0 || y < 0 || x >= N || y >= N || board[y][x]) return false;
+  }
+  return true;
+}
+function canPlaceAnywhere(p) {
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (fits(p, x, y)) return true;
+  return false;
+}
+function checkOver() {
+  if (tray.every(p => !p || !canPlaceAnywhere(p))) {
+    over = true;
+    if (score > best) { best = score; localStorage.setItem(BEST_KEY, best); }
+  }
+}
+
+function linesFor(p, gx, gy) {
+  // אילו שורות/עמודות יתמלאו אם נניח כאן
+  const filled = (x, y) => board[y][x] || p.cells.some(([cx, cy]) => gx + cx === x && gy + cy === y);
+  const rows = [], cols = [];
+  for (let i = 0; i < N; i++) {
+    let r = true, c = true;
+    for (let j = 0; j < N; j++) { if (!filled(j, i)) r = false; if (!filled(i, j)) c = false; }
+    if (r) rows.push(i); if (c) cols.push(i);
+  }
+  return { rows, cols };
+}
+
+let audio = null;
+function tone(f, d = 0.08, v = 0.05, type = 'triangle') {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = type; o.frequency.value = f; g.gain.value = v;
+    g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + d);
+    o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + d);
+  } catch (e) {}
+}
+
+function place(idx, gx, gy) {
+  const p = tray[idx];
+  const { rows, cols } = linesFor(p, gx, gy);
+  for (const [cx, cy] of p.cells) board[gy + cy][gx + cx] = p.color;
+  score += p.cells.length;
+  tone(330, 0.07);
+  const n = rows.length + cols.length;
+  if (n > 0) {
+    combo++;
+    const gain = 10 * n * n * combo;
+    score += gain;
+    const clear = (x, y) => {
+      if (!board[y][x]) return;
+      for (let k = 0; k < 4; k++) parts.push({ x: BX + x * CELL + CELL / 2, y: BY + y * CELL + CELL / 2, vx: (Math.random() - .5) * 300, vy: (Math.random() - .8) * 300, life: .7, color: board[y][x] });
+      board[y][x] = null;
+    };
+    rows.forEach(r => { for (let x = 0; x < N; x++) clear(x, r); });
+    cols.forEach(c => { for (let y = 0; y < N; y++) clear(c, y); });
+    floatTexts.push({ t: (combo > 1 ? 'קומבו x' + combo + '  ' : '') + '+' + gain, x: BX + (gx + p.w / 2) * CELL, y: BY + gy * CELL, life: 1.2 });
+    if (n >= 2) shake = 0.3;
+    [523, 659, 784, 1046].slice(0, 1 + n).forEach((f, i) => setTimeout(() => tone(f, 0.14, 0.06, 'sine'), i * 70));
+  } else combo = 0;
+  tray[idx] = null;
+  if (tray.every(t => !t)) refill(); else checkOver();
+  if (over) tone(140, 0.5, 0.06, 'sawtooth');
+}
+
+function trayPos(i) {
+  const slotW = W / 3;
+  const p = tray[i];
+  return { x: slotW * i + slotW / 2 - (p.w * MINI) / 2, y: TRAY_Y + TRAY_H / 2 - (p.h * MINI) / 2 };
+}
+
+function drawBlock(x, y, s, color, alpha = 1) {
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x + 1.5, y + 1.5, s - 3, s - 3, s * 0.18) : ctx.rect(x + 1.5, y + 1.5, s - 3, s - 3); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.fillRect(x + s * 0.18, y + s * 0.14, s * 0.64, s * 0.12);
+  ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(x + s * 0.18, y + s * 0.76, s * 0.64, s * 0.1);
+  ctx.globalAlpha = 1;
+}
+
+function dropTarget() {
+  if (!drag) return null;
+  const p = tray[drag.idx];
+  const gx = Math.round((drag.x - BX) / CELL), gy = Math.round((drag.y - BY) / CELL);
+  return fits(p, gx, gy) ? { gx, gy } : null;
+}
+
+function draw(dt) {
+  ctx.save();
+  if (shake > 0) { shake -= dt; ctx.translate((Math.random() - .5) * 8, (Math.random() - .5) * 8); }
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#2a1659'); g.addColorStop(1, '#120a26');
+  ctx.fillStyle = g; ctx.fillRect(-10, -10, W + 20, H + 20);
+
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 40px system-ui'; ctx.fillText(score, W / 2, 50);
+  ctx.font = '16px system-ui'; ctx.fillStyle = '#c4b5fd'; ctx.fillText('🏆 שיא: ' + best, W / 2, 85);
+
+  ctx.fillStyle = 'rgba(0,0,0,.3)';
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(BX - 6, BY - 6, N * CELL + 12, N * CELL + 12, 12) : ctx.rect(BX - 6, BY - 6, N * CELL + 12, N * CELL + 12); ctx.fill();
+  const tgt = dropTarget();
+  const hl = tgt ? linesFor(tray[drag.idx], tgt.gx, tgt.gy) : { rows: [], cols: [] };
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const px = BX + x * CELL, py = BY + y * CELL;
+    if (board[y][x]) {
+      const lit = hl.rows.includes(y) || hl.cols.includes(x);
+      drawBlock(px, py, CELL, lit ? tray[drag.idx].color : board[y][x]);
+    } else { ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.fillRect(px + 2, py + 2, CELL - 4, CELL - 4); }
+  }
+  if (tgt) for (const [cx, cy] of tray[drag.idx].cells) drawBlock(BX + (tgt.gx + cx) * CELL, BY + (tgt.gy + cy) * CELL, CELL, tray[drag.idx].color, 0.45);
+
+  for (let i = 0; i < 3; i++) {
+    const p = tray[i];
+    if (!p || (drag && drag.idx === i)) continue;
+    const pos = trayPos(i);
+    const ok = canPlaceAnywhere(p);
+    for (const [cx, cy] of p.cells) drawBlock(pos.x + cx * MINI, pos.y + cy * MINI, MINI, ok ? p.color : '#4b5563');
+  }
+  if (drag) {
+    const p = tray[drag.idx];
+    for (const [cx, cy] of p.cells) drawBlock(drag.x + cx * CELL, drag.y + cy * CELL, CELL, p.color, 0.92);
+  }
+
+  for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 700 * dt; p.life -= dt; ctx.globalAlpha = Math.max(0, p.life / .7); ctx.fillStyle = p.color; ctx.fillRect(p.x - 4, p.y - 4, 8, 8); }
+  ctx.globalAlpha = 1; parts = parts.filter(p => p.life > 0);
+  for (const f of floatTexts) { f.y -= 40 * dt; f.life -= dt; ctx.globalAlpha = Math.max(0, Math.min(1, f.life)); ctx.fillStyle = '#fde047'; ctx.font = 'bold 26px system-ui'; ctx.fillText(f.t, f.x, f.y); }
+  ctx.globalAlpha = 1; floatTexts = floatTexts.filter(f => f.life > 0);
+
+  if (over) {
+    ctx.fillStyle = 'rgba(10,5,25,.82)'; ctx.fillRect(0, H / 2 - 120, W, 240);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 34px system-ui'; ctx.fillText('אין יותר מקום!', W / 2, H / 2 - 55);
+    ctx.font = '22px system-ui'; ctx.fillStyle = '#c4b5fd'; ctx.fillText('ניקוד: ' + score + '   •   שיא: ' + best, W / 2, H / 2);
+    ctx.fillStyle = '#4ade80'; ctx.font = 'bold 22px system-ui'; ctx.fillText('נגיעה = משחק חדש', W / 2, H / 2 + 60);
+  }
+  ctx.restore();
+}
+
+function local(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale }; }
+cv.addEventListener('pointerdown', e => {
+  if (over) { newGame(); return; }
+  const m = local(e);
+  for (let i = 0; i < 3; i++) {
+    const p = tray[i]; if (!p) continue;
+    const slotW = W / 3;
+    if (m.x >= slotW * i && m.x < slotW * (i + 1) && m.y > TRAY_Y - 10 && m.y < TRAY_Y + TRAY_H + 10) {
+      const lift = e.pointerType === 'touch' ? 90 : 20; // באצבע – החלק מעל האצבע כדי שיהיה גלוי
+      drag = { idx: i, offX: (p.w * CELL) / 2, offY: p.h * CELL + lift - 20, x: 0, y: 0 };
+      drag.x = m.x - drag.offX; drag.y = m.y - drag.offY;
+      try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+      tone(440, 0.04, 0.03);
+      return;
+    }
+  }
+});
+cv.addEventListener('pointermove', e => { if (!drag) return; const m = local(e); drag.x = m.x - drag.offX; drag.y = m.y - drag.offY; });
+const end = () => {
+  if (!drag) return;
+  const t = dropTarget();
+  const idx = drag.idx; drag = null;
+  if (t) place(idx, t.gx, t.gy);
+};
+cv.addEventListener('pointerup', end);
+cv.addEventListener('pointercancel', () => { drag = null; });
+addEventListener('keydown', e => { if (over && (e.code === 'Space' || e.code === 'Enter')) newGame(); });
+
+let last = performance.now();
+function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; draw(dt); requestAnimationFrame(loop); }
+newGame();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

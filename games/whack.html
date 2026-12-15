@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>הכה בחייזר</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{min-height:100%;background:radial-gradient(circle at 50% 0,#4c1d95,#0f0a2a 70%);color:#fff;font-family:system-ui,"Segoe UI",Arial,sans-serif;-webkit-user-select:none;user-select:none;touch-action:manipulation;overflow:hidden}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:100vh;padding:10px}
+  h1{font-size:clamp(24px,6vw,34px)}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  .pill{background:rgba(255,255,255,.1);border-radius:999px;padding:6px 14px;font-weight:800;font-size:17px}
+  #timebar{width:min(92vw,460px);height:10px;background:rgba(255,255,255,.12);border-radius:99px;overflow:hidden}
+  #timefill{height:100%;width:100%;background:linear-gradient(90deg,#22c55e,#facc15);transition:width .1s linear}
+  #grid{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(10px,3vw,20px);width:min(92vw,460px,calc(100vh - 260px))}
+  .hole{aspect-ratio:1;position:relative;border-radius:50%;background:radial-gradient(ellipse at 50% 70%,#020617 0 45%,#1e1b4b 46% 60%,#312e81 61%);overflow:hidden;cursor:pointer;box-shadow:0 8px 20px rgba(0,0,0,.5)}
+  .who{position:absolute;left:50%;bottom:-80%;transform:translateX(-50%);font-size:clamp(40px,13vw,74px);transition:bottom .14s ease-out;pointer-events:none;filter:drop-shadow(0 4px 4px rgba(0,0,0,.5))}
+  .hole.up .who{bottom:12%}
+  .hole.hit .who{transform:translateX(-50%) scale(.7) rotate(20deg);filter:brightness(2)}
+  .pop{position:absolute;left:50%;top:10%;transform:translateX(-50%);font-weight:900;font-size:22px;animation:rise .7s forwards;pointer-events:none;z-index:2}
+  @keyframes rise{to{top:-30%;opacity:0}}
+  #start{position:fixed;inset:0;background:rgba(5,3,20,.82);display:flex;align-items:center;justify-content:center;z-index:5}
+  .box{background:#1e1b4b;border:2px solid #6d28d9;border-radius:20px;padding:24px 26px;text-align:center;display:flex;flex-direction:column;gap:12px;max-width:92vw}
+  .box h2{font-size:30px}
+  .big{border:0;border-radius:14px;padding:12px 28px;font-weight:900;font-size:20px;cursor:pointer;background:linear-gradient(#22c55e,#15803d);color:#fff}
+  .legend{display:flex;gap:16px;justify-content:center;font-size:16px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<h1>👽 הכה בחייזר</h1>
+<div class="bar">
+  <span class="pill">⭐ <span id="score">0</span></span>
+  <span class="pill">🔥 רצף: <span id="combo">0</span></span>
+  <span class="pill">🏆 <span id="best">0</span></span>
+</div>
+<div id="timebar"><div id="timefill"></div></div>
+<div id="grid"></div>
+<div id="start"><div class="box">
+  <h2 id="title">👽 הכה בחייזר</h2>
+  <div id="sub">חייזרים קופצים מהחורים – הכו בהם מהר!</div>
+  <div class="legend"><span>👽 = 10</span><span>👾 = 25</span><span>🛸 = 50 + זמן</span><span>🐱 = אסור! −3 שנ'</span></div>
+  <button class="big" id="go">▶ שחק (45 שניות)</button>
+</div></div>
+<script>
+const $ = id => document.getElementById(id);
+const BEST_KEY = 'gimi_best_whack';
+let best = +localStorage.getItem(BEST_KEY) || 0; $('best').textContent = best;
+const holes = [];
+for (let i = 0; i < 9; i++) {
+  const h = document.createElement('div');
+  h.className = 'hole';
+  h.innerHTML = '<div class="who"></div>';
+  h.addEventListener('pointerdown', e => { e.preventDefault(); hit(i); });
+  $('grid').appendChild(h);
+  holes.push({ el: h, who: h.firstChild, kind: null, until: 0 });
+}
+const KINDS = [
+  { e: '👽', pts: 10, w: 60 },
+  { e: '👾', pts: 25, w: 18 },
+  { e: '🛸', pts: 50, w: 5, time: 3 },
+  { e: '🐱', pts: 0, w: 17, bad: true },
+];
+let playing = false, score = 0, combo = 0, timeLeft = 45, TOTAL = 45, last = 0, spawnT = 0;
+
+let audio = null;
+function tone(f, d = 0.08, type = 'square', v = 0.05, slide = 0) {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = type; o.frequency.value = f; if (slide) o.frequency.exponentialRampToValueAtTime(f * slide, audio.currentTime + d);
+    g.gain.value = v; g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + d);
+    o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + d);
+  } catch (e) {}
+}
+
+function pick() {
+  const tot = KINDS.reduce((s, k) => s + k.w, 0);
+  let r = Math.random() * tot;
+  for (const k of KINDS) { if ((r -= k.w) < 0) return k; }
+  return KINDS[0];
+}
+function popText(i, t, color) {
+  const p = document.createElement('div'); p.className = 'pop'; p.textContent = t; p.style.color = color;
+  holes[i].el.appendChild(p); setTimeout(() => p.remove(), 700);
+}
+
+function hit(i) {
+  const h = holes[i];
+  if (!playing || !h.kind || h.el.classList.contains('hit')) return;
+  const k = h.kind;
+  h.el.classList.add('hit');
+  setTimeout(() => hide(i), 160);
+  if (k.bad) {
+    combo = 0; timeLeft = Math.max(0, timeLeft - 3);
+    popText(i, '−3 שנ\' 😿', '#f87171'); tone(150, 0.3, 'sawtooth', 0.07);
+    navigator.vibrate?.(80);
+  } else {
+    combo++;
+    const mult = 1 + Math.floor(combo / 5) * 0.5;
+    const pts = Math.round(k.pts * mult);
+    score += pts;
+    if (k.time) timeLeft = Math.min(TOTAL, timeLeft + k.time);
+    popText(i, '+' + pts + (k.time ? ' ⏱️' : ''), '#fde047');
+    tone(500 + Math.min(combo, 20) * 30, 0.09, 'square', 0.05, 1.5);
+  }
+  $('score').textContent = score; $('combo').textContent = combo;
+}
+function hide(i) { const h = holes[i]; h.el.classList.remove('up', 'hit'); h.kind = null; }
+
+function spawn(now) {
+  const free = holes.map((h, i) => i).filter(i => !holes[i].kind);
+  if (!free.length) return;
+  const i = free[Math.floor(Math.random() * free.length)];
+  const k = pick(), h = holes[i];
+  const progress = 1 - timeLeft / TOTAL;
+  h.kind = k; h.who.textContent = k.e;
+  h.until = now + (k.bad ? 1300 : 1150 - progress * 550) * (k.e === '🛸' ? 0.7 : 1);
+  h.el.classList.add('up');
+}
+
+function loop(now) {
+  if (!playing) return;
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  timeLeft -= dt;
+  const progress = 1 - timeLeft / TOTAL;
+  spawnT -= dt;
+  if (spawnT <= 0) { spawn(now); spawnT = 0.75 - progress * 0.45 + Math.random() * 0.25; if (progress > 0.5 && Math.random() < 0.35) spawn(now); }
+  holes.forEach((h, i) => {
+    if (h.kind && now > h.until && !h.el.classList.contains('hit')) {
+      if (!h.kind.bad) { combo = 0; $('combo').textContent = 0; }
+      hide(i);
+    }
+  });
+  $('timefill').style.width = Math.max(0, timeLeft / TOTAL * 100) + '%';
+  if (timeLeft <= 0) return end();
+  requestAnimationFrame(loop);
+}
+
+function start() {
+  score = 0; combo = 0; timeLeft = TOTAL; spawnT = 0.5;
+  $('score').textContent = 0; $('combo').textContent = 0;
+  holes.forEach((h, i) => hide(i));
+  $('start').style.display = 'none';
+  playing = true; last = performance.now();
+  tone(660, 0.12, 'sine');
+  requestAnimationFrame(loop);
+}
+function end() {
+  playing = false;
+  holes.forEach((h, i) => hide(i));
+  const rec = score > best;
+  if (rec) { best = score; localStorage.setItem(BEST_KEY, best); $('best').textContent = best; }
+  $('title').textContent = '⏰ נגמר הזמן!';
+  $('sub').innerHTML = 'ניקוד: <b>' + score + '</b>' + (rec ? '<br><b style="color:#facc15">🏆 שיא חדש!</b>' : '<br>שיא: ' + best);
+  $('go').textContent = '🔄 שוב!';
+  $('start').style.display = 'flex';
+  [784, 659, 523].forEach((f, k) => setTimeout(() => tone(f, 0.15, 'sine'), k * 120));
+}
+$('go').onclick = start;
+</script>
+</body>
+</html>

@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ארבע ברצף</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{min-height:100%;background:radial-gradient(circle at top,#1e3a8a,#0b1230);color:#fff;font-family:system-ui,"Segoe UI",Arial,sans-serif;-webkit-user-select:none;user-select:none}
+  body{display:flex;flex-direction:column;align-items:center;padding:12px 8px;gap:10px;min-height:100vh}
+  h1{font-size:clamp(22px,5vw,32px)}
+  .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  button{border:0;border-radius:12px;padding:8px 14px;font-weight:800;font-size:15px;cursor:pointer;background:#334155;color:#fff}
+  button.on{background:#22c55e}
+  #status{font-size:20px;font-weight:800;min-height:28px;text-align:center}
+  #score{font-size:15px;opacity:.85}
+  #board{--s:min(12.5vw,64px,calc((100vh - 230px)/6.6));display:grid;grid-template-columns:repeat(7,var(--s));gap:calc(var(--s)*.12);padding:calc(var(--s)*.18);background:linear-gradient(#2563eb,#1d4ed8);border-radius:18px;box-shadow:0 14px 30px rgba(0,0,0,.45),inset 0 -6px 0 rgba(0,0,0,.25);direction:ltr;position:relative}
+  .cell{width:var(--s);height:var(--s);border-radius:50%;background:#0b1230;box-shadow:inset 0 4px 8px rgba(0,0,0,.6);position:relative;cursor:pointer}
+  .disc{position:absolute;inset:6%;border-radius:50%;transition:transform .38s cubic-bezier(.5,0,.75,1.35)}
+  .p1{background:radial-gradient(circle at 35% 30%,#fecaca,#ef4444 55%,#991b1b)}
+  .p2{background:radial-gradient(circle at 35% 30%,#fef9c3,#facc15 55%,#a16207)}
+  .win .disc{animation:glow .7s infinite alternate}
+  @keyframes glow{to{box-shadow:0 0 0 4px #fff,0 0 22px #fff}}
+  .hover{background:#13204d}
+</style>
+</head>
+<body>
+<h1>🔴 ארבע ברצף 🟡</h1>
+<div class="row" id="modes">
+  <button data-m="easy">🤖 מחשב קל</button>
+  <button data-m="hard">🧠 מחשב חכם</button>
+  <button data-m="two">👥 שני שחקנים</button>
+</div>
+<div id="status"></div>
+<div id="board"></div>
+<div id="score"></div>
+<button id="restart" style="background:#f59e0b">🔄 משחק חדש</button>
+<script>
+const R = 6, C = 7;
+let grid, turn, over, mode = localStorage.getItem('gimi_four_mode') || 'hard', busy = false;
+let wins = JSON.parse(localStorage.getItem('gimi_four_score') || '{"p1":0,"p2":0,"draw":0}');
+const $ = id => document.getElementById(id);
+const cells = [];
+
+for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+  const d = document.createElement('div');
+  d.className = 'cell';
+  d.addEventListener('click', () => humanMove(c));
+  d.addEventListener('mouseenter', () => hoverCol(c));
+  $('board').appendChild(d);
+  cells.push(d);
+}
+$('board').addEventListener('mouseleave', () => hoverCol(-1));
+document.querySelectorAll('#modes button').forEach(b => b.onclick = () => { mode = b.dataset.m; localStorage.setItem('gimi_four_mode', mode); newGame(); });
+$('restart').onclick = newGame;
+
+let audio = null;
+function tone(f, d = 0.1, type = 'triangle') {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = type; o.frequency.value = f; g.gain.value = 0.07;
+    g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + d);
+    o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + d);
+  } catch (e) {}
+}
+
+function hoverCol(c) { cells.forEach((d, i) => d.classList.toggle('hover', i % C === c && !over)); }
+function names() { return mode === 'two' ? { 1: 'אדום', 2: 'צהוב' } : { 1: 'אתה', 2: 'המחשב' }; }
+function setStatus() {
+  const n = names();
+  $('status').textContent = turn === 1 ? `🔴 תור ${mode === 'two' ? 'האדום' : 'שלך'}` : `🟡 תור ${mode === 'two' ? 'הצהוב' : 'המחשב...'}`;
+  $('score').textContent = `🔴 ${n[1]}: ${wins.p1}   •   🟡 ${n[2]}: ${wins.p2}   •   🤝 תיקו: ${wins.draw}`;
+}
+
+function newGame() {
+  document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
+  grid = Array.from({ length: R }, () => Array(C).fill(0));
+  cells.forEach(d => { d.innerHTML = ''; d.classList.remove('win'); });
+  turn = 1; over = false; busy = false;
+  setStatus();
+}
+
+function dropRow(g, c) { for (let r = R - 1; r >= 0; r--) if (!g[r][c]) return r; return -1; }
+
+function findWin(g, p) {
+  const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) for (const [dr, dc] of dirs) {
+    const line = [];
+    for (let k = 0; k < 4; k++) {
+      const rr = r + dr * k, cc = c + dc * k;
+      if (rr < 0 || rr >= R || cc < 0 || cc >= C || g[rr][cc] !== p) break;
+      line.push([rr, cc]);
+    }
+    if (line.length === 4) return line;
+  }
+  return null;
+}
+
+function play(c) {
+  const r = dropRow(grid, c);
+  if (r < 0) return false;
+  grid[r][c] = turn;
+  const disc = document.createElement('div');
+  disc.className = 'disc p' + turn;
+  const cell = cells[r * C + c];
+  disc.style.transform = `translateY(${-(r + 1) * 115}%)`;
+  cell.appendChild(disc);
+  requestAnimationFrame(() => requestAnimationFrame(() => disc.style.transform = 'translateY(0)'));
+  setTimeout(() => tone(turn === 1 ? 330 : 392, 0.08), 0);
+  const line = findWin(grid, turn);
+  if (line) {
+    over = true;
+    setTimeout(() => line.forEach(([rr, cc]) => cells[rr * C + cc].classList.add('win')), 380);
+    const n = names();
+    if (turn === 1) wins.p1++; else wins.p2++;
+    localStorage.setItem('gimi_four_score', JSON.stringify(wins));
+    setStatus();
+    $('status').textContent = mode === 'two' ? `🎉 ${n[turn]} ניצח!` : (turn === 1 ? '🎉 ניצחת את המחשב!' : '🤖 המחשב ניצח... נסה שוב!');
+    [523, 659, 784].forEach((f, i) => setTimeout(() => tone(turn === 1 || mode === 'two' ? f : f / 2, 0.2, 'sine'), 400 + i * 120));
+    hoverCol(-1);
+    return true;
+  }
+  if (grid[0].every(v => v)) {
+    over = true; wins.draw++; localStorage.setItem('gimi_four_score', JSON.stringify(wins));
+    setStatus(); $('status').textContent = '🤝 תיקו!';
+    return true;
+  }
+  turn = 3 - turn;
+  setStatus();
+  return true;
+}
+
+function humanMove(c) {
+  if (over || busy) return;
+  if (mode !== 'two' && turn !== 1) return;
+  if (!play(c)) return;
+  if (!over && mode !== 'two') {
+    busy = true;
+    setTimeout(() => { play(aiMove()); busy = false; }, 450);
+  }
+}
+
+// ===== בינה מלאכותית: מינימקס עם גיזום אלפא-בטא =====
+function scoreWindow(w, p) {
+  const o = 3 - p;
+  const mine = w.filter(v => v === p).length, theirs = w.filter(v => v === o).length, empty = w.filter(v => !v).length;
+  if (mine === 4) return 1000;
+  if (mine === 3 && empty === 1) return 6;
+  if (mine === 2 && empty === 2) return 2;
+  if (theirs === 3 && empty === 1) return -8;
+  return 0;
+}
+function evaluate(g, p) {
+  let s = 0;
+  for (let r = 0; r < R; r++) if (g[r][3] === p) s += 3;
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+    if (c + 3 < C) s += scoreWindow([g[r][c], g[r][c + 1], g[r][c + 2], g[r][c + 3]], p);
+    if (r + 3 < R) s += scoreWindow([g[r][c], g[r + 1][c], g[r + 2][c], g[r + 3][c]], p);
+    if (r + 3 < R && c + 3 < C) s += scoreWindow([g[r][c], g[r + 1][c + 1], g[r + 2][c + 2], g[r + 3][c + 3]], p);
+    if (r + 3 < R && c - 3 >= 0) s += scoreWindow([g[r][c], g[r + 1][c - 1], g[r + 2][c - 2], g[r + 3][c - 3]], p);
+  }
+  return s;
+}
+const ORDER = [3, 2, 4, 1, 5, 0, 6];
+function minimax(g, depth, alpha, beta, maxing) {
+  if (findWin(g, 2)) return 100000 + depth;
+  if (findWin(g, 1)) return -100000 - depth;
+  const moves = ORDER.filter(c => !g[0][c]);
+  if (depth === 0 || !moves.length) return evaluate(g, 2) - evaluate(g, 1);
+  if (maxing) {
+    let v = -Infinity;
+    for (const c of moves) {
+      const r = dropRow(g, c); g[r][c] = 2;
+      v = Math.max(v, minimax(g, depth - 1, alpha, beta, false));
+      g[r][c] = 0; alpha = Math.max(alpha, v); if (alpha >= beta) break;
+    }
+    return v;
+  } else {
+    let v = Infinity;
+    for (const c of moves) {
+      const r = dropRow(g, c); g[r][c] = 1;
+      v = Math.min(v, minimax(g, depth - 1, alpha, beta, true));
+      g[r][c] = 0; beta = Math.min(beta, v); if (alpha >= beta) break;
+    }
+    return v;
+  }
+}
+function aiMove() {
+  const g = grid.map(r => r.slice());
+  const moves = ORDER.filter(c => !g[0][c]);
+  if (mode === 'easy' && Math.random() < 0.45) return moves[Math.floor(Math.random() * moves.length)];
+  const depth = mode === 'easy' ? 2 : 6;
+  let bestC = moves[0], bestV = -Infinity;
+  for (const c of moves) {
+    const r = dropRow(g, c); g[r][c] = 2;
+    const v = minimax(g, depth - 1, -Infinity, Infinity, false) + Math.random() * 0.5;
+    g[r][c] = 0;
+    if (v > bestV) { bestV = v; bestC = c; }
+  }
+  return bestC;
+}
+
+newGame();
+</script>
+</body>
+</html>

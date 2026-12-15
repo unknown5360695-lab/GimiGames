@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>כביש מהיר</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;background:#14532d;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font-family:system-ui,"Segoe UI",Arial,sans-serif}
+  body{display:flex;align-items:center;justify-content:center}
+  canvas{display:block}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const W = 400, H = 700, DPR = Math.min(2, window.devicePixelRatio || 1);
+cv.width = W * DPR; cv.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+let scale = 1;
+function fit() { scale = Math.min(innerWidth / W, innerHeight / H); cv.style.width = W * scale + 'px'; cv.style.height = H * scale + 'px'; }
+addEventListener('resize', fit); fit();
+
+const LANES = 4, ROAD_X = 50, ROAD_W = 300, LANE_W = ROAD_W / LANES;
+const laneX = l => ROAD_X + LANE_W * (l + 0.5);
+const BEST_KEY = 'gimi_best_racer';
+let best = +localStorage.getItem(BEST_KEY) || 0;
+const CAR_COLORS = ['#3b82f6', '#a855f7', '#f97316', '#14b8a6', '#eab308', '#ec4899', '#64748b'];
+let state, car, traffic, coins, items, parts, dist, speed, coinCount, spawnT, roadOff, shield, nitro, trees;
+
+function newGame() {
+  state = 'ready';
+  car = { lane: 1, x: laneX(1), y: H - 130 };
+  traffic = []; coins = []; items = []; parts = [];
+  dist = 0; speed = 320; coinCount = 0; spawnT = 1; roadOff = 0; shield = 0; nitro = 0;
+  trees = Array.from({ length: 12 }, (_, i) => ({ side: i % 2, y: i * 70, k: Math.random() }));
+}
+function score() { return Math.floor(dist / 20) + coinCount * 10; }
+
+let audio = null;
+function tone(f, d = 0.08, type = 'sine', v = 0.05, slide = 0) {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = type; o.frequency.value = f; if (slide) o.frequency.exponentialRampToValueAtTime(f * slide, audio.currentTime + d);
+    g.gain.value = v; g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + d);
+    o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + d);
+  } catch (e) {}
+}
+
+function steer(d) {
+  if (state !== 'play') return;
+  const n = Math.max(0, Math.min(LANES - 1, car.lane + d));
+  if (n !== car.lane) { car.lane = n; tone(300, 0.05, 'triangle', 0.03); }
+}
+
+function spawn() {
+  // תמיד משאירים לפחות נתיב פנוי אחד
+  const count = Math.random() < Math.min(0.6, dist / 40000 + 0.2) ? 2 : 1;
+  const lanes = [0, 1, 2, 3].sort(() => Math.random() - .5).slice(0, count);
+  for (const l of lanes) traffic.push({ lane: l, x: laneX(l), y: -90, v: 90 + Math.random() * 110, color: CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)], truck: Math.random() < 0.2 });
+  const free = [0, 1, 2, 3].filter(l => !lanes.includes(l));
+  const fl = free[Math.floor(Math.random() * free.length)];
+  if (Math.random() < 0.55) for (let i = 0; i < 4; i++) coins.push({ x: laneX(fl), y: -60 - i * 45 });
+  else if (Math.random() < 0.12) items.push({ x: laneX(fl), y: -60, kind: Math.random() < 0.5 ? 'shield' : 'nitro' });
+}
+
+function crash(t) {
+  if (shield > 0) {
+    shield = 0; t.gone = true; tone(220, 0.3, 'square', 0.05, 0.5);
+    for (let i = 0; i < 20; i++) parts.push({ x: t.x, y: t.y, vx: (Math.random() - .5) * 400, vy: (Math.random() - .5) * 400, life: .6, color: '#7dd3fc' });
+    return;
+  }
+  state = 'dead';
+  for (let i = 0; i < 40; i++) parts.push({ x: car.x, y: car.y, vx: (Math.random() - .5) * 500, vy: (Math.random() - .5) * 500, life: 1, color: i % 2 ? '#f97316' : '#facc15' });
+  tone(90, 0.7, 'sawtooth', 0.08, 0.4);
+  if (score() > best) { best = score(); localStorage.setItem(BEST_KEY, best); }
+}
+
+function update(dt) {
+  parts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; });
+  parts = parts.filter(p => p.life > 0);
+  if (state !== 'play') return;
+  speed = Math.min(900, 320 + dist / 60);
+  const v = speed * (nitro > 0 ? 1.6 : 1);
+  shield = Math.max(0, shield - dt); nitro = Math.max(0, nitro - dt);
+  dist += v * dt;
+  roadOff = (roadOff + v * dt) % 80;
+  trees.forEach(t => { t.y += v * dt; if (t.y > H + 40) t.y -= 12 * 70; });
+  car.x += (laneX(car.lane) - car.x) * Math.min(1, dt * 14);
+  spawnT -= dt * (v / 320);
+  if (spawnT <= 0) { spawn(); spawnT = Math.max(0.55, 1.25 - dist / 30000); }
+  for (const t of traffic) {
+    t.y += (v - t.v) * dt;
+    const len = t.truck ? 90 : 62;
+    if (!t.gone && Math.abs(t.x - car.x) < 36 && Math.abs(t.y - car.y) < (len + 62) / 2 - 6) {
+      if (nitro > 0) { t.gone = true; tone(180, 0.2, 'square', 0.05); for (let i = 0; i < 16; i++) parts.push({ x: t.x, y: t.y, vx: (Math.random() - .5) * 400, vy: (Math.random() - .5) * 400, life: .6, color: t.color }); }
+      else { crash(t); if (state === 'dead') return; }
+    }
+  }
+  for (const c of coins) {
+    c.y += v * dt;
+    if (!c.got && Math.abs(c.x - car.x) < 34 && Math.abs(c.y - car.y) < 44) { c.got = true; coinCount++; tone(1200, 0.07); tone(1600, 0.09); }
+  }
+  for (const it of items) {
+    it.y += v * dt;
+    if (!it.got && Math.abs(it.x - car.x) < 36 && Math.abs(it.y - car.y) < 46) {
+      it.got = true;
+      if (it.kind === 'shield') shield = 10; else nitro = 4;
+      tone(500, 0.3, 'triangle', 0.07, 2.5);
+    }
+  }
+  traffic = traffic.filter(t => t.y < H + 120 && !t.gone);
+  coins = coins.filter(c => c.y < H + 40 && !c.got);
+  items = items.filter(i => i.y < H + 40 && !i.got);
+}
+
+function drawCar(x, y, color, truck, player) {
+  const w = 44, h = truck ? 90 : 64;
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(-w / 2 + 4, -h / 2 + 6, w, h);
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-w / 2, -h / 2, w, h, 10) : ctx.rect(-w / 2, -h / 2, w, h); ctx.fill();
+  ctx.fillStyle = 'rgba(15,23,42,.85)';
+  if (truck) { ctx.fillRect(-w / 2 + 5, h / 2 - 30, w - 10, 14); ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(-w / 2 + 4, -h / 2 + 4, w - 8, h - 40); }
+  else { ctx.fillRect(-w / 2 + 6, player ? -h / 2 + 14 : h / 2 - 26, w - 12, 12); ctx.fillRect(-w / 2 + 6, player ? h / 2 - 20 : -h / 2 + 10, w - 12, 9); }
+  ctx.fillStyle = player ? '#fef9c3' : '#fca5a5';
+  const fy = player ? -h / 2 + 2 : h / 2 - 6;
+  ctx.fillRect(-w / 2 + 4, fy, 9, 4); ctx.fillRect(w / 2 - 13, fy, 9, 4);
+  ctx.restore();
+}
+
+function draw() {
+  ctx.fillStyle = '#166534'; ctx.fillRect(0, 0, W, H);
+  for (const t of trees) {
+    const x = t.side ? ROAD_X + ROAD_W + 22 + t.k * 10 : 14 + t.k * 10;
+    ctx.fillStyle = '#14532d'; ctx.beginPath(); ctx.arc(x, t.y, 16, 0, 7); ctx.fill();
+    ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(x - 3, t.y - 3, 11, 0, 7); ctx.fill();
+  }
+  ctx.fillStyle = '#374151'; ctx.fillRect(ROAD_X, 0, ROAD_W, H);
+  ctx.fillStyle = '#e5e7eb'; ctx.fillRect(ROAD_X - 6, 0, 6, H); ctx.fillRect(ROAD_X + ROAD_W, 0, 6, H);
+  ctx.fillStyle = 'rgba(255,255,255,.7)';
+  for (let l = 1; l < LANES; l++) for (let y = -80 + roadOff; y < H; y += 80) ctx.fillRect(ROAD_X + LANE_W * l - 2, y, 4, 40);
+
+  for (const c of coins) {
+    ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(c.x, c.y, 12, 0, 7); ctx.fill();
+    ctx.fillStyle = '#a16207'; ctx.font = 'bold 14px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('₪', c.x, c.y + 1);
+  }
+  for (const it of items) {
+    ctx.fillStyle = it.kind === 'shield' ? '#38bdf8' : '#f43f5e';
+    ctx.beginPath(); ctx.arc(it.x, it.y, 18, 0, 7); ctx.fill();
+    ctx.font = '20px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(it.kind === 'shield' ? '🛡️' : '🚀', it.x, it.y + 1);
+  }
+  for (const t of traffic) drawCar(t.x, t.y, t.color, t.truck, false);
+  if (state !== 'dead') {
+    if (nitro > 0) { ctx.fillStyle = '#fb923c'; ctx.beginPath(); ctx.moveTo(car.x - 12, car.y + 32); ctx.lineTo(car.x, car.y + 60 + Math.random() * 20); ctx.lineTo(car.x + 12, car.y + 32); ctx.fill(); }
+    drawCar(car.x, car.y, '#ef4444', false, true);
+    if (shield > 0) { ctx.strokeStyle = `rgba(56,189,248,${0.5 + Math.sin(performance.now() / 100) * 0.3})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(car.x, car.y, 36, 46, 0, 0, 7); ctx.stroke(); }
+  }
+  parts.forEach(p => { ctx.globalAlpha = Math.max(0, p.life); ctx.fillStyle = p.color; ctx.fillRect(p.x - 3, p.y - 3, 6, 6); });
+  ctx.globalAlpha = 1;
+
+  ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(0, 0, W, 46);
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 20px system-ui'; ctx.textBaseline = 'middle';
+  ctx.textAlign = 'right'; ctx.fillText('⭐ ' + score(), W - 12, 23);
+  ctx.textAlign = 'center'; ctx.fillText(Math.round(speed * (nitro > 0 ? 1.6 : 1) / 4) + ' קמ"ש', W / 2, 23);
+  ctx.textAlign = 'left'; ctx.fillText('🏆 ' + best, 12, 23);
+  ctx.textAlign = 'center';
+  const panel = (a, b, c) => {
+    ctx.fillStyle = 'rgba(10,15,30,.8)'; ctx.fillRect(0, H / 2 - 115, W, 230);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 34px system-ui'; ctx.fillText(a, W / 2, H / 2 - 60);
+    ctx.font = '17px system-ui'; ctx.fillStyle = '#cbd5e1'; ctx.fillText(b, W / 2, H / 2 - 10);
+    ctx.fillStyle = '#facc15'; ctx.fillText(c, W / 2, H / 2 + 30);
+    ctx.fillStyle = '#4ade80'; ctx.font = 'bold 18px system-ui'; ctx.fillText('נגיעה = נסיעה!', W / 2, H / 2 + 75);
+  };
+  if (state === 'ready') panel('🏎️ כביש מהיר', 'נגיעה בצד שמאל / ימין או החלקה (או חצים)', '₪ מטבעות • 🛡️ מגן • 🚀 טורבו');
+  if (state === 'dead') panel('💥 תאונה!', 'ניקוד: ' + score() + '   •   שיא: ' + best, '₪ ' + coinCount + ' מטבעות');
+}
+
+let downX = null, downT = 0;
+addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (state === 'ready') { state = 'play'; return; }
+  if (state === 'dead') { newGame(); state = 'play'; return; }
+  downX = e.clientX; downT = performance.now();
+  const r = cv.getBoundingClientRect();
+  const lx = (e.clientX - r.left) / scale;
+  steer(lx < car.x ? -1 : 1);
+});
+addEventListener('keydown', e => {
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') steer(-1);
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') steer(1);
+  if (e.code === 'Space' || e.code === 'Enter') { if (state === 'ready') state = 'play'; else if (state === 'dead') { newGame(); state = 'play'; } }
+});
+
+let last = performance.now();
+function loop(now) { const dt = Math.min(0.033, (now - last) / 1000); last = now; update(dt); draw(); requestAnimationFrame(loop); }
+newGame();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

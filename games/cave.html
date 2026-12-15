@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>צוללת המערה</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;background:#021526;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font-family:system-ui,"Segoe UI",Arial,sans-serif}
+  canvas{display:block;width:100vw;height:100vh}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const H = 450; let W = 800, scale = 1;
+const DPR = Math.min(2, window.devicePixelRatio || 1);
+function fit() {
+  scale = innerHeight / H;
+  W = Math.max(360, Math.min(1100, innerWidth / scale));
+  scale = Math.min(innerHeight / H, innerWidth / W);
+  cv.width = innerWidth * DPR; cv.height = innerHeight * DPR;
+}
+addEventListener('resize', fit); fit();
+
+const BEST_KEY = 'gimi_best_cave';
+let best = +localStorage.getItem(BEST_KEY) || 0;
+const SEG = 16;
+let state, sub, walls, rocks, gems, bubbles, parts, dist, gemScore, speed, center, gap, holding = false, deadT = 0;
+
+function newGame() {
+  state = 'ready';
+  sub = { x: 140, y: H / 2, vy: 0, tilt: 0 };
+  walls = []; rocks = []; gems = []; bubbles = []; parts = [];
+  dist = 0; gemScore = 0; speed = 190; center = H / 2; gap = 300;
+  for (let x = 0; x < W + SEG * 2; x += SEG) walls.push(makeSeg(x, true));
+}
+function makeSeg(x, flat) {
+  if (!flat) {
+    center += (Math.random() - 0.5) * 34 + (H / 2 - center) * 0.02;
+    gap = Math.max(150, 300 - dist / 60);
+    center = Math.max(gap / 2 + 20, Math.min(H - gap / 2 - 20, center));
+  }
+  const jag = () => (Math.random() - 0.5) * 10;
+  return { x, top: center - gap / 2 + jag(), bot: center + gap / 2 + jag() };
+}
+
+let audio = null;
+function tone(f, d = 0.08, type = 'sine', v = 0.05) {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = type; o.frequency.value = f; g.gain.value = v;
+    g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + d);
+    o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + d);
+  } catch (e) {}
+}
+
+function wallAt(x) {
+  for (let i = 0; i < walls.length - 1; i++) {
+    const a = walls[i], b = walls[i + 1];
+    if (x >= a.x && x <= b.x) { const t = (x - a.x) / (b.x - a.x); return { top: a.top + (b.top - a.top) * t, bot: a.bot + (b.bot - a.bot) * t }; }
+  }
+  return { top: 0, bot: H };
+}
+
+function crash() {
+  state = 'dead'; deadT = 0;
+  for (let i = 0; i < 40; i++) parts.push({ x: sub.x, y: sub.y, vx: (Math.random() - .5) * 400, vy: (Math.random() - .5) * 400, life: 1, color: i % 2 ? '#facc15' : '#f97316' });
+  tone(80, 0.6, 'sawtooth', 0.09);
+  const total = Math.floor(dist / 10) + gemScore;
+  if (total > best) { best = total; localStorage.setItem(BEST_KEY, best); }
+}
+
+function update(dt) {
+  if (state === 'play') {
+    sub.vy += (holding ? -1150 : 820) * dt;
+    sub.vy = Math.max(-330, Math.min(380, sub.vy));
+    sub.y += sub.vy * dt;
+    sub.tilt = sub.vy / 900;
+    speed = 190 + dist / 45;
+    const dx = speed * dt;
+    dist += dx;
+    walls.forEach(w => w.x -= dx);
+    rocks.forEach(r => r.x -= dx);
+    gems.forEach(g => g.x -= dx);
+    while (walls.length && walls[1].x < 0) walls.shift();
+    while (walls[walls.length - 1].x < W + SEG) {
+      const s = makeSeg(walls[walls.length - 1].x + SEG);
+      walls.push(s);
+      if (dist > 400 && Math.random() < 0.03 + Math.min(0.05, dist / 120000)) {
+        const r = 14 + Math.random() * 16;
+        rocks.push({ x: s.x, y: s.top + r + Math.random() * (s.bot - s.top - 2 * r), r, rot: Math.random() * 6 });
+      } else if (Math.random() < 0.05) gems.push({ x: s.x, y: s.top + 30 + Math.random() * (s.bot - s.top - 60), t: Math.random() * 6 });
+    }
+    rocks = rocks.filter(r => r.x > -40); gems = gems.filter(g => g.x > -40 && !g.got);
+    // התנגשויות
+    const w = wallAt(sub.x);
+    if (sub.y - 12 < w.top || sub.y + 12 > w.bot) return crash();
+    for (const r of rocks) if (Math.hypot(r.x - sub.x, r.y - sub.y) < r.r + 11) return crash();
+    for (const g of gems) if (Math.hypot(g.x - sub.x, g.y - sub.y) < 22) {
+      g.got = true; gemScore += 25; tone(1046, 0.12); tone(1318, 0.12);
+      for (let i = 0; i < 10; i++) parts.push({ x: g.x, y: g.y, vx: (Math.random() - .5) * 200, vy: (Math.random() - .5) * 200, life: .6, color: '#67e8f9' });
+    }
+    if (Math.random() < 0.5) bubbles.push({ x: sub.x - 26, y: sub.y + (Math.random() - .5) * 6, r: 2 + Math.random() * 3, life: 1 });
+  } else if (state === 'ready') {
+    sub.y = H / 2 + Math.sin(performance.now() / 300) * 10;
+  } else deadT += dt;
+  bubbles.forEach(b => { b.x -= (state === 'play' ? speed : 40) * dt * 0.6; b.y -= 30 * dt; b.life -= dt; });
+  bubbles = bubbles.filter(b => b.life > 0);
+  parts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 300 * dt; p.life -= dt; });
+  parts = parts.filter(p => p.life > 0);
+}
+
+function draw() {
+  ctx.setTransform(DPR * scale, 0, 0, DPR * scale, (cv.width - W * scale * DPR) / 2, (cv.height - H * scale * DPR) / 2);
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#0e4a6e'); g.addColorStop(1, '#031a2e');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // קירות
+  const wallPath = (top) => {
+    ctx.beginPath(); ctx.moveTo(walls[0].x, top ? -5 : H + 5);
+    walls.forEach(w => ctx.lineTo(w.x, top ? w.top : w.bot));
+    ctx.lineTo(walls[walls.length - 1].x, top ? -5 : H + 5); ctx.closePath();
+  };
+  const wg = ctx.createLinearGradient(0, 0, 0, H);
+  wg.addColorStop(0, '#5b3a1e'); wg.addColorStop(0.5, '#2d1b0e'); wg.addColorStop(1, '#5b3a1e');
+  ctx.fillStyle = wg; wallPath(true); ctx.fill(); wallPath(false); ctx.fill();
+  ctx.strokeStyle = '#a16207'; ctx.lineWidth = 3;
+  wallPath(true); ctx.stroke(); wallPath(false); ctx.stroke();
+  // סלעים
+  for (const r of rocks) {
+    ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(r.rot);
+    ctx.fillStyle = '#57534e'; ctx.beginPath();
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, rr = r.r * (0.82 + ((i * 37) % 5) * 0.05); ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+    ctx.fill(); ctx.fillStyle = '#78716c'; ctx.beginPath(); ctx.arc(-r.r * .25, -r.r * .25, r.r * .35, 0, 7); ctx.fill(); ctx.restore();
+  }
+  // יהלומים
+  for (const gm of gems) {
+    gm.t += 0.05;
+    ctx.save(); ctx.translate(gm.x, gm.y + Math.sin(gm.t) * 4);
+    ctx.shadowColor = '#22d3ee'; ctx.shadowBlur = 16; ctx.fillStyle = '#67e8f9';
+    ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(9, 0); ctx.lineTo(0, 11); ctx.lineTo(-9, 0); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  bubbles.forEach(b => { ctx.globalAlpha = b.life * .6; ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 7); ctx.stroke(); });
+  ctx.globalAlpha = 1;
+  // הצוללת
+  if (state !== 'dead') {
+    ctx.save(); ctx.translate(sub.x, sub.y); ctx.rotate(sub.tilt);
+    ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.ellipse(0, 0, 26, 13, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#eab308'; ctx.fillRect(-6, -21, 14, 10);
+    ctx.fillStyle = '#0ea5e9'; ctx.beginPath(); ctx.arc(10, -1, 6, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(8, -3, 2, 0, 7); ctx.fill();
+    ctx.fillStyle = '#a16207'; ctx.fillRect(-32, -6, 7, 12);
+    ctx.restore();
+    // פנס
+    ctx.save(); ctx.globalAlpha = .12; ctx.fillStyle = '#fef9c3';
+    ctx.beginPath(); ctx.moveTo(sub.x + 24, sub.y); ctx.lineTo(sub.x + 220, sub.y - 70); ctx.lineTo(sub.x + 220, sub.y + 70); ctx.fill(); ctx.restore();
+  }
+  parts.forEach(p => { ctx.globalAlpha = Math.max(0, p.life); ctx.fillStyle = p.color; ctx.fillRect(p.x - 3, p.y - 3, 6, 6); });
+  ctx.globalAlpha = 1;
+
+  ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.font = 'bold 22px system-ui'; ctx.textAlign = 'right';
+  ctx.fillText('📏 ' + Math.floor(dist / 10) + '   💎 ' + gemScore, W - 16, 26);
+  ctx.textAlign = 'left'; ctx.font = '16px system-ui'; ctx.fillText('🏆 ' + best, 16, 26);
+  ctx.textAlign = 'center';
+  const panel = (a, b, c) => {
+    const pw = Math.min(440, W - 16), small = W < 470;
+    ctx.fillStyle = 'rgba(2,10,25,.75)'; ctx.fillRect(W / 2 - pw / 2, H / 2 - 95, pw, 190);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold ' + (small ? 26 : 32) + 'px system-ui'; ctx.fillText(a, W / 2, H / 2 - 45);
+    ctx.font = (small ? 14 : 18) + 'px system-ui'; ctx.fillStyle = '#bae6fd'; ctx.fillText(b, W / 2, H / 2 + 5);
+    ctx.fillStyle = '#facc15'; ctx.fillText(c, W / 2, H / 2 + 45);
+  };
+  if (state === 'ready') panel('🚤 צוללת המערה', 'החזיקו את המסך / רווח כדי לעלות, שחררו כדי לרדת', 'אספו יהלומים 💎 והתחמקו מהסלעים');
+  if (state === 'dead' && deadT > 0.4) panel('💥 התרסקת!', 'ניקוד: ' + (Math.floor(dist / 10) + gemScore) + '   •   שיא: ' + best, 'נגיעה = לצלול שוב');
+}
+
+function press() {
+  holding = true;
+  if (state === 'ready') state = 'play';
+  else if (state === 'dead' && deadT > 0.6) { newGame(); state = 'play'; }
+}
+addEventListener('pointerdown', e => { e.preventDefault(); press(); });
+addEventListener('pointerup', () => holding = false);
+addEventListener('pointercancel', () => holding = false);
+addEventListener('keydown', e => { if (['Space', 'ArrowUp', 'KeyW', 'Enter'].includes(e.code)) { e.preventDefault(); if (!e.repeat) press(); } });
+addEventListener('keyup', e => { if (['Space', 'ArrowUp', 'KeyW', 'Enter'].includes(e.code)) holding = false; });
+
+let last = performance.now();
+function loop(now) { const dt = Math.min(0.033, (now - last) / 1000); last = now; update(dt); draw(); requestAnimationFrame(loop); }
+newGame();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>שובר הלבנים</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;background:#0b1026;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font-family:system-ui,"Segoe UI",Arial,sans-serif}
+  body{display:flex;align-items:center;justify-content:center}
+  canvas{display:block;border-radius:14px;box-shadow:0 0 40px rgba(80,120,255,.35)}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const W = 480, H = 680, DPR = Math.min(2, window.devicePixelRatio || 1);
+cv.width = W * DPR; cv.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+let scale = 1;
+function fit() { scale = Math.min(innerWidth / W, innerHeight / H); cv.style.width = W * scale + 'px'; cv.style.height = H * scale + 'px'; }
+addEventListener('resize', fit); fit();
+
+const BEST_KEY = 'gimi_best_bricks';
+let best = +localStorage.getItem(BEST_KEY) || 0;
+const COLORS = ['', '#4ade80', '#38bdf8', '#f472b6', '#facc15'];
+const POWERS = [
+  { id: 'wide', icon: '↔', color: '#38bdf8', label: 'משוט רחב!' },
+  { id: 'multi', icon: '✦', color: '#f472b6', label: 'שלושה כדורים!' },
+  { id: 'fire', icon: '🔥', color: '#fb923c', label: 'כדור אש!' },
+  { id: 'life', icon: '♥', color: '#f87171', label: 'חיים נוספים!' },
+  { id: 'slow', icon: '🐢', color: '#a3e635', label: 'האטה!' },
+];
+
+let state = 'ready', level = 1, lives = 3, score = 0;
+let paddle, balls, bricks, drops, parts, timers, msg = null, keys = {};
+
+function ballSpeed() { return (330 + level * 22) * (timers.slow > 0 ? 0.7 : 1); }
+
+function buildLevel() {
+  bricks = [];
+  const cols = 10, bw = 43, bh = 20, gap = 4, ox = (W - (cols * bw + (cols - 1) * gap)) / 2, oy = 90;
+  const rows = Math.min(9, 4 + level);
+  const pat = (level - 1) % 5;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    let on = true;
+    if (pat === 1) on = (r + c) % 2 === 0;
+    else if (pat === 2) on = Math.abs(c - 4.5) <= r * 0.75 + 0.5;
+    else if (pat === 3) on = !(c === 2 || c === 7) || r % 3 === 0;
+    else if (pat === 4) on = Math.random() > 0.22;
+    if (!on) continue;
+    let hp = Math.max(1, Math.min(3, Math.ceil((level + 1 - r) / 2)));
+    const steel = level >= 4 && r === rows - 1 && c % 3 === 1; // לבני פלדה – 4 מכות
+    if (steel) hp = 4;
+    bricks.push({ x: ox + c * (bw + gap), y: oy + r * (bh + gap), w: bw, h: bh, hp, max: hp });
+  }
+}
+
+function resetBall() {
+  paddle.w = 90; timers.wide = 0; timers.fire = 0; timers.slow = 0;
+  balls = [{ x: paddle.x, y: H - 62, vx: 0, vy: 0, stuck: true }];
+}
+
+function newGame() {
+  level = 1; lives = 3; score = 0;
+  paddle = { x: W / 2, w: 90 }; timers = { wide: 0, fire: 0, slow: 0 };
+  drops = []; parts = [];
+  buildLevel(); resetBall(); state = 'ready';
+}
+
+function launch() {
+  if (state === 'over') { newGame(); return; }
+  if (state === 'clear') { level++; buildLevel(); drops = []; resetBall(); state = 'ready'; return; }
+  state = 'play';
+  balls.forEach(b => {
+    if (!b.stuck) return;
+    b.stuck = false;
+    const a = (Math.random() - 0.5) * 0.6;
+    const s = ballSpeed(); b.vx = Math.sin(a) * s; b.vy = -Math.cos(a) * s;
+  });
+}
+
+function burst(x, y, color, n = 10) {
+  for (let i = 0; i < n; i++) parts.push({ x, y, vx: (Math.random() - 0.5) * 260, vy: (Math.random() - 0.5) * 260, life: 0.6, color });
+}
+function flash(t) { msg = { t, life: 1.4 }; }
+
+let audio = null;
+function beep(f, d = 0.06, type = 'square', v = 0.05) {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = type; o.frequency.value = f; g.gain.value = v;
+    g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + d);
+    o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + d);
+  } catch (e) {}
+}
+
+function hitBrick(br, b) {
+  br.hp -= timers.fire > 0 ? 9 : 1;
+  if (br.hp <= 0) {
+    score += 10 * br.max;
+    burst(br.x + br.w / 2, br.y + br.h / 2, COLORS[Math.min(4, br.max)], 12);
+    bricks.splice(bricks.indexOf(br), 1);
+    beep(520 + Math.random() * 200);
+    if (Math.random() < 0.16) {
+      const p = POWERS[Math.floor(Math.random() * POWERS.length)];
+      drops.push({ x: br.x + br.w / 2, y: br.y + br.h / 2, p });
+    }
+  } else { score += 2; beep(300); }
+}
+
+function update(dt) {
+  const spd = 560;
+  if (keys.ArrowLeft || keys.KeyA) paddle.x -= spd * dt;
+  if (keys.ArrowRight || keys.KeyD) paddle.x += spd * dt;
+  paddle.w = timers.wide > 0 ? 140 : 90;
+  paddle.x = Math.max(paddle.w / 2, Math.min(W - paddle.w / 2, paddle.x));
+  for (const k in timers) timers[k] = Math.max(0, timers[k] - dt);
+
+  for (const b of balls) {
+    if (b.stuck) { b.x = paddle.x; b.y = H - 62; continue; }
+    // מהירות קבועה (מתעדכנת לפי האטה)
+    const cur = Math.hypot(b.vx, b.vy) || 1, s = ballSpeed();
+    b.vx *= s / cur; b.vy *= s / cur;
+    const steps = 4;
+    for (let i = 0; i < steps; i++) {
+      const px = b.x, py = b.y;
+      b.x += b.vx * dt / steps; b.y += b.vy * dt / steps;
+      if (b.x < 8) { b.x = 8; b.vx = Math.abs(b.vx); beep(200, 0.03); }
+      if (b.x > W - 8) { b.x = W - 8; b.vx = -Math.abs(b.vx); beep(200, 0.03); }
+      if (b.y < 58) { b.y = 58; b.vy = Math.abs(b.vy); beep(200, 0.03); }
+      // משוט
+      if (b.vy > 0 && b.y > H - 58 && b.y < H - 40 && Math.abs(b.x - paddle.x) < paddle.w / 2 + 7) {
+        const off = (b.x - paddle.x) / (paddle.w / 2);
+        const a = off * 1.05;
+        b.vx = Math.sin(a) * s; b.vy = -Math.cos(a) * s; b.y = H - 58;
+        beep(260, 0.04, 'triangle');
+      }
+      // לבנים
+      for (const br of bricks) {
+        if (b.x + 7 < br.x || b.x - 7 > br.x + br.w || b.y + 7 < br.y || b.y - 7 > br.y + br.h) continue;
+        if (timers.fire <= 0 || br.max === 4) {
+          const wasOutX = px + 7 <= br.x || px - 7 >= br.x + br.w;
+          if (wasOutX) b.vx = -b.vx; else b.vy = -b.vy;
+          b.x = px; b.y = py;
+        }
+        hitBrick(br, b);
+        break;
+      }
+    }
+    if (b.y > H + 20) b.dead = true;
+  }
+  balls = balls.filter(b => !b.dead);
+  if (balls.length === 0) {
+    lives--; beep(120, 0.4, 'sawtooth');
+    if (lives <= 0) {
+      state = 'over';
+      if (score > best) { best = score; localStorage.setItem(BEST_KEY, best); }
+    } else { resetBall(); state = 'ready'; }
+  }
+
+  for (const d of drops) {
+    d.y += 150 * dt;
+    if (d.y > H - 58 && d.y < H - 36 && Math.abs(d.x - paddle.x) < paddle.w / 2 + 12) {
+      d.dead = true; flash(d.p.label); beep(880, 0.15, 'sine', 0.08);
+      if (d.p.id === 'wide') timers.wide = 12;
+      if (d.p.id === 'fire') timers.fire = 7;
+      if (d.p.id === 'slow') timers.slow = 9;
+      if (d.p.id === 'life') lives = Math.min(6, lives + 1);
+      if (d.p.id === 'multi') {
+        const extra = [];
+        balls.forEach(b => { if (!b.stuck) for (const da of [-0.4, 0.4]) { const c = Math.cos(da), sn = Math.sin(da); extra.push({ x: b.x, y: b.y, vx: b.vx * c - b.vy * sn, vy: b.vx * sn + b.vy * c }); } });
+        balls.push(...extra.slice(0, 12));
+      }
+    }
+    if (d.y > H + 20) d.dead = true;
+  }
+  drops = drops.filter(d => !d.dead);
+
+  if (bricks.every(b => b.max === 4) && state === 'play') {
+    state = 'clear'; score += 100 * level; beep(660, 0.3, 'sine', 0.08);
+    if (score > best) { best = score; localStorage.setItem(BEST_KEY, best); }
+  }
+}
+
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+
+function draw(dt) {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#141b4d'); g.addColorStop(1, '#070a1c');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // HUD
+  ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.fillRect(0, 0, W, 50);
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 18px system-ui'; ctx.textBaseline = 'middle';
+  ctx.textAlign = 'right'; ctx.fillText('ניקוד: ' + score, W - 14, 25);
+  ctx.textAlign = 'center'; ctx.fillText('שלב ' + level, W / 2, 25);
+  ctx.textAlign = 'left'; ctx.fillStyle = '#f87171'; ctx.fillText('♥'.repeat(lives), 14, 25);
+
+  for (const br of bricks) {
+    const col = br.max === 4 ? '#94a3b8' : COLORS[br.hp];
+    rr(br.x, br.y, br.w, br.h, 5); ctx.fillStyle = col; ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.fillRect(br.x + 3, br.y + 3, br.w - 6, 4);
+    if (br.max === 4) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(br.x + 3, br.y + br.h - 6, br.w - 6, 3); }
+  }
+  for (const d of drops) {
+    ctx.beginPath(); ctx.arc(d.x, d.y, 13, 0, Math.PI * 2); ctx.fillStyle = d.p.color; ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 14px system-ui'; ctx.textAlign = 'center'; ctx.fillText(d.p.icon, d.x, d.y + 1);
+  }
+  // משוט
+  rr(paddle.x - paddle.w / 2, H - 52, paddle.w, 14, 7);
+  const pg = ctx.createLinearGradient(0, H - 52, 0, H - 38);
+  pg.addColorStop(0, '#a5b4fc'); pg.addColorStop(1, '#6366f1'); ctx.fillStyle = pg; ctx.fill();
+  for (const b of balls) {
+    ctx.beginPath(); ctx.arc(b.x, b.y, 7, 0, Math.PI * 2);
+    ctx.fillStyle = timers.fire > 0 ? '#fb923c' : '#fff';
+    ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 14; ctx.fill(); ctx.shadowBlur = 0;
+  }
+  for (const p of parts) {
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 500 * dt; p.life -= dt;
+    ctx.globalAlpha = Math.max(0, p.life / 0.6); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+  }
+  ctx.globalAlpha = 1; parts = parts.filter(p => p.life > 0);
+
+  ctx.textAlign = 'center';
+  if (msg) {
+    msg.life -= dt; ctx.globalAlpha = Math.min(1, msg.life);
+    ctx.fillStyle = '#facc15'; ctx.font = 'bold 26px system-ui'; ctx.fillText(msg.t, W / 2, H / 2 + 60);
+    ctx.globalAlpha = 1; if (msg.life <= 0) msg = null;
+  }
+  const panel = (title, sub, sub2) => {
+    ctx.fillStyle = 'rgba(5,8,25,.78)'; ctx.fillRect(0, H / 2 - 110, W, 220);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 38px system-ui'; ctx.fillText(title, W / 2, H / 2 - 50);
+    ctx.font = '20px system-ui'; ctx.fillStyle = '#c7d2fe'; ctx.fillText(sub, W / 2, H / 2 + 5);
+    if (sub2) { ctx.fillStyle = '#facc15'; ctx.fillText(sub2, W / 2, H / 2 + 45); }
+  };
+  if (state === 'ready' && score === 0 && level === 1 && lives === 3) panel('🧱 שובר הלבנים', 'הזיזו את המשוט עם האצבע / העכבר / החצים', 'נגיעה או רווח = שיגור הכדור • שיא: ' + best);
+  else if (state === 'ready') { ctx.fillStyle = '#c7d2fe'; ctx.font = '18px system-ui'; ctx.fillText('נגיעה או רווח לשיגור', W / 2, H / 2 + 120); }
+  if (state === 'over') panel('💥 המשחק נגמר', 'ניקוד: ' + score + '  •  שיא: ' + best, 'נגיעה = משחק חדש');
+  if (state === 'clear') panel('🎉 שלב ' + level + ' הושלם!', 'ניקוד: ' + score, 'נגיעה = לשלב הבא');
+}
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.033, (now - last) / 1000); last = now;
+  if (state === 'play' || state === 'ready') update(dt);
+  draw(dt);
+  requestAnimationFrame(loop);
+}
+
+function toLocalX(clientX) { const r = cv.getBoundingClientRect(); return (clientX - r.left) / scale; }
+addEventListener('pointermove', e => { paddle.x = toLocalX(e.clientX); });
+addEventListener('pointerdown', e => { paddle.x = toLocalX(e.clientX); launch(); });
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); launch(); } });
+addEventListener('keyup', e => { keys[e.code] = false; });
+
+newGame();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

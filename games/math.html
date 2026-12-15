@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>מרוץ החשבון</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{min-height:100%;background:linear-gradient(160deg,#0e7490,#1e1b4b);color:#fff;font-family:system-ui,"Segoe UI",Arial,sans-serif;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:100vh;padding:12px}
+  h1{font-size:clamp(24px,6vw,34px)}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  .pill{background:rgba(255,255,255,.12);border-radius:999px;padding:6px 14px;font-weight:800;font-size:17px}
+  #timebar{width:min(92vw,440px);height:12px;background:rgba(255,255,255,.15);border-radius:99px;overflow:hidden}
+  #timefill{height:100%;width:100%;background:linear-gradient(90deg,#f43f5e,#facc15,#22c55e);background-size:440px 100%;transition:width .1s linear}
+  #q{font-size:clamp(46px,14vw,78px);font-weight:900;direction:ltr;min-height:1.3em;text-shadow:0 4px 0 rgba(0,0,0,.25)}
+  #q.ok{animation:ok .3s}#q.no{animation:no .35s}
+  @keyframes ok{50%{transform:scale(1.12);color:#86efac}}
+  @keyframes no{20%,60%{transform:translateX(-12px);color:#fca5a5}40%,80%{transform:translateX(12px)}}
+  #answers{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:min(92vw,440px)}
+  #answers button{border:0;border-radius:18px;padding:18px 0;font-size:clamp(28px,8vw,40px);font-weight:900;color:#fff;cursor:pointer;box-shadow:0 6px 0 rgba(0,0,0,.3);direction:ltr}
+  #answers button:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.3)}
+  #answers button:nth-child(1){background:#ef4444}#answers button:nth-child(2){background:#3b82f6}
+  #answers button:nth-child(3){background:#f59e0b}#answers button:nth-child(4){background:#22c55e}
+  #start{position:fixed;inset:0;background:rgba(3,7,30,.85);display:flex;align-items:center;justify-content:center;z-index:5}
+  .box{background:#172554;border:2px solid #38bdf8;border-radius:20px;padding:24px;text-align:center;display:flex;flex-direction:column;gap:12px;max-width:92vw}
+  .box h2{font-size:30px}
+  .big{border:0;border-radius:14px;padding:12px 28px;font-weight:900;font-size:20px;cursor:pointer;background:linear-gradient(#22c55e,#15803d);color:#fff}
+  .lv{font-size:14px;opacity:.8}
+</style>
+</head>
+<body>
+<h1>🧮 מרוץ החשבון</h1>
+<div class="bar">
+  <span class="pill">⭐ <span id="score">0</span></span>
+  <span class="pill">🔥 <span id="streak">0</span></span>
+  <span class="pill">📈 שלב <span id="level">1</span></span>
+  <span class="pill">🏆 <span id="best">0</span></span>
+</div>
+<div id="timebar"><div id="timefill"></div></div>
+<div id="q"></div>
+<div id="answers"><button></button><button></button><button></button><button></button></div>
+<div class="lv">אפשר גם מקלדת: 1 2 3 4</div>
+<div id="start"><div class="box">
+  <h2 id="title">🧮 מרוץ החשבון</h2>
+  <div id="sub">פתרו כמה שיותר תרגילים לפני שהזמן נגמר!<br>תשובה נכונה = +2 שניות • טעות = −4 שניות<br>כל 5 תשובות נכונות – שלב קשה יותר</div>
+  <button class="big" id="go">▶ התחל</button>
+</div></div>
+<script>
+const $ = id => document.getElementById(id);
+const BEST_KEY = 'gimi_best_math';
+let best = +localStorage.getItem(BEST_KEY) || 0; $('best').textContent = best;
+const MAXT = 30;
+let playing = false, timeLeft, score, streak, correct, level, answer, last;
+const btns = [...document.querySelectorAll('#answers button')];
+
+let audio = null;
+function tone(f, d = 0.08, type = 'sine', v = 0.06) {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = type; o.frequency.value = f; g.gain.value = v;
+    g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + d);
+    o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + d);
+  } catch (e) {}
+}
+const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+
+function makeQ() {
+  const L = level;
+  const ops = L < 2 ? ['+'] : L < 3 ? ['+', '−'] : L < 5 ? ['+', '−', '×'] : ['+', '−', '×', '÷'];
+  const op = ops[ri(0, ops.length - 1)];
+  const big = Math.min(10 + L * 8, 120);
+  let a, b, ans;
+  if (op === '+') { a = ri(1, big); b = ri(1, big); ans = a + b; }
+  if (op === '−') { a = ri(2, big); b = ri(1, a); ans = a - b; }
+  if (op === '×') { const m = Math.min(5 + L, 12); a = ri(2, m); b = ri(2, m); ans = a * b; }
+  if (op === '÷') { const m = Math.min(4 + L, 12); b = ri(2, m); ans = ri(2, m); a = b * ans; }
+  let text = `${a} ${op} ${b}`;
+  // משוואות חסרות בשלבים גבוהים: ? + 7 = 15
+  if (L >= 6 && (op === '+' || op === '×') && Math.random() < 0.35) {
+    const res = op === '+' ? a + b : a * b;
+    text = `? ${op} ${b} = ${res}`; ans = a;
+  }
+  answer = ans;
+  $('q').textContent = text;
+  const opts = new Set([ans]);
+  while (opts.size < 4) {
+    const d = ri(1, Math.max(3, Math.round(Math.abs(ans) * 0.2) + 2)) * (Math.random() < .5 ? -1 : 1);
+    const v = ans + d;
+    if (v >= 0) opts.add(v);
+  }
+  [...opts].sort(() => Math.random() - .5).forEach((v, i) => btns[i].textContent = v);
+}
+
+function flash(cls) { const q = $('q'); q.classList.remove('ok', 'no'); void q.offsetWidth; q.classList.add(cls); }
+
+function choose(i) {
+  if (!playing) return;
+  const v = +btns[i].textContent;
+  if (v === answer) {
+    streak++; correct++;
+    score += 10 * level + Math.min(streak, 10) * 2;
+    timeLeft = Math.min(MAXT, timeLeft + 2);
+    if (correct % 5 === 0) { level++; tone(1046, 0.2); }
+    tone(660 + Math.min(streak, 12) * 25, 0.08);
+    flash('ok');
+  } else {
+    streak = 0; timeLeft -= 4; tone(160, 0.25, 'square', 0.05); flash('no'); navigator.vibrate?.(60);
+  }
+  $('score').textContent = score; $('streak').textContent = streak; $('level').textContent = level;
+  makeQ();
+}
+btns.forEach((b, i) => b.addEventListener('pointerdown', e => { e.preventDefault(); choose(i); }));
+addEventListener('keydown', e => {
+  const n = '1234'.indexOf(e.key);
+  if (n >= 0) choose(n);
+  if ((e.code === 'Enter' || e.code === 'Space') && !playing) start();
+});
+
+function loop(now) {
+  if (!playing) return;
+  timeLeft -= Math.min(0.1, (now - last) / 1000); last = now;
+  $('timefill').style.width = Math.max(0, timeLeft / MAXT * 100) + '%';
+  if (timeLeft <= 0) return end();
+  requestAnimationFrame(loop);
+}
+function start() {
+  timeLeft = MAXT; score = 0; streak = 0; correct = 0; level = 1;
+  $('score').textContent = 0; $('streak').textContent = 0; $('level').textContent = 1;
+  $('start').style.display = 'none';
+  playing = true; last = performance.now(); makeQ();
+  requestAnimationFrame(loop);
+}
+function end() {
+  playing = false;
+  const rec = score > best;
+  if (rec) { best = score; localStorage.setItem(BEST_KEY, best); $('best').textContent = best; }
+  $('title').textContent = '⏰ נגמר הזמן!';
+  $('sub').innerHTML = `ניקוד: <b>${score}</b> • ${correct} תשובות נכונות • הגעת לשלב ${level}` + (rec ? '<br><b style="color:#facc15">🏆 שיא חדש!</b>' : '<br>שיא: ' + best);
+  $('go').textContent = '🔄 שוב!';
+  $('start').style.display = 'flex';
+}
+$('go').onclick = start;
+</script>
+</body>
+</html>
