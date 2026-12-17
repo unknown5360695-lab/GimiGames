@@ -94,7 +94,24 @@
   .login-card .back{background:none;color:var(--muted);box-shadow:none;font-weight:600;font-size:14px;padding:8px;text-decoration:underline}
   .login-err{color:#e0245e;font-weight:700;min-height:1.3em;margin:0 0 8px}
 
+  /* ---------- איבנט פורים ---------- */
+  .purim{display:flex;align-items:center;gap:18px;width:100%;border:0;font:inherit;text-align:right;cursor:pointer;color:#fff4dc;background:#0d3b45;
+    border-radius:var(--radius);padding:34px 22px 18px;margin-top:8px;position:relative;overflow:hidden;box-shadow:var(--shadow)}
+  .purim:hover{background:#124a56}
+  .purim:focus-visible{outline:3px solid var(--brand);outline-offset:3px}
+  .purim-flags{position:absolute;inset:0 0 auto 0;display:flex;justify-content:space-between;overflow:hidden}
+  .purim-flags i{flex:none;border:12px solid transparent;border-top:20px solid #ff5d8f;border-bottom:0}
+  .purim-flags i:nth-child(3n+1){border-top-color:#ffc93c}
+  .purim-flags i:nth-child(3n+2){border-top-color:#4fd1c5}
+  .purim-e{font-size:64px;line-height:1.1;flex:none}
+  .purim-t{flex:1;min-width:0;line-height:1.45}
+  .purim-t b{display:block;font-size:24px;font-weight:900}
+  .purim-go{background:#ffc93c;color:#3b2600;font-weight:800;border-radius:12px;padding:11px 18px;white-space:nowrap}
+  .confetti{position:fixed;top:-20px;width:9px;height:15px;z-index:40;pointer-events:none;animation:fall linear forwards}
+  @keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
+
   @media (max-width:600px){
+    .purim{flex-wrap:wrap;gap:10px 14px;padding:30px 16px 16px}.purim-e{font-size:48px}.purim-t{flex-basis:60%}.purim-t b{font-size:20px}.purim-go{width:100%;text-align:center}
     .logo{font-size:22px}
     .grid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr));grid-auto-rows:110px;gap:10px}
     .tile .art{font-size:46px}.tile.big .art{font-size:90px}
@@ -107,7 +124,7 @@
 <header>
   <a class="logo" id="homeLogo" title="GimiGames"><div class="logo-badge">🎮</div><span><span class="g">Gimi</span>Games</span></a>
   <div class="search"><input id="search" type="search" placeholder="חפש משחק..." autocomplete="off"></div>
-  <div class="user" id="userChip" hidden>👤 <span id="userName"></span><button id="logoutBtn">יציאה</button></div>
+  <div class="user" id="userChip" hidden><span id="userFace">👤</span> <span id="userName"></span><button id="logoutBtn">יציאה</button></div>
 </header>
 
 <div id="login" hidden>
@@ -125,6 +142,12 @@
 <nav class="cats" id="cats"></nav>
 
 <main>
+  <button class="purim" id="purim" hidden>
+    <span class="purim-flags" id="purimFlags" aria-hidden="true"></span>
+    <span class="purim-e" id="purimFace">🎭</span>
+    <span class="purim-t"><b>איבנט פורים</b><span id="purimText"></span></span>
+    <span class="purim-go">לאיבנט</span>
+  </button>
   <section id="recentSec" hidden>
     <h2>🕒 שיחקת לאחרונה</h2>
     <div class="grid" id="recent"></div>
@@ -153,6 +176,8 @@
 const GAMES = [
   {file:"snake/index.html", name:"סטודיו סנייק", emoji:"🐍", cats:["casual","action"], big:true,
    desc:"7 מצבים, 7 מפות, חנות סקינים, תיבות מזל, VIP ודו-קרב מול חבר", colors:["#00dbff","#007ead"]},
+  {file:"games/purim.html", name:"איבנט פורים", emoji:"🎭", cats:["casual","action","puzzle"], big:true,
+   desc:"3 משחקי חג, 20 תחפושות, משימות ומתנה יומית", colors:["#0d3b45","#ff5d8f"]},
   {file:"restaurant.html", name:"מסעדת גימי", emoji:"👨‍🍳", cats:["casual","build"], big:true,
    desc:"נהל מסעדה: בשל, הגש, נקה ושדרג לאימפריה!", colors:["#f7971e","#ffd200"]},
   {file:"code_artifact (4).html", name:"המולטיוורס המשוגע", emoji:"🌌", cats:["action","3d"], big:true,
@@ -289,7 +314,7 @@ function closeGame(fromHistory){
   $("#player").hidden = true;
   document.body.style.overflow = "";
   currentGame = null;
-  renderRecent();
+  renderRecent(); renderPurim();
   if(!fromHistory) history.pushState({}, "", location.pathname);
 }
 
@@ -368,6 +393,45 @@ $("#loginBack").onclick = showLogin;
 $("#logoutBtn").onclick = ()=>{ closeGame(); accounts.setSession(null); $("#loginUser").value = ""; showLogin(); };
 
 { const s = accounts.session(); if (s && accounts.all()[s]) enterSite(s); else showLogin(); }
+
+// ---------- איבנט פורים ----------
+// הבאנר מופיע בין from לבין end (כולל) ונעלם לבד אחרי החג; המשחק עצמו נשאר ברשימה.
+const PURIM = [
+  {from:"2026-12-01", day:"2027-03-23", end:"2027-03-25"},
+  {from:"2028-02-10", day:"2028-03-12", end:"2028-03-14"},
+  {from:"2029-02-01", day:"2029-03-01", end:"2029-03-03"},
+  {from:"2030-02-17", day:"2030-03-19", end:"2030-03-21"},
+];
+const PURIM_FACES = {clown:"🤡",cowboy:"🤠",esther:"👸",ahash:"🤴",mord:"🧔",cat:"😺",detective:"🕵️",cook:"🧑‍🍳",robot:"🤖",astro:"🧑‍🚀",
+  wizard:"🧙",mermaid:"🧜",ninja:"🥷",hero:"🦸",vampire:"🧛",genie:"🧞",uni:"🦄",dragon:"🐲",dino:"🦖",crown:"👑"};
+function purimNow(){
+  const d = new Date(), t = new Date(d - d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+  const p = PURIM.find(x => t >= x.from && t <= x.end);
+  return p && { days: Math.round((Date.parse(p.day) - Date.parse(t)) / 864e5) };
+}
+function renderPurim(){
+  let s = {}; try{ s = JSON.parse(localStorage.getItem("gimi_purim_v1")||"{}") || {}; }catch{}
+  const face = PURIM_FACES[s.wear], p = purimNow();
+  $("#userFace").textContent = face || "👤";
+  $("#purim").hidden = !p;
+  if(!p) return;
+  $("#purimFace").textContent = face || "🎭";
+  $("#purimText").textContent = (p.days > 1 ? `עוד ${p.days} ימים לפורים. ` : p.days === 1 ? "פורים מתחיל הערב! " : "פורים שמח! ") + "משחקים, אוספים מטבעות ומתחפשים";
+}
+function confetti(){
+  if(matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+  for(let i=0;i<45;i++){
+    const c = document.createElement("i"); c.className = "confetti";
+    c.style.cssText = `left:${Math.random()*100}vw;background:${["#ffc93c","#ff5d8f","#4fd1c5","#5b3df5"][i%4]};animation-duration:${2.5+Math.random()*2.5}s;animation-delay:${Math.random()*1.2}s`;
+    c.onanimationend = () => c.remove();
+    document.body.appendChild(c);
+  }
+}
+$("#purimFlags").innerHTML = "<i></i>".repeat(60);
+$("#purim").onclick = ()=>openGame(GAMES.find(g=>g.file==="games/purim.html"));
+window.addEventListener("storage", e=>{ if(e.key==="gimi_purim_v1") renderPurim(); });
+renderPurim();
+if(purimNow() && !location.hash) confetti();
 
 renderCats(); renderGrid(); renderRecent();
 // open game directly from link (e.g. GimiGames.html#2d.html)
