@@ -1,0 +1,17 @@
+{
+  "rules": {
+    ".read": false, ".write": false,
+    "scores": {
+      "$game": {
+        ".read": true, ".indexOn": ["s"],
+        "$id": {
+          ".write": "newData.exists() && (!data.exists() || newData.child('s').val() >= data.child('s').val())",
+          ".validate": "$game.matches(/^[a-z_]{3,20}$/) && $id.matches(/^[a-z0-9]{12,24}$/) && newData.hasChildren(['n','s'])",
+          "n": {".validate": "newData.isString() && newData.val().matches(/^[א-ת]{2,10} [א-ת]{2,10} [0-9]{1,3}$/)"},
+          "s": {".validate": "newData.isNumber() && newData.val() > 0 && newData.val() < 1000000"},
+          "$other": {".validate": false}
+        }
+      }
+    }
+  }
+}

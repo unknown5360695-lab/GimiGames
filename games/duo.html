@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>קרב רעשנים לשניים</title>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}[hidden]{display:none!important}
+  html,body{height:100%;overflow:hidden;background:#0d3b45;color:#fff4dc;font-family:"Rubik",system-ui,"Segoe UI",Arial,sans-serif;user-select:none;-webkit-user-select:none}
+  canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+  #menu{position:fixed;inset:0;background:rgba(5,26,32,.88);display:grid;place-items:center;padding:14px;overflow:auto}
+  .box{background:#14505c;border-radius:20px;padding:22px;max-width:430px;width:100%;text-align:center;display:grid;gap:11px;line-height:1.5}
+  h1{font-size:26px;font-weight:900}button,a{font:inherit;border:0;cursor:pointer;border-radius:13px;padding:13px;font-weight:700;font-size:17px;background:#ffc93c;color:#3b2600;text-decoration:none}
+  button small{display:block;font-weight:400;font-size:14px}a{background:#082a32;color:#fff4dc}
+  button:focus-visible,a:focus-visible{outline:3px solid #fff}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="menu"><div class="box"><h1 id="ttl">👫 משחק לשניים</h1><p id="sub">יושבים זה מול זה, וכל אחד לוחץ על הצד שלו.<br>במקלדת: A לשחקן הוורוד, L לשחקן הכחול.</p>
+  <button id="b0">🪇 קרב רעשנים<small>מי ירעיש ראשון כשכתוב ״המן״? טעות מורידה נקודה.</small></button>
+  <button id="b1">🐴 מרוץ לארמון<small>לוחצים מהר כדי לרוץ, ועוצרים כשהמן מסתכל!</small></button>
+  <a href="purim.html">חזרה לאיבנט פורים</a></div></div>
+<script src="avatar.js?v=3"></script>
+<script>
+const cv = $('cv'), c = cv.getContext('2d'); let W, H;
+const COL = [['#c9386b','#ff5d8f'],['#1f6fb5','#5db4ff']], NAMES = ['הוורוד','הכחול'], WIN = 7;
+const WORDS = ['אסתר','מרדכי','אחשוורוש','ושתי','שושן','מגילה','רעשן','המון','זמן','הימן','המנון','נאמן','סימן','חמן','רחמן'];
+let G = {mode:0, on:false, pts:[0,0], word:'המן', looks:[full('clown'), full('hero')], flash:[0,0], t:0, pos:[0,0], look:false, wait:2};
+function size() { const d = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; c.setTransform(d, 0, 0, d, 0, 0); }
+const tall = () => H > W;
+function start(mode) {
+  const me = myLook(); G = {mode, on:true, pts:[0,0], pos:[0,0], flash:[0,0], t:0, last:performance.now(), word:'', done:false, left:1, look:false, wait:2.2, grace:0, count:3,
+    looks:[me.hat || me.body ? me : full(pick(COSTUMES)[0]), full(pick(COSTUMES)[0], rnd(4))]};
+  $('menu').hidden = true; document.activeElement.blur(); beep(660);
+}
+function end(p) {
+  G.on = false; [523,659,784,1047].forEach((f, i) => beep(f, .2, 'triangle', .08, i * .1));
+  setTimeout(() => { $('ttl').textContent = `🏆 השחקן ${NAMES[p]} ניצח!`; $('sub').textContent = 'עוד סיבוב?'; $('menu').hidden = false; }, 900);
+}
+function hit(p) {
+  if (!G.on || G.count > 0) return;
+  if (G.mode === 0) {
+    if (G.done || !G.word) return;
+    if (G.word === 'המן') { G.pts[p]++; G.flash[p] = 1; G.done = true; G.left = .9; for (let i = 0; i < 8; i++) beep(i % 2 ? 190 : 260, .035, 'square', .06, i * .035); if (G.pts[p] >= WIN) end(p); }
+    else { G.pts[p] = Math.max(0, G.pts[p] - 1); G.flash[p] = -1; beep(130, .25, 'sawtooth', .05); }
+  } else if (G.look) { if (G.grace <= 0) { G.pos[p] = Math.max(0, G.pos[p] - 7); G.flash[p] = -1; beep(130, .2, 'sawtooth', .05); } }
+  else { G.pos[p] += 2.1; G.flash[p] = .5; beep(330 + G.pos[p] * 4, .04, 'square', .02); if (G.pos[p] >= 100) end(p); }
+}
+function step(dt) {
+  G.t += dt; if (!G.on) return;
+  if (G.count > 0) { G.count -= dt; return; }
+  if (G.mode === 0) { if ((G.left -= dt) <= 0) { let w; do w = Math.random() < .4 ? 'המן' : pick(WORDS); while (w === G.word); G.word = w; G.done = false; G.left = Math.max(.75, 1.5 - G.t * .012); } }
+  else { G.grace -= dt; if ((G.wait -= dt) <= 0) { G.look = !G.look; G.grace = .35; G.wait = G.look ? .9 + Math.random() * 1.1 : 1 + Math.random() * 2.4; beep(G.look ? 220 : 560, .15); } }
+}
+function half(p, w, h) {   // ציור של צד אחד, (0,0) בפינה השמאלית העליונה שלו
+  G.flash[p] *= .92; c.fillStyle = COL[p][0]; c.fillRect(0, 0, w, h); c.textAlign = 'center'; c.textBaseline = 'middle';
+  if (G.flash[p] > .05 || G.flash[p] < -.05) { c.globalAlpha = Math.min(.5, Math.abs(G.flash[p])); c.fillStyle = G.flash[p] > 0 ? '#b8f0c4' : '#20040c'; c.fillRect(0, 0, w, h); c.globalAlpha = 1; }
+  const s = Math.min(h / 330, w / 430, 1.1);
+  if (G.mode === 0) {
+    R(c, '#f6e3b4', w / 2 - 150 * s, h * .12, 300 * s, 108 * s, 6); R(c, '#8a5526', w / 2 - 162 * s, h * .12 - 9 * s, 18 * s, 126 * s, 9); R(c, '#8a5526', w / 2 + 144 * s, h * .12 - 9 * s, 18 * s, 126 * s, 9);
+    c.font = `900 ${62 * s}px Rubik,sans-serif`; c.fillStyle = '#3d2a12'; c.fillText(G.count > 0 && G.on ? Math.ceil(G.count) : G.word, w / 2, h * .12 + 56 * s);
+    avatar(c, w / 2, h - 12, Math.min(.85 * s, (h * .88 - 120 * s) / 225), {...G.looks[p], hand:'mord'}, G.t, {dance:Math.abs(G.flash[p]) > .2});
+    for (let i = 0; i < WIN; i++) P5(c, i < G.pts[p] ? '#ffc93c' : 'rgba(0,0,0,.25)', w / 2 + (i - (WIN - 1) / 2) * 30 * s, h * .12 + 128 * s, 13 * s);
+  } else {
+    const y = h * .86, x0 = w * .1, x1 = w * .86; R(c, '#c98f5f', 0, y - 8, w, h - y + 8); em(c, '🏰', w * .91, y - 40 * s, 74 * s);
+    R(c, 'rgba(0,0,0,.3)', w * .08, h * .07, w * .84, 12, 6); R(c, '#ffc93c', w * .08, h * .07, w * .84 * Math.min(1, G.pos[p] / 100), 12, 6);
+    const hs = .62 * s; c.save(); c.translate(w / 2, h * .12 + 178 * hs); if (!G.look) c.scale(-1, 1); avatar(c, 0, 0, hs, G.look ? full('haman') : {...full('haman'), face:''}, G.t); c.restore();
+    c.font = `900 ${30 * s}px Rubik,sans-serif`; c.fillStyle = G.look ? '#ffe45c' : '#fff'; c.fillText(G.count > 0 && G.on ? Math.ceil(G.count) : G.look ? 'לעצור! המן מסתכל' : 'לרוץ! ללחוץ מהר', w / 2, h * .14 + 208 * hs);
+    avatar(c, x0 + (x1 - x0) * Math.min(1, G.pos[p] / 100), y + 12, .62 * s, G.looks[p], G.t, {run:G.flash[p] > .1});
+  }
+  c.font = '600 14px Rubik,sans-serif'; c.fillStyle = 'rgba(255,255,255,.75)'; if (!tall()) c.fillText(p ? 'L' : 'A', 18, h - 16);
+}
+function draw() {
+  if (tall()) { c.save(); c.translate(W, H / 2); c.rotate(Math.PI); half(1, W, H / 2); c.restore(); c.save(); c.translate(0, H / 2); half(0, W, H / 2); c.restore(); c.fillStyle = '#fff4dc'; c.fillRect(0, H / 2 - 3, W, 6); }
+  else { for (const p of [0, 1]) { c.save(); c.beginPath(); c.rect(p * W / 2, 0, W / 2, H); c.clip(); c.translate(p * W / 2, 0); half(p, W / 2, H); c.restore(); } c.fillStyle = '#fff4dc'; c.fillRect(W / 2 - 3, 0, 6, H); }
+}
+function loop(n) { const dt = Math.min(.05, Math.max(0, (n - (G.last || n)) / 1000)); G.last = n; step(dt); draw(); requestAnimationFrame(loop); }
+cv.addEventListener('pointerdown', e => { e.preventDefault(); hit(tall() ? (e.clientY < H / 2 ? 1 : 0) : (e.clientX < W / 2 ? 0 : 1)); });
+addEventListener('keydown', e => { if (e.repeat) return; if (e.code === 'KeyA') hit(0); if (e.code === 'KeyL') hit(1); if (e.key === 'Escape') { G.on = false; $('menu').hidden = false; } });
+$('b0').onclick = () => start(0); $('b1').onclick = () => start(1);
+addEventListener('resize', size); size(); requestAnimationFrame(loop);
+</script>
+</body>
+</html>

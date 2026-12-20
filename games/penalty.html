@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>קרב פנדלים</title>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}[hidden]{display:none!important}
+  html,body{height:100%;overflow:hidden;background:#14532d;color:#fff;font-family:"Rubik",system-ui,"Segoe UI",Arial,sans-serif;user-select:none;-webkit-user-select:none}
+  canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+  #menu{position:fixed;inset:0;background:rgba(4,22,14,.82);display:grid;place-items:center;padding:14px;overflow:auto}
+  .box{background:#143d2a;border-radius:20px;padding:22px;max-width:410px;width:100%;text-align:center;display:grid;gap:11px;line-height:1.55}
+  h1{font-size:28px;font-weight:900}button{font:inherit;border:0;cursor:pointer;border-radius:13px;padding:13px;font-weight:700;font-size:17px;background:#ffd23f;color:#2b2200}
+  button.alt{background:#1f5f41;color:#fff}button:focus-visible{outline:3px solid #fff}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="menu"><div class="box"><h1 id="ttl">⚽ קרב פנדלים</h1><p id="sub"></p><button id="b0">🤖 נגד המחשב</button><button id="b1" class="alt">👫 שני שחקנים</button></div></div>
+<script src="avatar.js?v=3"></script>
+<script>
+const cv = $('cv'), c = cv.getContext('2d'), BEST = 'gimi_best_penalty'; let W, H, g;
+const HELP = 'בבעיטה: לחיצה אחת עוצרת את הכוונת לרוחב, ולחיצה שנייה לגובה.<br>בשוער: לחצו על המקום שאליו הכדור עף, לפני שהוא מגיע.';
+let G = null, last = 0, clock = 0, best = +localStorage.getItem(BEST) || 0;
+function size() { const d = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; c.setTransform(d, 0, 0, d, 0, 0); const w = Math.min(W * .84, H * 1.05, 760); g = {w, h:w * .4, x:(W - w) / 2, y:Math.max(84, H * .19)}; }
+const spot = () => ({x:W / 2, y:Math.min(H - 46, g.y + g.h + Math.min(H * .42, 300))});
+function start(two) {
+  const me = myLook(); G = {two, lv:1, score:0, looks:[me.hat || me.body ? me : full('hero'), full(two ? 'cowboy' : 'cat')]}; match(); $('menu').hidden = true; document.activeElement.blur(); beep(880, .25, 'square', .03);
+}
+function match() { G.res = [[], []]; G.turn = 0; kick(); }
+function kick() {   // turn: מי בועט
+  G.k = {x:.5, y:.5, tx:.5, ty:.5, p:0}; G.ball = null; G.aim = {x:.5, y:.5}; G.tm = 0; G.pickZ = null;
+  G.st = G.two ? 'pick' : G.turn === 0 ? 'aimX' : 'ready'; G.msg = G.st === 'pick' ? `שחקן ${2 - G.turn}: בחרו לאן לזנק, והשני לא מציץ` : G.turn === 0 ? 'לחצו לעצירת הכוונת' : 'אתם השוער! התכוננו...';
+}
+function shoot(x, y, T) {
+  G.ball = {x, y, t:0, T}; G.st = 'fly'; G.msg = ''; beep(150, .12, 'square', .07);
+  if (G.two) { G.k.tx = G.pickZ[0]; G.k.ty = G.pickZ[1]; }
+  else if (G.turn === 0) { const good = Math.random() < Math.min(.8, .22 + G.lv * .07); G.k.tx = good ? x + (Math.random() - .5) * .3 : pick([.12, .35, .65, .88]); G.k.ty = good ? y + (Math.random() - .5) * .3 : .3 + Math.random() * .5; }
+}
+const dist = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * .55);
+function land() {
+  const b = G.ball, off = b.x < 0 || b.x > 1 || b.y < 0, me = G.turn === 0, k = {x:G.k.tx, y:G.k.ty};
+  const saved = !off && dist(b, k) < (G.two ? .19 : me ? .15 + G.lv * .006 : .2) && (G.two || me || G.dived), goal = !off && !saved;
+  G.res[G.turn].push(goal); b.saved = saved; G.st = 'show'; G.tm = 0; G.msg = goal ? 'גוֹל!' : saved ? 'איזו הצלה!' : 'החוצה!';
+  if (!G.two) { if (me && goal) G.score += 10; if (!me && saved) G.score += 15; }
+  if (goal) [523,659,784].forEach((f, i) => beep(f, .16, 'triangle', .08, i * .08)); else beep(180, .3, 'sawtooth', .04);
+}
+const goals = p => G.res[p].filter(Boolean).length;
+function next() {
+  const [a, b] = G.res, n = 5, ga = goals(0), gb = goals(1); let win = -1;
+  if (a.length <= n && b.length <= n) { if (ga > gb + (n - b.length)) win = 0; if (gb > ga + (n - a.length)) win = 1; if (a.length === n && b.length === n && ga !== gb) win = ga > gb ? 0 : 1; }
+  else if (a.length === b.length && ga !== gb) win = ga > gb ? 0 : 1;
+  if (win < 0) { G.turn = 1 - G.turn; return kick(); }
+  if (!G.two && win === 0) { G.score += 50; G.lv++; G.looks[1] = full(COSTUMES[(G.lv * 3) % 19][0]); G.st = 'win'; G.tm = 0; G.msg = `ניצחון! עכשיו יריב ${G.lv}`; keep(); [523,659,784,1047].forEach((f, i) => beep(f, .2, 'triangle', .08, i * .12)); return; }
+  const rec = !G.two && G.score > best; keep(); G.st = 'over';
+  $('ttl').textContent = G.two ? `🏆 שחקן ${win + 1} ניצח!` : rec ? '🏆 שיא חדש!' : '⚽ המשחק נגמר'; $('sub').innerHTML = G.two ? `${Math.max(ga, gb)}–${Math.min(ga, gb)}` : `ניצחתם ${G.lv - 1} יריבים<br>ניקוד: <b>${G.score}</b> · שיא: ${best}`; $('menu').hidden = false;
+}
+function keep() { if (!G.two && G.score > best) { best = G.score; try { localStorage.setItem(BEST, best); } catch (e) {} } }
+function step(dt) {
+  clock += dt; if (!G) return; G.tm += dt; const sp = 1.7 + G.lv * .12;
+  if (G.st === 'aimX') G.aim.x = .5 + Math.sin(G.tm * sp) * .58;
+  if (G.st === 'aimY') G.aim.y = .46 + Math.cos(G.tm * sp * 1.1) * .54;
+  if (G.st === 'ready' && G.tm > 1.1) { G.dived = false; G.msg = ''; shoot(.07 + Math.random() * .86, .1 + Math.random() * .8, Math.max(.48, 1.08 - G.lv * .06)); }
+  if (G.st === 'fly') { G.ball.t += dt; if (G.two || G.turn === 0 || G.dived) { G.k.p = Math.min(1, G.k.p + dt * (G.turn === 0 || G.two ? 2 : 6)); } if (G.ball.t >= G.ball.T) { G.k.p = G.two || G.turn === 0 || G.dived ? 1 : 0; land(); } }
+  else if (G.st === 'show' && G.tm > 1.35) next(); else if (G.st === 'win' && G.tm > 1.8) match();
+}
+function tap(x, y) {
+  if (!G) return; const gx = (x - g.x) / g.w, gy = (y - g.y) / g.h;
+  if (G.st === 'pick') { if (gx < -.1 || gx > 1.1 || gy < -.2 || gy > 1.2) return; G.pickZ = [[.17, .5, .83][clamp(Math.floor(gx * 3), 0, 2)], gy < .5 ? .27 : .75]; G.st = 'aimX'; G.tm = Math.random() * 3; G.msg = `שחקן ${G.turn + 1} בועט! לחצו לעצירת הכוונת`; beep(500, .06); }
+  else if (G.st === 'aimX') { G.st = 'aimY'; G.tm = 0; G.msg = 'ועכשיו הגובה'; beep(600, .06); } else if (G.st === 'aimY') shoot(G.aim.x, G.aim.y, .55);
+  else if (G.st === 'fly' && !G.two && G.turn === 1 && !G.dived) { G.dived = true; G.k.tx = clamp(gx, .05, .95); G.k.ty = clamp(gy, .1, .95); }
+}
+function draw() {
+  const s = spot(); let q = c.createLinearGradient(0, 0, 0, g.y + g.h); q.addColorStop(0, '#12294d'); q.addColorStop(1, '#3a6ea5'); c.fillStyle = q; c.fillRect(0, 0, W, H);
+  const gy = g.y + g.h; for (let r = 0; r < 7; r++) for (let x = 0; x < W / 19 + 1; x++) E(c, ['#e8b98f','#c98d5e','#8d5a38','#ffdcb8'][(x * 7 + r * 3) % 4], x * 19 + r % 2 * 9, gy - 22 - r * 20 - (G && G.st === 'show' ? Math.abs(Math.sin(clock * 9 + x * 2 + r)) * 7 : 0), 7);
+  R(c, '#1f5f9e', 0, gy - 14, W, 14); for (let i = 0; i < 9; i++) R(c, i % 2 ? '#2f9e4f' : '#278a43', 0, gy + (H - gy) * (i / 9) ** 1.5, W, H);
+  c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 3; c.beginPath(); c.moveTo(g.x - g.w * .12, gy); c.lineTo(g.x - g.w * .2, gy + 70); c.lineTo(g.x + g.w * 1.2, gy + 70); c.lineTo(g.x + g.w * 1.12, gy); c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1; c.beginPath(); for (let i = 0; i <= 20; i++) { c.moveTo(g.x + g.w * i / 20, g.y); c.lineTo(g.x + g.w * i / 20, gy); } for (let i = 0; i <= 8; i++) { c.moveTo(g.x, g.y + g.h * i / 8); c.lineTo(g.x + g.w, g.y + g.h * i / 8); } c.stroke();
+  c.strokeStyle = '#fff'; c.lineWidth = 8; c.lineCap = 'round'; c.beginPath(); c.moveTo(g.x, gy); c.lineTo(g.x, g.y); c.lineTo(g.x + g.w, g.y); c.lineTo(g.x + g.w, gy); c.stroke();
+  if (!G) return; const keeper = 1 - G.turn, sc = g.h / 230, k = G.k, e = 1 - (1 - k.p) ** 2, kx = .5 + (k.tx - .5) * e, up = (1 - k.ty) * e;
+  c.save(); c.translate(g.x + g.w * kx, gy + 4 - up * g.h * .5 - 80 * sc); c.rotate((k.tx - .5) * 2.1 * e); avatar(c, 0, 80 * sc, sc, {...G.looks[keeper], hand:'', pet:''}, clock, {dance:k.p > 0, run:k.p === 0}); c.restore();
+  if (G.st === 'pick') for (let i = 0; i < 6; i++) { c.fillStyle = 'rgba(255,210,63,.28)'; c.fillRect(g.x + g.w * (i % 3) / 3 + 5, g.y + g.h * (i > 2 ? .5 : 0) + 5, g.w / 3 - 10, g.h / 2 - 10); }
+  if (G.st === 'aimX' || G.st === 'aimY') { const x = g.x + G.aim.x * g.w, y = g.y + G.aim.y * g.h; c.strokeStyle = '#ffd23f'; c.lineWidth = 4; c.beginPath(); if (G.st === 'aimX') { c.moveTo(x, g.y - 24); c.lineTo(x, gy + 8); } else { c.moveTo(x + 17, y); c.arc(x, y, 17, 0, 7); c.moveTo(x - 28, y); c.lineTo(x + 28, y); c.moveTo(x, y - 28); c.lineTo(x, y + 28); } c.stroke(); }
+  const fs = Math.min(1.15, (H - gy) / 290); if (G.st !== 'pick') avatar(c, s.x - 78 * fs, s.y + 22, fs, {...G.looks[G.turn], hand:'', pet:''}, clock, {run:G.st === 'ready', flip:false});
+  let bx = s.x, by = s.y, br = 46 * fs; if (G.ball) { const f = Math.min(1, G.ball.t / G.ball.T), x = g.x + G.ball.x * g.w, y = g.y + G.ball.y * g.h; bx += (x - bx) * f; by += (y - by) * f - Math.sin(f * Math.PI) * 24; br *= 1 - f * .45; if (G.st === 'show' && !G.ball.saved) by += (gy - 12 - y) * Math.min(1, G.tm * 2); }
+  E(c, 'rgba(0,0,0,.25)', bx, G.ball ? by + br * .55 : s.y + br * .48, br * .5, br * .13); c.save(); c.translate(bx, by); c.rotate(G.ball ? G.ball.t * 14 : 0); em(c, '⚽', 0, 0, br); c.restore();
+  for (const p of [0, 1]) { const x = p ? 12 : W - 12, dir = p ? 1 : -1; c.textAlign = p ? 'left' : 'right'; c.font = '700 16px Rubik,sans-serif'; c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.fillText(G.two ? `שחקן ${p + 1}` : p ? `יריב ${G.lv}` : 'אתם', x, 20); for (let i = 0; i < Math.max(5, G.res[p].length); i++) { const r = G.res[p][i]; E(c, r === undefined ? 'rgba(255,255,255,.28)' : r ? '#3ddc73' : '#f0524f', x + dir * (8 + i * 20), 44, 7.5); } }
+  c.textAlign = 'center'; if (!G.two) { c.fillStyle = '#fff'; c.font = '900 20px Rubik,sans-serif'; c.fillText('⭐ ' + G.score, W / 2, 26); }
+  const big = G.st === 'show' || G.st === 'win'; c.font = `900 ${big ? Math.min(62, W * .1) : Math.min(21, W * .05)}px Rubik,sans-serif`; c.lineWidth = 6; c.lineJoin = 'round'; c.strokeStyle = 'rgba(0,0,0,.55)'; const my = big ? gy + (H - gy) * .28 : 70; c.strokeText(G.msg, W / 2, my); c.fillStyle = big ? '#ffd23f' : '#fff'; c.fillText(G.msg, W / 2, my);
+}
+function loop(n) { const dt = Math.min(.05, (n - last) / 1000); last = n; step(dt); draw(); requestAnimationFrame(loop); }
+cv.addEventListener('pointerdown', e => { e.preventDefault(); tap(e.clientX, e.clientY); });
+addEventListener('keydown', e => { if (e.key === ' ' && G && (G.st === 'aimX' || G.st === 'aimY')) { e.preventDefault(); if (!e.repeat) tap(0, 0); } });
+$('b0').onclick = () => start(false); $('b1').onclick = () => start(true); $('sub').innerHTML = HELP + (best ? `<br>שיא: <b>${best}</b>` : '');
+addEventListener('resize', size); size(); requestAnimationFrame(loop);
+</script>
+</body>
+</html>

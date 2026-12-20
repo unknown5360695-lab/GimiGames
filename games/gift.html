@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>משלוח מנות – GimiGames</title>
+<meta property="og:title" content="קיבלתם משלוח מנות! 🎁">
+<meta property="og:description" content="לחצו כדי לפתוח את המתנה ב-GimiGames">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#0d3b45;--deep:#082a32;--card:#14505c;--gold:#ffc93c;--pink:#ff5d8f;--cream:#fff4dc;--soft:#b9dde2;--ink:#3b2600}
+  *{margin:0;padding:0;box-sizing:border-box}[hidden]{display:none!important}
+  body{font-family:"Rubik",system-ui,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--cream);min-height:100vh;overflow-x:hidden}
+  main{max-width:560px;margin:0 auto;padding:16px 16px 40px;display:grid;gap:14px}
+  h1{font-size:clamp(23px,6.5vw,32px);font-weight:900}
+  a.back{color:var(--soft);font-weight:600}
+  label,legend{font-weight:700;display:block;margin-bottom:7px}fieldset{border:0}
+  button,.btn{font:inherit;border:0;cursor:pointer;color:inherit}
+  .btn{display:block;width:100%;text-align:center;text-decoration:none;background:var(--gold);color:var(--ink);font-weight:700;font-size:18px;border-radius:13px;padding:13px}
+  .btn.alt{background:var(--card);color:var(--cream)}
+  button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+  .treats{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+  .treats button{background:var(--card);border-radius:12px;font-size:clamp(25px,8vw,36px);padding:7px 0}
+  .treats button.on{background:var(--pink)}
+  .says{display:grid;gap:7px}.says button{background:var(--card);border-radius:12px;padding:11px 14px;text-align:right}.says button.on{background:var(--pink);color:#3a0718;font-weight:600}
+  input{width:100%;font:inherit;font-size:17px;padding:12px 14px;border-radius:12px;border:0;background:var(--cream);color:var(--ink)}
+  .hint{color:var(--soft);font-size:14px;line-height:1.5}
+  #open{min-height:100vh;display:grid;place-content:center;justify-items:center;text-align:center;gap:16px;padding:16px}
+  #box{background:none;font-size:min(46vw,210px);line-height:1.1;animation:wig 1.6s infinite}
+  @keyframes wig{0%,70%,100%{rotate:0deg}75%{rotate:-7deg}80%{rotate:7deg}85%{rotate:-5deg}90%{rotate:5deg}}
+  #in canvas{width:min(62vw,250px);aspect-ratio:5/6;display:block;margin:0 auto}
+  #got{display:flex;justify-content:center;gap:8px;font-size:clamp(38px,12vw,58px);line-height:1.2}
+  #got span{animation:pop .5s backwards}@keyframes pop{from{transform:translateY(90px) scale(0)}}
+  #msg{background:var(--cream);color:var(--ink);border-radius:16px;padding:15px 20px;font-size:20px;font-weight:600;line-height:1.5;max-width:430px;margin:14px auto;overflow-wrap:anywhere}
+  #msg small{display:block;font-weight:700;color:#7a4b00;margin-top:3px}
+  .acts{display:grid;gap:9px;width:min(86vw,350px);margin:auto}
+  @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<main id="make">
+  <a class="back" href="purim.html">← חזרה לאיבנט פורים</a>
+  <h1>💌 משלוח מנות לחבר</h1>
+  <p class="hint">בוחרים מה לשים בסל, והחבר מקבל קישור שנפתח כמתנה עם הדמות שלכם.</p>
+  <fieldset><legend>מה בסל? <span id="cnt"></span></legend><div class="treats" id="treats"></div></fieldset>
+  <fieldset><legend>הברכה</legend><div class="says" id="says"></div></fieldset>
+  <div><label for="own">או ברכה משלכם</label><input id="own" maxlength="80" placeholder="אפשר להשאיר ריק"></div>
+  <div><label for="from">ממי המתנה?</label><input id="from" maxlength="20" placeholder="שם פרטי או כינוי"></div>
+  <p class="hint">כל מי שיש לו את הקישור יכול לקרוא את הברכה, אז לא כותבים בה פרטים אישיים כמו כתובת או טלפון.</p>
+  <button class="btn" id="send">🎁 ליצור קישור ולשלוח</button>
+  <div id="done" hidden><input id="link" readonly dir="ltr" aria-label="הקישור למתנה"><p class="hint" id="state" role="status" style="margin:8px 0"></p><a class="btn alt" id="see">לראות איך זה נפתח</a></div>
+</main>
+<div id="open" hidden>
+  <h1 id="who"></h1>
+  <button id="box" aria-label="פתיחת המתנה">🎁</button>
+  <p class="hint" id="tap">לחצו על המתנה כדי לפתוח</p>
+  <div id="in" hidden><canvas id="av" width="500" height="600"></canvas><div id="got"></div><div id="msg"><span id="txt"></span><small id="sig"></small></div>
+    <p class="hint" id="bonus" style="margin-bottom:10px"></p>
+    <div class="acts"><a class="btn" href="gift.html">💌 לשלוח משלוח חזרה</a><a class="btn alt" href="../index.html" target="_top">🎮 לשחק ב-GimiGames</a></div></div>
+</div>
+<script src="avatar.js?v=3"></script>
+<script>
+const SITE = 'https://unknown5360695-lab.github.io/GimiGames/games/gift.html';
+const TREATS = ['🥟','🍬','🍭','🍫','🍪','🍇','🍎','🍊','🧁','🍩','🥜','🧃'], MAX = 5;
+const SAYS = ['פורים שמח! 🎭','חג פורים שמח ומתוק! 🍬','שתמיד יהיה לכם סיבה לצחוק! 😄','ונהפוך הוא! 🙃','אתם החברים הכי טובים! 💛'];
+let treats = ['🥟','🍬','🍫'], say = 0;
+// הקישור מכיל את המתנה עצמה, כך שלא צריך שרת
+const pack = o => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unpack = s => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
+function clean(g) {   // הקישור מגיע מבחוץ, אז משתמשים רק בערכים מוכרים
+  const id = v => typeof v === 'string' && Object.prototype.hasOwnProperty.call(BODY, v) ? v : '', l = Array.isArray(g.l) ? g.l : [];
+  return {t:(Array.isArray(g.t) ? g.t : []).map(i => TREATS[i]).filter(Boolean).slice(0, MAX), m:String(g.m || SAYS[0]).slice(0, 80), f:String(g.f || 'חבר סודי').slice(0, 20),
+    l:{body:id(l[0]), hat:id(l[1]), face:id(l[2]), hand:id(l[3]), skin:[0,1,2,3].includes(l[4]) ? l[4] : 0, pet:PETS.some(p => p[0] === l[5]) ? l[5] : ''}};
+}
+function form() {
+  $('treats').innerHTML = TREATS.map(e => `<button data-e="${e}" class="${treats.includes(e) ? 'on' : ''}" aria-pressed="${treats.includes(e)}">${e}</button>`).join('');
+  $('says').innerHTML = SAYS.map((s, i) => `<button data-i="${i}" class="${say === i && !$('own').value.trim() ? 'on' : ''}">${s}</button>`).join('');
+  $('cnt').textContent = `(${treats.length}/${MAX})`; $('done').hidden = true;
+}
+$('treats').onclick = e => { const b = e.target.closest('button'); if (!b) return; const x = b.dataset.e; if (treats.includes(x)) { if (treats.length > 1) treats = treats.filter(y => y !== x); } else if (treats.length < MAX) treats.push(x); beep(520, .07); form(); };
+$('says').onclick = e => { const b = e.target.closest('button'); if (b) { say = +b.dataset.i; $('own').value = ''; form(); } };
+$('own').oninput = form; $('from').oninput = () => $('done').hidden = true;
+function makeLink() {
+  const l = myLook(), base = location.protocol.startsWith('http') ? location.href.split('#')[0] : SITE;
+  return base + '#' + pack({t:treats.map(e => TREATS.indexOf(e)), m:$('own').value.trim() || SAYS[say], f:$('from').value.trim(), l:[l.body, l.hat, l.face, l.hand, l.skin || 0, l.pet || ''], k:Date.now().toString(36)});
+}
+$('send').onclick = async () => {
+  const url = makeLink(); $('link').value = url; $('see').href = '#' + url.split('#')[1]; $('done').hidden = false;
+  if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({title:'משלוח מנות', text:'שלחתי לך משלוח מנות! 🎁', url}); $('state').textContent = 'המשלוח בדרך!'; return; } catch (e) { if (e.name === 'AbortError') { $('state').textContent = 'לא נשלח. אפשר להעתיק את הקישור מכאן.'; return; } } }
+  try { await navigator.clipboard.writeText(url); $('state').textContent = '✓ הקישור הועתק. הדביקו אותו בהודעה לחבר.'; } catch (e) { $('link').select(); $('state').textContent = 'סמנו את הקישור, העתיקו ושלחו לחבר.'; }
+};
+let gift = null, raf = 0;
+function route() {
+  cancelAnimationFrame(raf); gift = null;
+  if (location.hash.length > 1) try { gift = clean(unpack(location.hash.slice(1))); } catch (e) {}
+  $('make').hidden = !!gift; $('open').hidden = !gift; if (!gift) return form();
+  $('who').textContent = `משלוח מנות מ${/^[א-ת]/.test(gift.f) ? "" : "-"}${gift.f}!`; $('box').hidden = $('tap').hidden = false; $('in').hidden = true; scrollTo(0, 0);
+}
+$('box').onclick = () => {
+  $('box').hidden = $('tap').hidden = true; $('in').hidden = false; $('txt').textContent = gift.m; $('sig').textContent = gift.f;
+  $('got').innerHTML = gift.t.map((e, i) => `<span style="animation-delay:${i * .14}s">${e}</span>`).join(''); [523, 659, 784, 1047].forEach((f, i) => beep(f, .18, 'triangle', .08, i * .1));
+  // בונוס לפותח: פעם אחת לכל מתנה, ועד 3 מתנות ביום
+  const d = new Date().toDateString(), key = location.hash.slice(-24); let o = {}; try { o = JSON.parse(localStorage.getItem('gimi_gifts') || '{}') || {}; } catch (e) {}
+  const seen = o.seen || [], n = o.d === d ? o.n : 0;
+  if (!seen.includes(key) && n < 3) { addCoins(15); try { localStorage.setItem('gimi_gifts', JSON.stringify({d, n:n + 1, seen:[...seen, key].slice(-50)})); } catch (e) {} $('bonus').textContent = 'בתחתית הסל חיכו 15 מטבעות לדמות שלכם 🪙'; } else $('bonus').textContent = '';
+  const c = $('av').getContext('2d'); (function draw(t) { c.clearRect(0, 0, 500, 600); avatar(c, 250, 575, 2.15, gift.l, t / 1000, {dance:!CALM}); raf = requestAnimationFrame(draw); })(0);
+};
+addEventListener('hashchange', route); route();
+</script>
+</body>
+</html>

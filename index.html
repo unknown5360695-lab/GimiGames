@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="theme-color" content="#5b3df5">
 <title>GimiGames – משחקים בחינם</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800;900&display=swap" rel="stylesheet">
@@ -94,6 +97,19 @@
   .login-card .back{background:none;color:var(--muted);box-shadow:none;font-weight:600;font-size:14px;padding:8px;text-decoration:underline}
   .login-err{color:#e0245e;font-weight:700;min-height:1.3em;margin:0 0 8px}
 
+  /* ---------- מטבעות, שיאים והתקנה ---------- */
+  .tools{display:flex;gap:8px;flex-wrap:wrap}
+  .tool{border:0;font:inherit;font-weight:700;font-size:15px;border-radius:999px;padding:9px 14px;cursor:pointer;background:#f1efff;color:var(--ink);white-space:nowrap}
+  .tool:hover{background:#e2ddff}.tool.coin{background:#ffd23f}
+  .tool:focus-visible,dialog button:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+  dialog{border:0;border-radius:22px;padding:20px;width:min(94vw,460px);max-height:88vh;color:var(--ink);font:inherit;box-shadow:0 20px 60px rgba(30,10,90,.4)}
+  dialog::backdrop{background:rgba(20,18,43,.6)}
+  dialog h3{margin:0 0 8px;font-size:22px;font-weight:900}dialog p{margin:6px 0;color:#555c80;line-height:1.5;font-size:15px}
+  .dbtn{border:0;font:inherit;font-weight:700;border-radius:12px;padding:10px 14px;cursor:pointer;background:var(--brand);color:#fff}.dbtn.alt{background:#eceefa;color:var(--ink)}
+  .srow{display:flex;align-items:center;gap:10px;width:100%;border:0;background:#f4f5fd;border-radius:11px;padding:9px 12px;margin-top:6px;font:inherit;font-weight:600;color:var(--ink);text-align:right}
+  .srow span:nth-child(2){flex:1}button.srow{cursor:pointer}button.srow:hover{background:#e6e8fa}.srow.me{background:#ffe9a3}
+  #coinToast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:60;background:#ffd23f;color:#3b2600;font-weight:800;border-radius:999px;padding:10px 20px;box-shadow:var(--shadow);pointer-events:none;white-space:nowrap}
+
   /* ---------- איבנט פורים ---------- */
   .purim{display:flex;align-items:center;gap:18px;width:100%;border:0;font:inherit;text-align:right;cursor:pointer;color:#fff4dc;background:#0d3b45;
     border-radius:var(--radius);padding:34px 22px 18px;margin-top:8px;position:relative;overflow:hidden;box-shadow:var(--shadow)}
@@ -113,6 +129,7 @@
   @keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
 
   @media (max-width:600px){
+    header{gap:8px 10px;padding:8px 12px}.search{order:4;min-width:120px}.tools{order:3;flex-wrap:nowrap}.tool{padding:9px 11px}.tool .tl{display:none}
     .purim{flex-wrap:wrap;gap:10px 14px;padding:30px 16px 16px}.purim-e{font-size:48px}.purim-t{flex-basis:60%}.purim-t b{font-size:20px}.purim-go{width:100%;text-align:center}
     .logo{font-size:22px}
     .grid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr));grid-auto-rows:110px;gap:10px}
@@ -126,6 +143,7 @@
 <header>
   <a class="logo" id="homeLogo" title="GimiGames"><div class="logo-badge">🎮</div><span><span class="g">Gimi</span>Games</span></a>
   <div class="search"><input id="search" type="search" placeholder="חפש משחק..." autocomplete="off"></div>
+  <div class="tools"><button class="tool coin" id="coinBtn" title="לארון של הדמות">🪙 <span id="coinN">0</span></button><button class="tool" id="scoreBtn" aria-label="שיאים">🏆<span class="tl"> שיאים</span></button><button class="tool" id="installBtn" aria-label="התקנה כאפליקציה" hidden>📱<span class="tl"> התקנה</span></button></div>
   <div class="user" id="userChip" hidden><span id="userFace">👤</span> <span id="userName"></span><button id="logoutBtn">יציאה</button></div>
 </header>
 
@@ -160,6 +178,10 @@
 
 <footer>GimiGames © כל המשחקים בחינם • בלי הורדות • ישר בדפדפן</footer>
 
+<dialog id="scoreDlg"><div id="scoreBody"></div></dialog>
+<dialog id="iosDlg"><h3>📱 התקנה באייפון ובאייפד</h3><p>פותחים את האתר ב-Safari, לוחצים על כפתור השיתוף (ריבוע עם חץ למעלה), ובוחרים <b>הוספה למסך הבית</b>.</p><form method="dialog"><button class="dbtn">הבנתי</button></form></dialog>
+<div id="coinToast" role="status" hidden></div>
+
 <div id="player" hidden>
   <div class="pbar">
     <button class="pbtn home" id="backBtn">🏠 <span class="lbl">חזרה ל-GimiGames</span></button>
@@ -179,7 +201,15 @@ const GAMES = [
   {file:"snake/index.html", name:"סטודיו סנייק", emoji:"🐍", cats:["casual","action"], big:true,
    desc:"7 מצבים, 7 מפות, חנות סקינים, תיבות מזל, VIP ודו-קרב מול חבר", colors:["#00dbff","#007ead"]},
   {file:"games/purim.html", name:"איבנט פורים", emoji:"🎭", cats:["casual","action","puzzle"], big:true,
-   desc:"עיר שושן חיה: 6 משחקים, קרב בהמן ו-20 תחפושות שאפשר לערבב", colors:["#0d3b45","#ff5d8f"]},
+   desc:"עיר שושן חיה: 6 משחקים, קרב בהמן, תחפושות, חיות מחמד ואתגר שבועי", colors:["#0d3b45","#ff5d8f"]},
+  {file:"games/towers.html", name:"הגנת המגדלים", emoji:"🏹", cats:["action","puzzle","build"], big:true,
+   desc:"בנו מגדלים, שדרגו אותם ועצרו גלים של מפלצות ובוסים. 3 מפות", colors:["#2f6b3a","#e2b84a"]},
+  {file:"games/penalty.html", name:"קרב פנדלים", emoji:"⚽", cats:["action","casual"], big:true,
+   desc:"בועטים ושוערים! נגד מחשב שמשתפר, או נגד חבר", colors:["#15803d","#60a5fa"]},
+  {file:"games/duo.html", name:"קרב רעשנים לשניים", emoji:"👫", cats:["casual","action"],
+   desc:"שני משחקים לשני שחקנים על אותו מסך", colors:["#ff5d8f","#3b82f6"]},
+  {file:"games/gift.html", name:"משלוח מנות לחבר", emoji:"💌", cats:["casual"],
+   desc:"הכינו מתנה ושלחו אותה בקישור", colors:["#c2308a","#ffc93c"]},
   {file:"restaurant.html", name:"מסעדת גימי", emoji:"👨‍🍳", cats:["casual","build"], big:true,
    desc:"נהל מסעדה: בשל, הגש, נקה ושדרג לאימפריה!", colors:["#f7971e","#ffd200"]},
   {file:"code_artifact (4).html", name:"המולטיוורס המשוגע", emoji:"🌌", cats:["action","3d"], big:true,
@@ -246,6 +276,83 @@ const CATS = [
 
 const $ = s => document.querySelector(s);
 let currentCat = "all", currentGame = null;
+const readJSON = (k, d) => { try{ return JSON.parse(localStorage.getItem(k)) || d; }catch{ return d; } };
+const writeJSON = (k, v) => { try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} };
+
+// ---------- מטבעות מכל המשחקים ----------
+// דקת משחק = 5 מטבעות (עד 100 ביום), שיא חדש = 20. הארנק משותף עם איבנט פורים.
+const PURSE = "gimi_purim_v1", DAY_CAP = 100, OWN_COINS = ["games/purim.html","games/gift.html"];   // שני אלה מנהלים את הארנק בעצמם
+let earnTimer = 0, earnSec = 0, bestBefore = {};
+function bests(){
+  const o = {};
+  try{ for(let i=0;i<localStorage.length;i++){ const k = localStorage.key(i); if(k.startsWith("gimi_best_") && !k.startsWith("gimi_best_memory")){ const v = +localStorage.getItem(k); if(v > 0) o[k.slice(10)] = v; } } }catch{}
+  return o;
+}
+function pay(n, why){
+  const s = readJSON(PURSE, {}); s.coins = (s.coins ?? 20) + n; writeJSON(PURSE, s); renderPurim();
+  const t = $("#coinToast"); t.textContent = `🪙 +${n} ${why}`; t.hidden = false; clearTimeout(pay.t); pay.t = setTimeout(()=>t.hidden = true, 2600);
+}
+function startEarning(g){
+  stopEarning(); bestBefore = bests(); earnSec = 0;
+  if(OWN_COINS.includes(g.file)) return;
+  earnTimer = setInterval(()=>{
+    if(document.hidden || ++earnSec % 60) return;
+    const d = new Date().toDateString(), e = readJSON("gimi_earn", {}), n = e.d === d ? e.n : 0;
+    if(n < DAY_CAP){ writeJSON("gimi_earn", {d, n:n+5}); pay(5, "על דקת משחק"); }
+  }, 1000);
+}
+function stopEarning(){
+  if(!earnTimer) return; clearInterval(earnTimer); earnTimer = 0;
+  const now = bests(), n = Object.keys(now).filter(k => now[k] > (bestBefore[k] || 0)).length;
+  if(n) pay(20*n, "על שיא חדש!");
+  lbSend();
+}
+
+// ---------- שיאים ----------
+// כדי להפעיל טבלה משותפת: יוצרים Realtime Database ב-Firebase, מדביקים בו את firebase-rules.json, ושמים כאן את הכתובת.
+const LB_URL = "";
+const LB_GAMES = {towers:"🏹 הגנת המגדלים", penalty:"⚽ קרב פנדלים", blockpuzzle:"🟪 פאזל הבלוקים", bricks:"🧱 שובר הלבנים", racer:"🏎️ כביש מהיר", jumper:"🦊 קופץ לשמיים", cave:"🚤 צוללת המערה", whack:"👽 הכה בחייזר", math:"🧮 מרוץ החשבון",
+  purim_noise:"📜 רעש להמן", purim_bake:"🥟 המאפייה", purim_guess:"🎭 מי התחפש?", purim_catch:"🧺 משלוח מנות", purim_horse:"🐴 הסוס של המלך", purim_boss:"🏰 הקרב בהמן"};
+// כינוי אקראי, כדי שלא יופיעו בטבלה שמות אמיתיים
+const NICK = [["נמר","דוב","שועל","ינשוף","דרקון","פינגווין","ארנב","נשר","דולפין","קוף"],["מהיר","אמיץ","חכם","מצחיק","קסום","מנצח","נוצץ","זריז","שמח","מסתורי"]];
+const newNick = () => `${NICK[0][Math.floor(Math.random()*10)]} ${NICK[1][Math.floor(Math.random()*10)]} ${1+Math.floor(Math.random()*999)}`;
+function myScores(){ const o = bests(), p = readJSON(PURSE, {}).best || {}; for(const k in p) if(p[k] > 0) o["purim_"+k] = p[k]; return o; }
+async function lbSend(){
+  const me = readJSON("gimi_lb", null); if(!LB_URL || !me || !me.on) return;
+  const all = myScores();
+  for(const k in LB_GAMES){
+    const v = Math.min(999999, Math.floor(all[k] || 0)); if(!v || me.sent[k] === v) continue;
+    try{ const r = await fetch(`${LB_URL}/scores/${k}/${me.id}.json`, {method:"PUT", body:JSON.stringify({n:me.n, s:v})}); if(r.ok){ me.sent[k] = v; writeJSON("gimi_lb", me); } }catch{}
+  }
+}
+function lbJoin(){
+  const id = [...crypto.getRandomValues(new Uint8Array(16))].map(b=>(b%36).toString(36)).join("");
+  writeJSON("gimi_lb", {on:true, id, n:newNick(), sent:{}}); lbSend().then(()=>showScores());
+}
+const row = (a, b, c, cls="", tag="div") => { const d = document.createElement(tag); d.className = "srow "+cls; [a,b,c].forEach(t=>{ const x = document.createElement("span"); x.textContent = t; d.appendChild(x); }); return d; };
+function dlgHead(t, p){ const b = $("#scoreBody"); b.innerHTML = "<h3></h3><p></p>"; b.firstChild.textContent = t; b.children[1].textContent = p; return b; }
+function closeBtn(b, back){ const x = document.createElement("button"); x.className = "dbtn alt"; x.style.marginTop = "12px"; x.textContent = back ? "← לכל המשחקים" : "סגירה"; x.onclick = back ? showScores : ()=>$("#scoreDlg").close(); b.appendChild(x); }
+function showScores(){
+  const mine = myScores(), me = readJSON("gimi_lb", null);
+  const b = dlgHead("🏆 השיאים שלי", LB_URL ? "לחצו על משחק כדי לראות את הטבלה של כולם." : "השיאים נשמרים במכשיר הזה.");
+  if(LB_URL){
+    const p = document.createElement("p"), j = document.createElement("button"); j.className = "dbtn";
+    if(me && me.on){ p.textContent = `הכינוי שלכם בטבלה: ${me.n}`; b.appendChild(p); }
+    else { p.textContent = "רוצים להופיע בטבלה? תקבלו כינוי אקראי, בלי השם שלכם, והשיאים יישלחו לטבלה המשותפת."; j.textContent = "להצטרף לטבלה"; j.onclick = ()=>{ j.disabled = true; lbJoin(); }; b.append(p, j); }
+  }
+  for(const k in LB_GAMES){ const [e, ...n] = LB_GAMES[k].split(" "), d = row(e, n.join(" "), mine[k] ? mine[k].toLocaleString("he") : "–", "", LB_URL ? "button" : "div"); if(LB_URL) d.onclick = ()=>showBoard(k); b.appendChild(d); }
+  closeBtn(b); if(!$("#scoreDlg").open) $("#scoreDlg").showModal();
+}
+async function showBoard(k){
+  const b = dlgHead(LB_GAMES[k], "טוען..."), me = readJSON("gimi_lb", null);
+  try{
+    const r = await fetch(`${LB_URL}/scores/${k}.json?orderBy="s"&limitToLast=20`); if(!r.ok) throw 0;
+    const list = Object.entries(await r.json() || {}).filter(x=>x[1] && typeof x[1].s === "number").sort((x,y)=>y[1].s-x[1].s);
+    b.children[1].textContent = list.length ? "20 הראשונים" : "עוד אין שיאים. תהיו הראשונים!";
+    list.forEach(([id,v],i)=>b.appendChild(row(["🥇","🥈","🥉"][i] || String(i+1), String(v.n).slice(0,30), v.s.toLocaleString("he"), me && me.id === id ? "me" : "")));
+  }catch{ b.children[1].textContent = "לא הצלחנו לטעון את הטבלה. בדקו את החיבור ונסו שוב."; }
+  closeBtn(b, true);
+}
 
 const store = {
   get(){ try{ return JSON.parse(localStorage.getItem("gimi_recent")||"[]"); }catch{ return []; } },
@@ -296,9 +403,9 @@ function renderRecent(){
   recent.forEach(g=>r.appendChild(tile(g,true)));
 }
 
-function openGame(g){
-  currentGame = g;
-  const url = encodeURI(g.file);
+function openGame(g, sub){
+  currentGame = g; startEarning(g);
+  const url = encodeURI(g.file) + (sub || "");
   $("#pTitle").textContent = g.emoji + " " + g.name;
   $("#newTabBtn").href = url;
   $("#loading").hidden = false;
@@ -311,6 +418,7 @@ function openGame(g){
 
 function closeGame(fromHistory){
   if($("#player").hidden) return;
+  stopEarning();
   if(document.fullscreenElement) document.exitFullscreen();
   $("#frame").src = "about:blank";
   $("#player").hidden = true;
@@ -406,6 +514,15 @@ const PURIM = [
 ];
 const PURIM_FACES = {clown:"🤡",cowboy:"🤠",esther:"👸",ahash:"🤴",mord:"🧔",cat:"😺",detective:"🕵️",cook:"🧑‍🍳",robot:"🤖",astro:"🧑‍🚀",
   wizard:"🧙",mermaid:"🧜",ninja:"🥷",hero:"🦸",vampire:"🧛",genie:"🧞",uni:"🦄",dragon:"🐲",dino:"🦖",crown:"👑"};
+$("#coinBtn").onclick = ()=>openGame(GAMES.find(g=>g.file==="games/purim.html"), "#ward");
+$("#scoreBtn").onclick = showScores;
+// ---------- התקנה כאפליקציה ----------
+if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(()=>{});
+let installEvt = null;
+window.addEventListener("beforeinstallprompt", e=>{ e.preventDefault(); installEvt = e; $("#installBtn").hidden = false; });
+window.addEventListener("appinstalled", ()=>{ $("#installBtn").hidden = true; });
+if((/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) && !navigator.standalone) $("#installBtn").hidden = false;
+$("#installBtn").onclick = async ()=>{ if(!installEvt) return $("#iosDlg").showModal(); installEvt.prompt(); const c = await installEvt.userChoice; installEvt = null; if(c.outcome === "accepted") $("#installBtn").hidden = true; };
 function purimNow(){
   const d = new Date(), t = new Date(d - d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
   const p = PURIM.find(x => t >= x.from && t <= x.end);
@@ -420,6 +537,7 @@ function renderPurim(){
     else el.textContent = face || alt;
   };
   show($("#userFace"), "👤");
+  $("#coinN").textContent = s.coins ?? 20;
   $("#purim").hidden = !p;
   if(!p) return;
   show($("#purimFace"), "🎭");
