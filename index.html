@@ -104,6 +104,8 @@
   .purim-flags i:nth-child(3n+1){border-top-color:#ffc93c}
   .purim-flags i:nth-child(3n+2){border-top-color:#4fd1c5}
   .purim-e{font-size:64px;line-height:1.1;flex:none}
+  .purim-e img{width:92px;height:92px;display:block}
+  #userFace img{width:32px;height:32px;display:block}
   .purim-t{flex:1;min-width:0;line-height:1.45}
   .purim-t b{display:block;font-size:24px;font-weight:900}
   .purim-go{background:#ffc93c;color:#3b2600;font-weight:800;border-radius:12px;padding:11px 18px;white-space:nowrap}
@@ -177,7 +179,7 @@ const GAMES = [
   {file:"snake/index.html", name:"סטודיו סנייק", emoji:"🐍", cats:["casual","action"], big:true,
    desc:"7 מצבים, 7 מפות, חנות סקינים, תיבות מזל, VIP ודו-קרב מול חבר", colors:["#00dbff","#007ead"]},
   {file:"games/purim.html", name:"איבנט פורים", emoji:"🎭", cats:["casual","action","puzzle"], big:true,
-   desc:"3 משחקי חג, 20 תחפושות, משימות ומתנה יומית", colors:["#0d3b45","#ff5d8f"]},
+   desc:"עיר שושן חיה: 6 משחקים, קרב בהמן ו-20 תחפושות שאפשר לערבב", colors:["#0d3b45","#ff5d8f"]},
   {file:"restaurant.html", name:"מסעדת גימי", emoji:"👨‍🍳", cats:["casual","build"], big:true,
    desc:"נהל מסעדה: בשל, הגש, נקה ושדרג לאימפריה!", colors:["#f7971e","#ffd200"]},
   {file:"code_artifact (4).html", name:"המולטיוורס המשוגע", emoji:"🌌", cats:["action","3d"], big:true,
@@ -412,11 +414,16 @@ function purimNow(){
 function renderPurim(){
   let s = {}; try{ s = JSON.parse(localStorage.getItem("gimi_purim_v1")||"{}") || {}; }catch{}
   const face = PURIM_FACES[s.wear], p = purimNow();
-  $("#userFace").textContent = face || "👤";
+  let pic = null; try{ pic = localStorage.getItem("gimi_purim_face"); }catch{}
+  const show = (el, alt) => {   // הדמות המצוירת אם יש, אחרת אימוג'י
+    if(pic && pic.startsWith("data:image/png")){ const i = new Image(); i.src = pic; i.alt = ""; el.replaceChildren(i); }
+    else el.textContent = face || alt;
+  };
+  show($("#userFace"), "👤");
   $("#purim").hidden = !p;
   if(!p) return;
-  $("#purimFace").textContent = face || "🎭";
-  $("#purimText").textContent = (p.days > 1 ? `עוד ${p.days} ימים לפורים. ` : p.days === 1 ? "פורים מתחיל הערב! " : "פורים שמח! ") + "משחקים, אוספים מטבעות ומתחפשים";
+  show($("#purimFace"), "🎭");
+  $("#purimText").textContent = (p.days > 1 ? `עוד ${p.days} ימים לפורים. ` : p.days === 1 ? "פורים מתחיל הערב! " : "פורים שמח! ") + "משחקים בעיר שושן, נלחמים בהמן ומתחפשים";
 }
 function confetti(){
   if(matchMedia("(prefers-reduced-motion:reduce)").matches) return;
@@ -429,7 +436,7 @@ function confetti(){
 }
 $("#purimFlags").innerHTML = "<i></i>".repeat(60);
 $("#purim").onclick = ()=>openGame(GAMES.find(g=>g.file==="games/purim.html"));
-window.addEventListener("storage", e=>{ if(e.key==="gimi_purim_v1") renderPurim(); });
+window.addEventListener("storage", e=>{ if(e.key==="gimi_purim_v1" || e.key==="gimi_purim_face") renderPurim(); });
 renderPurim();
 if(purimNow() && !location.hash) confetti();
 
