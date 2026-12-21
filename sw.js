@@ -1,5 +1,5 @@
 // GimiGames: דפים וסקריפטים נטענים מהרשת (ואם היא איטית מדי – מהעותק השמור); תמונות, גופנים וקבצים עם ?v= נטענים מיד מהשמור ומתעדכנים ברקע.
-const CACHE = 'gimi-v2';
+const CACHE = 'gimi-v3';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'games/avatar.js?v=3',
   'fonts/rubik-hebrew.woff2', 'fonts/rubik-latin.woff2',
   ...['purim', 'gift', 'duo', 'penalty', 'towers', 'blockpuzzle', 'bricks', 'cave', 'four', 'jumper', 'math', 'memory', 'mines', 'racer', 'whack'].map(n => `games/${n}.html`)];
@@ -14,7 +14,7 @@ const saved = r => caches.match(r, {ignoreSearch: r.mode === 'navigate'});
 
 // דף: מנסים את הרשת; אם היא לא עונה תוך WAIT ויש עותק שמור – מציגים אותו (והעדכון נשמר לפעם הבאה).
 function page(e, r) {
-  const net = fetch(r).then(x => keep(r, x));
+  const net = fetch(r, {cache: 'no-cache'}).then(x => keep(r, x)); // no-cache: תמיד שואלים את השרת אם יש גרסה חדשה (בלי לחכות 10 דקות)
   e.waitUntil(net.catch(() => {}));
   return new Promise(done => {
     let over = false;
