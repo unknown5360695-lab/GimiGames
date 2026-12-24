@@ -2,7 +2,7 @@
 const CACHE = 'gimi-v3';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'games/avatar.js?v=3',
   'fonts/rubik-hebrew.woff2', 'fonts/rubik-latin.woff2',
-  ...['purim', 'gift', 'duo', 'penalty', 'towers', 'blockpuzzle', 'bricks', 'cave', 'four', 'jumper', 'math', 'memory', 'mines', 'racer', 'whack'].map(n => `games/${n}.html`)];
+  ...['purim', 'devil', 'gift', 'duo', 'penalty', 'towers', 'blockpuzzle', 'bricks', 'cave', 'four', 'jumper', 'math', 'memory', 'mines', 'racer', 'whack'].map(n => `games/${n}.html`)];
 const LIBS = ['cdnjs.cloudflare.com', 'cdn.tailwindcss.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 const WAIT = 2500; // כמה זמן מחכים לרשת לפני שמציגים את העותק השמור
 
